@@ -11,15 +11,16 @@ const OVER := "The turn is over"
 var running: bool = false
 
 
-## Whether `unit` can never be made to miss a turn; boss passives hook in here.
-static func never_misses_turn(_unit: BattleUnit) -> bool:
-	return false
+## Whether `unit` can never be made to miss a turn (Timeless).
+static func never_misses_turn(unit: BattleUnit) -> bool:
+	return UnitPassives.has(unit, &"timeless")
 
 
 func play(sim: BattleSim) -> void:
 	if running or sim.finished:
 		return
 	running = true
+	UnitPassives.on_stolen_hour(sim)
 	sim._emit("end_turn_request", {})
 
 

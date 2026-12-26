@@ -1178,6 +1178,7 @@ func target_score(unit: BattleUnit, distance: int) -> int:
 ## Anchor Vine: a melee enemy at your middle or back rows is pulled to a front hero, once per enemy.
 func intercept(sim: BattleSim, unit: BattleUnit, foe: BattleUnit) -> bool:
 	if not has(&"anchor_vine") or unit.team != BattleSim.Team.ENEMY or unit.attack_range > 1 or foe.is_commander or foe.summoned \
+			or UnitPassives.has(unit, &"rooted") \
 			or foe.flags.get("zone", -1) == UnitData.Zone.FRONT:
 		return false
 	var guard: BattleUnit = null

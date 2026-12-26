@@ -508,7 +508,7 @@ static func pull(sim: BattleSim, targets: Array[BattleUnit]) -> void:
 			if center.distance_squared_to(Vector2(unit.cell)) < center.distance_squared_to(Vector2(next.cell)):
 				next = unit
 		rest.erase(next)
-		if next.is_boss or next.is_commander:
+		if next.is_boss or next.is_commander or UnitPassives.has(next, &"rooted"):
 			continue
 		var cell := sim._free_cell(center, next)
 		if center.distance_squared_to(Vector2(cell)) < center.distance_squared_to(Vector2(next.cell)):

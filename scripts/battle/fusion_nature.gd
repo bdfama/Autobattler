@@ -85,7 +85,7 @@ func _strangle(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array[Bat
 		prey = sim.chosen_foe()
 	var hit: Array[BattleUnit] = [prey]
 	core._announce(sim, made, hit, [prey.cell], 0.0)
-	if not prey.is_boss and prey.cell.y < front:
+	if not prey.is_boss and not UnitPassives.has(prey, &"rooted") and prey.cell.y < front:
 		var from := prey.cell
 		var cell := _row_cell(sim, front, from.x)
 		if cell.x < 0:

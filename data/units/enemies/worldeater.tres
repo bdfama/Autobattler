@@ -38,6 +38,7 @@ target = 2
 script = ExtResource("5_we4ud")
 id = &"worldeater"
 display_name = "Worldeater"
+passives = Array[StringName]([&"fireproof"])
 element = 3
 block = 1
 art = ExtResource("6_art")

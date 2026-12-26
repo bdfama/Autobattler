@@ -86,7 +86,10 @@ static func _count_card(sim: BattleSim, element: int, cost: int, type: int, pair
 
 ## The Detonate that was just played is done.
 static func _end_detonate(sim: BattleSim) -> void:
-	if sim.mult.end_detonate() and sim.relic_rules != null:
+	if not sim.mult.end_detonate():
+		return
+	UnitPassives.on_detonate(sim)
+	if sim.relic_rules != null:
 		sim.relic_rules.elements.on_detonate(sim, sim.relic_rules)
 		sim.wisphalo.on_detonate(sim)
 

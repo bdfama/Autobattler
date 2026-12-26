@@ -155,6 +155,8 @@ static func pick_card(sim: BattleSim, cards: Array[CardInstance], energy: int = 
 			continue
 		if TippingPoint.is_card(card.data) and not TippingPoint.helps_player(sim):
 			continue
+		if UnitPassives.wasted(sim, card.data):
+			continue
 		var gain := worth(sim, card.data.combo_type, sim.outlook(card))
 		if LegendCards.is_legend(card.data):
 			var extra := sim.legends.bot_worth(sim, card, cards, budget)

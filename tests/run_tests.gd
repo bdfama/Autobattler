@@ -227,6 +227,7 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/boss_skill_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/tipping_point_tests.gd").new(self).run() # tipping_point: Tipping Point, the growing Moth Empress
 	if _mine(): preload("res://tests/legend_tests.gd").new(self).run() # legends: Stolen Hour, Déjà Vu, Prism Night, Army of the Fallen
+	if _mine(): preload("res://tests/passive_tests.gd").new(self).run() # passives: passives of enemies
 	if _mine(): preload("res://tests/round_tests.gd").new(self).run() # rounds
 	if _mine(): preload("res://tests/round_run_tests.gd").new(self).run() # round_run
 	if _mine(): preload("res://tests/content_json_tests.gd").new(self).run()

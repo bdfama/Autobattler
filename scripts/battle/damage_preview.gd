@@ -199,6 +199,10 @@ static func _hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount:
 		hits: Dictionary) -> void:
 	if target.team != BattleSim.Team.ENEMY or not target.is_alive() or target.summoned or target.flags.has("wake"):
 		return
+	if amount > 0.0 and UnitPassives.hide_up(sim, source, target):
+		target.flags[UnitPassives.HIDE] = sim.turn
+		hits[target.id] = hits.get(target.id, {"unit": target, "hp": target.hp, "damage": 0, "effect": 0})
+		return
 	var element: int = sim._current_element if sim._current_element >= 0 else int(source.element)
 	if sim.relic_rules != null:
 		element = sim.relic_rules.hit_element(sim, source, element, false)
@@ -258,7 +262,7 @@ static func _result(hits: Dictionary) -> Dictionary:
 static func _save(sim: BattleSim) -> Array:
 	var fields := _SAVED.map(func(name: String) -> Variant: return sim.get(name))
 	var foes := sim.living(BattleSim.Team.ENEMY).map(func(u: BattleUnit) -> Array:
-		return [u, u.hp, u.block, u.statuses.duplicate()])
+		return [u, u.hp, u.block, u.statuses.duplicate(), u.flags.get(UnitPassives.HIDE, -1)])
 	var blow := sim.blows.save()
 	sim.blows.open() # The dry run is one blow (BlowLimit).
 	return [fields, foes, blow]
@@ -272,4 +276,8 @@ static func _restore(sim: BattleSim, saved: Array) -> void:
 		unit.hp = kept[1]
 		unit.block = kept[2]
 		unit.statuses = kept[3]
+		if kept[4] >= 0:
+			unit.flags[UnitPassives.HIDE] = kept[4]
+		else:
+			unit.flags.erase(UnitPassives.HIDE)
 	sim.blows.restore(saved[2])

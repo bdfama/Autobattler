@@ -129,6 +129,7 @@ var round: int = 1
 var round_start_turn: int = 1
 var round_start_tick: int = 0
 var round_rules: RoundRules = null ## Null in a fight of one round.
+var next_passives: Dictionary = {} ## use_passives() of the second round.
 ## The fight stands still and the player plays; end_turn() lets it run for one turn.
 var planning: bool = true
 var finished: bool = false
@@ -301,6 +302,7 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 			if leader == null:
 				leader = units.back()
 	FightSetup._add_reinforcements(self, encounter, act, taken)
+	UnitPassives.number_slots(units.filter(func(u: BattleUnit) -> bool: return u.team == Team.ENEMY), encounter)
 	for unit in units + ([commander] as Array[BattleUnit]):
 		set_bar(unit)
 	if encounter.kind == EncounterData.Kind.BOSS:
@@ -335,6 +337,15 @@ func use_next_round(encounter: EncounterData, next_marks: int = -1) -> void:
 
 func rounds() -> int:
 	return 1 if round_rules == null else 2
+
+
+## Gives enemies passives: index in EncounterData.enemies -> Array of PassiveData ids. Call before
+## start(); the second round (`for_round` 2) has its own dictionary.
+func use_passives(given: Dictionary, for_round: int = 1) -> void:
+	if for_round <= 1:
+		UnitPassives.give(units, given)
+	else:
+		next_passives = given
 
 
 ## The encounter of the round still to come, or null.

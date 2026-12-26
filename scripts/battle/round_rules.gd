@@ -156,6 +156,8 @@ func _spawn(sim: BattleSim, encounter: EncounterData) -> Array[BattleUnit]:
 	FightSetup._add_reinforcements(sim, encounter, sim.world, taken)
 	var fresh: Array[BattleUnit] = []
 	fresh.assign(sim.units.slice(before))
+	UnitPassives.number_slots(fresh, encounter)
+	UnitPassives.give(fresh, sim.next_passives)
 	var toughest: UnitData = null
 	for unit in fresh:
 		sim.set_bar(unit)

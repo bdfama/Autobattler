@@ -763,7 +763,10 @@ func hurt_summon(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount:
 func summon_attack(sim: BattleSim, unit: BattleUnit, foe: BattleUnit) -> void:
 	var made: Dictionary = unit.flags["cast"]
 	sim._emit("attack", {"unit": unit.id, "target": foe.id})
-	sim.isolated_hit(made["unit"], foe, unit.attack, int(unit.element), made["magic"], made["source"], true, false)
+	var owner: BattleUnit = made["unit"]
+	owner.flags[UnitPassives.SUMMON_HIT] = true
+	sim.isolated_hit(owner, foe, unit.attack, int(unit.element), made["magic"], made["source"], true, false)
+	owner.flags.erase(UnitPassives.SUMMON_HIT)
 
 
 ## Hostile Takeover: the enemy counts as a summoned helper, so no hero rules touch it, it is

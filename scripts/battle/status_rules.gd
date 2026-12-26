@@ -17,7 +17,8 @@ static func stun(sim: BattleSim, target: BattleUnit, ticks: int) -> void:
 		sim.skill_rules.note_back([&"stun", 0, float(ticks)])
 		return
 	if sim.finished or not target.is_alive() or target.is_commander or target.companion or target.stun_ticks > 0 or target.stun_immune_ticks > 0 \
-			or target.mod_of("unstoppable") > 0.0 or target.flags.has("ashes"):
+			or target.mod_of("unstoppable") > 0.0 or target.flags.has("ashes") \
+			or UnitPassives.refuse(sim, target, BattleUnit.Status.STUN):
 		return
 	if target.is_boss:
 		ticks = int(round(ticks / 2.0))
@@ -110,6 +111,9 @@ static func double_burn(sim: BattleSim, unit: BattleUnit, extra: int) -> void:
 static func add_status(sim: BattleSim, target: BattleUnit, status: BattleUnit.Status, stacks: int) -> void:
 	# Numbers of retired statuses do nothing.
 	if target.companion or not BattleUnit.STATUS_NAMES.has(status):
+		return
+	# Before Block: a refused status uses none.
+	if stacks > 0 and UnitPassives.refuse(sim, target, status):
 		return
 	if stacks > 0 and status in BattleSim.DEBUFF_STATUSES and sim.skill_rules.mirrors(sim, target):
 		sim.skill_rules.note_back([&"status", status, float(stacks)])
@@ -346,7 +350,7 @@ static func _mod_change(_sim: BattleSim, unit: BattleUnit, stat: String, amount:
 
 
 static func _immune(_sim: BattleSim, target: BattleUnit, status: BattleUnit.Status) -> bool:
-	if target.flags.has("ashes"):
+	if target.flags.has("ashes") or UnitPassives.stops(target, status):
 		return true
 	return target.mod_of("unstoppable") > 0.0 and status == BattleUnit.Status.STUN
 
@@ -548,7 +552,7 @@ static func _turn_statuses(sim: BattleSim, unit: BattleUnit) -> void:
 	# The player is hit softer than heroes, also by damage over time.
 	var factor := sim.damage_taken if unit.is_commander else 1.0
 	var burn := unit.get_status(BattleUnit.Status.BURN)
-	if burn > 0:
+	if burn > 0 and not UnitPassives.holds_burn(sim, unit):
 		sim._source = unit.status_rows.get(BattleUnit.Status.BURN, {})
 		sim.lose_hp(unit, WorldGrowth.dot(sim, unit, maxi(int(round(burn * BattleUnit.BURN_POWER * factor)), 1)), "Burn", sim._status_source(unit, BattleUnit.Status.BURN))
 		sim._source = {}
