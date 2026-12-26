@@ -8,15 +8,17 @@ extends RefCounted
 static func _drop_hp(sim: BattleSim, target: BattleUnit, loss: int) -> void:
 	if loss > 0 and loss >= target.hp:
 		sim.ultimates.note_save(sim, target)
+	sim.blows.note(sim, target, loss)
 	target.hp = maxi(target.hp - loss, _hp_floor(sim, target))
 
 
 static func _hp_floor(sim: BattleSim, target: BattleUnit) -> int:
+	var lowest := sim.blows.floor_of(target)
 	if sim.ultimates.undying(sim, target):
-		return 1
+		return maxi(lowest, 1)
 	if (sim.fusion_rules != null and sim.fusion_rules.undying(target)) or (sim.perk_rules != null and sim.perk_rules.standing(target)):
-		return 1
-	return 1 if target.mod_of("undying") > 0.0 else 0
+		return maxi(lowest, 1)
+	return maxi(lowest, 1) if target.mod_of("undying") > 0.0 else lowest
 
 
 ## Once per fight a relic keeps a falling hero on its feet.

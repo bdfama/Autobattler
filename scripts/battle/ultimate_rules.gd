@@ -187,7 +187,7 @@ func _execute(sim: BattleSim, percent: float, dry: Variant) -> void:
 		else:
 			var hit: Dictionary = dry.get(foe.id, {"unit": foe, "hp": foe.hp, "damage": 0, "effect": 0})
 			hit["damage"] += foe.hp
-			foe.hp = 0
+			foe.hp = sim._hp_floor(foe)
 			dry[foe.id] = hit
 
 
