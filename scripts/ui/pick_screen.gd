@@ -49,6 +49,24 @@ func take(index: int) -> void:
 		_show()
 
 
+## Three other start relics. Not while a close-up is up: it belongs to a relic of now.
+func reroll() -> void:
+	if get_children().any(func(c: Node) -> bool: return c is OfferPopup and not c.is_queued_for_deletion()):
+		return
+	if RunState.reroll_start_relics():
+		Sfx.play("card")
+		_show()
+
+
+func _reroll_button() -> Button:
+	var left := RunState.start_relic_rerolls_left()
+	var button := UiKit.button("Reroll (%d left)" % left if left > 0 else "No rerolls left", reroll, 200)
+	button.name = "RerollRelics"
+	button.disabled = left <= 0
+	button.tooltip_text = "Free: three other relics"
+	return button
+
+
 func skip() -> void:
 	if RunState.skip_pick():
 		_show()
@@ -90,6 +108,8 @@ func _show() -> void:
 	foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_body.add_child(foot)
 	foot.add_child(TeamScreen.deck_button(self))
+	if pick["kind"] == &"relic":
+		foot.add_child(_reroll_button())
 	if pick["kind"] in [&"recruit", &"deck_spell"]:
 		var skip_button := UiKit.button("Skip", skip, 140)
 		skip_button.name = "SkipPick"

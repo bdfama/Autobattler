@@ -47,6 +47,6 @@ static func tooltip(node: MapNode) -> String:
 		CardData.element_name(node.encounter.main_element())]
 	if node.type == MapNode.Type.ELITE:
 		text += "\nRisk: it curses you."
-	elif node.type == MapNode.Type.BOSS:
+	elif node.type == MapNode.Type.BOSS and not RunState.is_eternal():
 		text += "\nReward: a treasure chest. Fewer turns and less time give a higher class."
 	return text + ChoiceKit.tooltip_lines(ChoiceKit.of_node(node, RunState.choices_ahead(node.index).get(node.index, [])))

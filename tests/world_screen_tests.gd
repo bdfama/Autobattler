@@ -107,6 +107,21 @@ func _test_run_bar() -> void:
 	screen = await _open()
 	t.check(screen.get_node("WorldBar").get_child_count() == 1, "Eternal shows this world only")
 	await _close(screen)
+	var card: CardData = t.lib.cards.values()[0]
+	state.new_unlocks.assign([card.id])
+	state.chest_par_turns = 10
+	screen = await _open()
+	var countdown: Control = screen.get_node("HeroCountdown")
+	var said := countdown.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
+	t.check(countdown.visible and "Shop after the boss" in said, "Eternal says when the shop comes: %s" % [said])
+	t.check(screen.find_child("ChestHint", true, false) == null and screen.find_child("ChestSoFar", true, false) == null
+			and screen.find_child("Choice_*", true, false) == null, "Eternal promises no reward")
+	t.check(not WorldInfo.tooltip(state.map[2]).contains("chest"), "no chest in the boss tooltip")
+	var line := screen.find_child("Unlocks", true, false) as Label
+	t.check(line != null and card.display_name in line.text and state.new_unlocks.is_empty(), "Eternal names unlocks on the map")
+	await t.process_frame
+	t.check(line != null and line.get_global_rect().end.y <= 100.0, "the unlock line stays above the cards: %s" % [line.get_global_rect()])
+	await _close(screen)
 
 
 func _test_heal() -> void:
