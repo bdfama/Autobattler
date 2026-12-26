@@ -31,20 +31,21 @@ func _init() -> void:
 	z_index = 2
 
 
-## The rules of the fight that is coming. `look` has not started.
-func show_plan(look: BattleSim) -> void:
+## The rules of the fight that is coming. `look` has not started; `later` looks at round 2.
+func show_plan(look: BattleSim, later: BattleSim = null) -> void:
 	_fighting = false
 	_clear()
-	for row in rows_of(look):
-		var panel := ThreatPanel.trick(look.trick_rules.data, RunState.act, PLAN_WIDTH) if row["trick"] \
-			else ThreatPanel.ban(row, PLAN_WIDTH)
-		panel.name = "Threat_%s" % row["id"]
-		if row["off"]:
-			var note := UiKit.label(row["note"], FONT, UiKit.BETTER)
-			note.name = "Note"
-			note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			panel.get_child(0).add_child(note)
-		add_child(panel)
+	for from: BattleSim in ([look] if later == null else [look, later]):
+		for row in rows_of(from):
+			var panel := ThreatPanel.trick(from.trick_rules.data, RunState.act, PLAN_WIDTH) if row["trick"] \
+				else ThreatPanel.ban(row, PLAN_WIDTH)
+			panel.name = "Threat_%s" % row["id"]
+			if row["off"]:
+				var note := UiKit.label(row["note"], FONT, UiKit.BETTER)
+				note.name = "Note"
+				note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				panel.get_child(0).add_child(note)
+			add_child(panel)
 	_place()
 
 

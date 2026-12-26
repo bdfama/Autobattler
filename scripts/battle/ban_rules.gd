@@ -22,6 +22,8 @@ var tolled: int = 0
 var _sim_ref: WeakRef
 var _bans: Array[Dictionary] = [] ## {"data": BanData, "element": int}
 var _off_turns: int = 0
+## The turn the bans started to count: that of the round.
+var _first: int = 1
 ## Detonates played while one_bang worked.
 var _bangs: int = 0
 var _awake: bool = false
@@ -44,6 +46,7 @@ static func create(sim: BattleSim, bans: Array[Dictionary], off_turns: int) -> B
 		return null
 	rules.boss = sim.leader
 	rules._off_turns = off_turns
+	rules._first = sim.round_start_turn
 	return rules
 
 
@@ -154,8 +157,8 @@ func status() -> Array[Dictionary]:
 			"off": not _is_on(data, sim.turn), "turns_left": 0, "note": ""}
 		if not boss.is_alive():
 			row["note"] = "The boss is down"
-		elif sim.turn <= _off_turns:
-			row["turns_left"] = _off_turns + 1 - sim.turn
+		elif sim.round_turn(sim.turn) <= _off_turns:
+			row["turns_left"] = _off_turns + 1 - sim.round_turn(sim.turn)
 			row["note"] = "Starts in %s" % _turns(row["turns_left"])
 		else:
 			row["note"] = _note(sim, data)
@@ -175,7 +178,7 @@ func _note(sim: BattleSim, data: BanData) -> String:
 		&"hostage":
 			if hostage == null:
 				return "Nobody is held"
-			return "%s is back in %s" % [hostage.display_name, _turns(int(data.value("turns")) + 1 - sim.turn)]
+			return "%s is back in %s" % [hostage.display_name, _turns(int(data.value("turns")) + 1 - sim.round_turn(sim.turn))]
 	return ""
 
 
@@ -190,7 +193,8 @@ func _sim() -> BattleSim:
 
 
 func _is_on(data: BanData, turn: int) -> bool:
-	return turn > _off_turns and boss.is_alive() and (data.id != &"hostage" or turn <= int(data.value("turns")))
+	var own := turn - _first + 1
+	return own > _off_turns and boss.is_alive() and (data.id != &"hostage" or own <= int(data.value("turns")))
 
 
 ## The ban `id` while it works in `turn`, else null.
@@ -216,7 +220,7 @@ func _locked_element(turn: int) -> int:
 
 ## Brings the Mult and the hostage in line with the bans that work now.
 func _refresh(sim: BattleSim) -> void:
-	var on := sim.turn > _off_turns and boss.is_alive()
+	var on := sim.round_turn(sim.turn) > _off_turns and boss.is_alive()
 	sim.mult.muted_element = _locked_element(sim.turn)
 	if on and not _awake:
 		for ban in _bans:

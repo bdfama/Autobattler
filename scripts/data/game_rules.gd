@@ -115,6 +115,9 @@ const LATE_CONTENT_FLOOR := 2
 @export var epic_bonus_gold: int = 30
 
 @export_group("Battle")
+## HP and attack factors on the enemies of a round that has another round after it.
+@export var first_round_hp: float = 0.6
+@export var first_round_attack: float = 0.8
 ## Tempo: every unit's attack interval is multiplied by this (both sides; higher = slower fights).
 @export var attack_tempo: float = 2.2
 ## Damage factor of marked enemies on You (MarkRules), per world; the last entry also for later worlds.

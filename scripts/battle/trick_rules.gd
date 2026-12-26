@@ -76,7 +76,7 @@ func _work(sim: BattleSim) -> void:
 		return
 	match data.id:
 		&"hexer", &"trapper":
-			if sim.turn >= 2 and _curses < int(value("max")):
+			if sim.round_turn(sim.turn) >= 2 and _curses < int(value("max")):
 				_curses += 1
 				_emit(sim, &"curse", {"amount": _curses})
 				sim._emit("add_curse", {"card_id": String(data.curse.id), "name": data.curse.display_name, "fight_only": true})
@@ -213,7 +213,7 @@ func status() -> Dictionary:
 		&"hexer", &"trapper":
 			row["note"] = "%d of %d" % [_curses, int(value("max"))]
 		&"thief":
-			var left := maxi(int(value("turns")) + 1 - sim.turn, 0)
+			var left := maxi(int(value("turns")) + 1 - sim.round_turn(sim.turn), 0)
 			row["turns_left"] = left
 			row["note"] = "%d gold stolen, %s left" % [_held, BanRules._turns(left)] if left > 0 else "%d gold lost" % _lost
 		&"freezer":
@@ -246,7 +246,7 @@ func _steal(sim: BattleSim) -> void:
 		_held += amount
 		_emit(sim, &"steal", {"amount": amount, "purse": sim.purse})
 	# From here on killing it brings nothing back.
-	if _held > 0 and sim.turn >= int(value("turns")):
+	if _held > 0 and sim.round_turn(sim.turn) >= int(value("turns")):
 		var gone := _held
 		_lost += gone
 		_held = 0

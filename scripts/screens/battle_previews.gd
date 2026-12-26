@@ -150,12 +150,16 @@ func show_enemy(unit_id: String) -> void:
 
 
 ## Before the fight there is no sim yet: one without your side gives the same enemy numbers.
-func _enemy_look() -> BattleSim:
-	var look := BattleSim.new(RunState.rules, 1, 1, [], RunState.current_encounter(), RunState.floor_number(), [], 0,
+## `second`: of round 2 of a fight in two rounds, with the boss's bans.
+func _enemy_look(second: bool = false) -> BattleSim:
+	var look := BattleSim.new(RunState.rules, 1, 1, [], RunState.current_encounter() if second else RunState.first_encounter(), RunState.floor_number(), [], 0,
 		RunState.act, null, {}, screen._board.layout,
 		RunState.player_class.enemy_hp_factor(RunState.act) if RunState.player_class != null else 1.0,
 		RunState.player_class.enemy_attack_factor(RunState.act) if RunState.player_class != null else 1.0)
-	RunState.prepare_sim(look) # The sim of the fight takes its place later.
+	if not second:
+		RunState.prepare_sim(look) # The sim of the fight takes its place later.
+	elif RunState.map[RunState.current_node].type == MapNode.Type.BOSS:
+		look.use_bans(RunState.bans.duplicate(true), RunState.rules.ban_breaker_turns if RunState.has_ban_breaker else 0)
 	return look
 
 

@@ -100,7 +100,7 @@ static func cast_all(sim: BattleSim, unit: BattleUnit, echo: Dictionary = {}, ai
 		sim.surges.check()
 		sim._mult_override = factor
 	sim.blows.close()
-	sim._check_end()
+	sim._check_end(false) # A next round waits until the cast is done.
 
 
 ## Who the ability and the gear skills of `unit` hit: the clicked enemy, else its own target.

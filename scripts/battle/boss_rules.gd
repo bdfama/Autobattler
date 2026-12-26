@@ -12,6 +12,8 @@ var boss: BattleUnit
 var _turn_ticks: int = 50
 var _act: int = 1
 var _bites: int = 0
+## The tick its round began.
+var _from: int = 0
 ## Hands still closed, and the element that opened each open one (oldest first; NEUTRAL = a Detonate).
 var _closed: int = 0
 var _open: Array[int] = []
@@ -23,7 +25,7 @@ static func create(sim: BattleSim, encounter: EncounterData, act: int) -> BossRu
 	if encounter.rule == null or encounter.enemies.is_empty() or encounter.enemies[0] == null:
 		return null
 	for unit in sim.units:
-		if unit.team == BattleSim.Team.ENEMY and unit.data == encounter.enemies[0].unit:
+		if unit.team == BattleSim.Team.ENEMY and unit.is_alive() and unit.data == encounter.enemies[0].unit:
 			var rules := BossRules.new()
 			rules._setup(sim, encounter.rule, unit, act)
 			return rules
@@ -35,6 +37,7 @@ func _setup(sim: BattleSim, p_data: BossRuleData, unit: BattleUnit, act: int) ->
 	boss = unit
 	_act = act
 	_turn_ticks = sim.turn_ticks()
+	_from = sim.round_start_tick
 	var form := BossRuleData.form_of(act)
 	boss.max_hp = maxi(int(round(boss.max_hp * data.hp_factors[form])), 1)
 	boss.hp = boss.max_hp
@@ -54,7 +57,7 @@ func value(key: String) -> float:
 func on_tick(sim: BattleSim) -> void:
 	if not boss.is_alive() or sim.finished:
 		return
-	if data.id == &"devour" and sim.tick % _bite_ticks() == 0:
+	if data.id == &"devour" and (sim.tick - _from) % _bite_ticks() == 0:
 		_bite(sim)
 	if _strike and sim.can_act(boss):
 		_strike = false
@@ -151,7 +154,7 @@ func _bite_ticks() -> int:
 
 
 func _ticks_left(sim: BattleSim) -> int:
-	return _bite_ticks() - sim.tick % _bite_ticks()
+	return _bite_ticks() - (sim.tick - _from) % _bite_ticks()
 
 
 func _would_choke(sim: BattleSim) -> bool:

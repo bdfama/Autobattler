@@ -59,6 +59,7 @@ func _open(trick: StringName, bans: Array = [], class_id: StringName = &"warrior
 	for node: MapNode in state.map:
 		if node.type == type:
 			state.current_node = node.index
+	state.map[state.current_node].opening = null # One round, so bans and tricks are there at once.
 	if trick != &"":
 		var encounter: EncounterData = t.lib.encounters[&"golem_pair"].duplicate()
 		encounter.trick = t.lib.tricks[trick]
