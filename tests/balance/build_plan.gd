@@ -141,7 +141,7 @@ func _known(c: CardData) -> bool:
 func score(c: CardData) -> float:
 	if not run.can_acquire(c):
 		return -100.0
-	var rank: float = run._rarity_rank(c.rarity)
+	var rank: float = RunOffers.rarity_rank(c.rarity)
 	var known := 1.0 if _known(c) else 0.0
 	var fit := float(_fit(_element(c)))
 	var value := 0.0
@@ -213,7 +213,7 @@ func _relic_elements(relic: RelicData) -> Array[int]:
 
 
 func relic_score(relic: RelicData) -> float:
-	var value: float = 5.0 + run._rarity_rank(relic.rarity)
+	var value: float = 5.0 + RunOffers.rarity_rank(relic.rarity)
 	var its := _relic_elements(relic)
 	if not its.is_empty():
 		if its.any(func(e: int) -> bool: return e in elements):

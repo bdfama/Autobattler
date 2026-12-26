@@ -1903,7 +1903,7 @@ func _test_you_and_gem_lock() -> void:
 	var belt: RelicData = lib.relics[&"spare_belt"]
 	var no_heroes: Array[CardInstance] = []
 	run.player_class = lib.classes[&"mage"]
-	check(run._relic_useful(belt, no_heroes), "the Mage is offered a slot relic")
+	check(RunOffers.relic_useful(run, belt, no_heroes), "the Mage is offered a slot relic")
 	# David: no slots, what You wore goes back to the bag (also an old save, settle_class on load).
 	var worn: CardInstance = you.items[0]
 	worn.locked = true
@@ -1916,7 +1916,7 @@ func _test_you_and_gem_lock() -> void:
 	run.add_relic(belt)
 	check(you.slots == 0, "a slot relic gives David no slot")
 	run.relics.clear()
-	check(not run._relic_useful(belt, no_heroes), "David is not offered a slot relic")
+	check(not RunOffers.relic_useful(run, belt, no_heroes), "David is not offered a slot relic")
 	run.player_class = null
 	run.map.clear()
 	run.act = 1
