@@ -9,7 +9,6 @@ const GAP := 2.0
 const FILL := Color("2f9dff")
 const FILL_LIGHT := Color("a6e4ff")
 const FILL_DARK := Color("1762c4")
-const CURSE_FILL := Color("b861f0")
 const EMPTY := Color("16222e")
 const EMPTY_LIGHT := Color("2b3d50")
 const EDGE := Color("05080c")

@@ -412,7 +412,6 @@ func _test_perks() -> void:
 func _test_curses() -> void:
 	var curses := lib.cards.values().filter(func(c: CardData) -> bool: return c.kind == CardData.Kind.CURSE)
 	check(curses.size() >= 3, "curse cards load")
-	check(lib.afflictions.size() >= 2, "afflictions load")
 	for c: CardData in curses:
 		check(not c.in_reward_pool and not c.merges() and not c.is_castable(), "curse %s is not a normal card" % c.id)
 	check(card("cursed_blade").build_description() == "When drawn: Deal 12 damage to all heroes. Deal 12 damage to DAVID. Then it leaves your hand.", "curse text: " + card("cursed_blade").build_description())
@@ -432,10 +431,6 @@ func _test_curses() -> void:
 	bare.commander.hp = 3
 	bare.trigger_curse(CardInstance.new(card("cursed_blade")))
 	check(bare.finished and bare.winner == "enemies", "cursed blade can end the fight")
-	var wound: Array[RelicData] = [lib.afflictions[&"open_wound"]]
-	var hurt := _sim([], "slimes", 1, wound)
-	hurt.start()
-	check(hurt.commander.get_status(BattleUnit.Status.POISON) == 3, "open wound poisons the player at fight start")
 
 
 func _test_mana_and_abilities() -> void:
@@ -1098,25 +1093,17 @@ func _test_team_screen() -> void:
 	check(offer != null and offer.find_child("Buy", true, false) == null, "a card opens without a Buy button")
 	offer.free()
 
-	# Relics: none, then many, with a blessing and a curse.
+	# Relics: none, then many.
 	run.relics.clear()
-	run.blessings.clear()
-	run.afflictions.clear()
 	screen.show_tab(2)
 	await process_frame
 	check(screen.find_children("Tile_*", "Button", true, false).is_empty(), "no relics, no tiles")
 	_check_reachable(screen, "0 relics")
 	for i in 40:
 		run.add_relic(_test_relic("many_%d" % i, CardData.Rarity.COMMON))
-	var blessing: RelicData = lib.blessings.values()[0]
-	var curse: RelicData = load("res://data/afflictions/frailty.tres")
-	run.blessings.append({"relic": blessing, "fights": 2})
-	run.afflictions.append(curse)
 	screen.show_tab(2)
 	await process_frame
-	check(screen.find_children("Tile_*", "Button", true, false).size() == 42
-		and screen.find_child("Tile_%s" % blessing.id, true, false) != null
-		and screen.find_child("Tile_%s" % curse.id, true, false) != null, "40 relics, the blessing and the curse show")
+	check(screen.find_children("Tile_*", "Button", true, false).size() == 40, "40 relics show")
 	_check_reachable(screen, "40 relics")
 
 	# Elements: every pair has its combo.
@@ -1161,8 +1148,6 @@ func _test_team_screen() -> void:
 	_key(KEY_ESCAPE)
 	check(screen.is_queued_for_deletion(), "Esc closes")
 	map.free()
-	run.blessings.clear()
-	run.afflictions.clear()
 
 
 func _tap(node: Node, child: String) -> void:
@@ -1966,8 +1951,6 @@ func _fresh_run() -> Node:
 	run.relics.clear()
 	run.relic_stacks.clear()
 	run.bosses_beaten = 0
-	run.afflictions.clear()
-	run.blessings.clear()
 	run.pending_level_ups.clear()
 	run._acquired_heroes.clear()
 	run.you = CardInstance.new()
@@ -3434,7 +3417,6 @@ func _test_run_header() -> void:
 	run.start_run(lib.classes[&"warrior"], 5)
 	_starters(run)
 	run.relics.clear()
-	run.afflictions.assign([lib.afflictions[&"open_wound"]])
 	for count: int in [0, 25, 60]:
 		run.relics.assign(lib.relics.values().slice(0, count))
 		for keep_free: float in [0.0, 200.0]:
@@ -3450,7 +3432,6 @@ func _test_run_header() -> void:
 				"the header has no words for its numbers: " + all)
 			check(texts.has("%d/%d" % [run.hp, run.max_hp]) and texts.has(str(run.gold)), "HP and gold: " + all)
 			check(bar.get_node("Hp").tooltip_text.contains(run.player_class.passive_text()), "the class passive is in the heart's tooltip")
-			check(bar.get_node("Curses").tooltip_text.contains(lib.afflictions[&"open_wound"].display_name), "curses are named in the tooltip")
 			var shown := 0
 			var right := 0.0
 			for relic: RelicData in run.relics:
@@ -3466,7 +3447,6 @@ func _test_run_header() -> void:
 			check(count != 25 or keep_free > 0.0 or shown == 25, "25 relics all show on a screen without buttons")
 			host.free()
 	run.relics.clear()
-	run.afflictions.clear()
 
 
 func _test_merge_morph() -> void:
@@ -3715,10 +3695,6 @@ func _test_rarity_marks() -> void:
 					check(view.find_child("RarityName", true, false).text == CardData.rarity_name(rarity), "%s names its grade" % id)
 				view.free()
 		var relic := _test_relic("gem", rarity)
-		var button: Control = ui.relic_card(relic, func() -> void: pass)
-		_check_gem(button, rarity, "relic card")
-		check(button.find_child("RarityName", true, false).text == CardData.rarity_name(rarity), "a relic card names its grade")
-		button.free()
 		run.relics.assign([relic])
 		var popup: Control = load("res://scripts/ui/relic_list.gd").new()
 		root.add_child(popup)
@@ -4679,8 +4655,6 @@ func _test_place_screens() -> void:
 	run.current_node = -1
 	run.fallen.clear() # Left by another test.
 	run.deck.assign([CardInstance.new(card("warrior" if lib.cards.has(&"warrior") else "ember_knight"))])
-	for affliction: RelicData in root.get_node("CardDB").all_afflictions():
-		run.afflictions.append(affliction)
 	var shop: Control = load("res://scenes/screens/shop.tscn").instantiate()
 	root.add_child(shop)
 	await process_frame
@@ -4699,7 +4673,6 @@ func _test_place_screens() -> void:
 	shop.call("_build")
 	await process_frame
 	check(shop.find_children("Service", "Control", true, false).size() == 1, "one service")
-	check(shop.find_children("Cleanse_*", "Button", true, false).size() == run.afflictions.size(), "a cleanse per curse")
 	_check_on_screen(shop, "shop")
 	var frames := shop.find_children("*", "Button", true, false).filter(func(n: Node) -> bool: return n.get_script() == load("res://scripts/ui/offer_tile.gd"))
 	check(frames.size() > 5 and frames.all(func(t: Control) -> bool: return t.size == Vector2(132, 132)), "all offers have one size")
@@ -4731,7 +4704,6 @@ func _test_place_screens() -> void:
 			and shop.find_child("Offer_cards_0", true, false).find_child("Sold", true, false) != null, "sold places")
 	_check_on_screen(shop, "shop after buying")
 	shop.free()
-	run.afflictions.clear()
 	run.deck.clear()
 
 
@@ -4741,8 +4713,6 @@ func _test_shop_reroll_and_pack() -> void:
 	var run := _fresh_run()
 	run.start_run(lib.classes[&"warrior"], 11)
 	run.shop_rerolls = 0
-	for affliction: RelicData in root.get_node("CardDB").all_afflictions().slice(0, 3):
-		run.afflictions.append(affliction)
 	run.gold = 999
 	var shop: Control = load("res://scenes/screens/shop.tscn").instantiate()
 	root.add_child(shop)
@@ -4770,7 +4740,7 @@ func _test_shop_reroll_and_pack() -> void:
 			and _offer_tile(shop, "Offer_relics_0") != null, "sold places are filled again")
 	check((shop.find_child("Interest", true, false).find_child("Value", true, false) as Label).text == "+%d" % run.interest(),
 			"the shop shows the interest")
-	_check_on_screen(shop, "shop with 3 curses")
+	_check_on_screen(shop, "shop after a reroll")
 
 	run.gold = 0
 	shop._build()
@@ -4781,12 +4751,7 @@ func _test_shop_reroll_and_pack() -> void:
 		check(popup != null and (popup.find_child("Buy", true, false) as Button).disabled, "%s is too expensive" % place)
 		_check_on_screen(popup, "close-up of %s" % place)
 		popup.free()
-	check((shop.find_child("Remove", true, false) as Button).disabled
-			and (shop.find_child("Cleanse_0", true, false) as Button).disabled, "no services when short of gold")
-	run.gold = lib.rules.cleanse_price
-	shop._build()
-	var curses: int = run.afflictions.size()
-	check(_press(shop, "Cleanse_0") and run.afflictions.size() == curses - 1 and run.gold == 0, "cleansing")
+	check((shop.find_child("Remove", true, false) as Button).disabled, "no services when short of gold")
 
 	for kind: StringName in [&"heroes", &"cards"]:
 		var packs: Array[StringName] = [kind]
@@ -4825,7 +4790,6 @@ func _test_shop_reroll_and_pack() -> void:
 	check((shop.find_child("Reroll", true, false) as Button).disabled, "no reroll when short of gold")
 	shop.free()
 	run.shop_rerolls = 0
-	run.afflictions.clear()
 	run.deck.clear()
 
 
@@ -5142,7 +5106,7 @@ func _starters(run: Node) -> void:
 			run._queue_pick(&"deck_hero")
 
 
-## A run part way: merged heroes, fused skill, gear, perks, relics, blessing.
+## A run part way: merged heroes, fused skill, gear, perks, relics.
 func _saved_run() -> Node:
 	var run := _fresh_run()
 	run.start_run(lib.classes[&"warrior"], 5)
@@ -5172,9 +5136,6 @@ func _saved_run() -> Node:
 	for relic: RelicData in lib.relics.values().slice(0, 3):
 		run.add_relic(relic)
 	run.relic_stacks[run.relics[0].id] = 3
-	run.blessings.append({"relic": lib.blessings.values()[0], "fights": 2})
-	run.afflictions.append(lib.afflictions.values()[0])
-	run.last_curse_text = "Cursed \u2014 \u00e9"
 	run.gold = 500
 	for id: int in run.map.size():
 		if run.map[id].type == MapNode.Type.FIGHT:

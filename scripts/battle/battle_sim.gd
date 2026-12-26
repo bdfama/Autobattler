@@ -851,13 +851,6 @@ func lingering() -> Array[Dictionary]:
 	return linger_rules.list(self)
 
 
-## An affliction picked up mid-fight takes effect right away.
-func apply_affliction(affliction: RelicData) -> void:
-	for effect in affliction.effects:
-		if effect != null:
-			FightBooking._start_relic(self, affliction, effect)
-
-
 ## `settled` = false in the middle of an effect: a next round waits until it is done.
 func _check_end(settled: bool = true) -> void:
 	if finished or wisphalo.ending > 0:
@@ -968,10 +961,6 @@ static func element_factor(p_rules: GameRules, attack_element: int, target_eleme
 
 func is_reacting() -> bool:
 	return _reacting
-
-
-func is_magic() -> bool:
-	return _magic
 
 
 ## Damage, healing, block and status amounts while a reaction resolves.

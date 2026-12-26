@@ -23,8 +23,6 @@ const SECTIONS: Array[Dictionary] = [
 	{"name": "bridges", "folder": "res://data/bridges", "type": "SkillComboData"},
 	{"name": "perks", "folder": "res://data/perks", "type": "PerkData"},
 	{"name": "relics", "folder": "res://data/relics", "type": "RelicData"},
-	{"name": "blessings", "folder": "res://data/blessings", "type": "RelicData"},
-	{"name": "afflictions", "folder": "res://data/afflictions", "type": "RelicData"},
 	{"name": "player_classes", "folder": "res://data/classes", "type": "PlayerClassData"},
 	{"name": "hero_classes", "folder": "res://data/hero_classes", "type": "HeroClassData"},
 	{"name": "enemies", "folder": "res://data/units/enemies", "type": "UnitData"},
@@ -86,8 +84,8 @@ func _init(p_lib: ContentLibrary) -> void:
 		_bases[String(entry["class"])] = String(entry["base"])
 	for section in SECTIONS:
 		var found := {}
-		for pool: Dictionary in [lib.cards, lib.player_skills, lib.combos, lib.bridges, lib.perks, lib.relics, lib.blessings,
-				lib.afflictions, lib.classes, lib.hero_classes, lib.units, lib.encounters, lib.boss_rules,
+		for pool: Dictionary in [lib.cards, lib.player_skills, lib.combos, lib.bridges, lib.perks, lib.relics,
+				lib.classes, lib.hero_classes, lib.units, lib.encounters, lib.boss_rules,
 				lib.boss_skills, lib.bans, lib.tricks, lib.passives]:
 			for res: Resource in pool.values():
 				if res.resource_path.begins_with(section["folder"] + "/"):

@@ -67,11 +67,7 @@ var spare_finds: Dictionary = {}
 var final_boss_id: StringName = &""
 ## Encounter ids of the bosses of the worlds before the last one, in order.
 var boss_ids: Array[StringName] = []
-## Negative lasting effects from elites. Removed at the shop (gold).
-var afflictions: Array[RelicData] = []
-## Temporary buffs: [{"relic": RelicData, "fights": int}], counted down per fight.
-var blessings: Array[Dictionary] = []
-## What the last elite did to you, shown on the reward screen ("" = nothing).
+## Nothing fills or reads this any more; RunMap still clears it on entering a node.
 var last_curse_text: String = ""
 ## The character the player chose for this run ("you").
 var player_class: PlayerClassData:
@@ -311,9 +307,6 @@ func bonuses() -> Array[RelicData]:
 	if player_class != null and player_class.passive != null:
 		list.append(player_class.passive)
 	list.append_array(relics)
-	list.append_array(afflictions)
-	for blessing in blessings:
-		list.append(blessing["relic"])
 	return list
 
 
@@ -1208,24 +1201,6 @@ func buy_back(hero: CardInstance) -> String:
 	return RunShop.buy_back(self, hero)
 
 
-# ---------------------------------------------------------------- curses
-
-func curse_cards_in_deck() -> Array[CardInstance]:
-	var list: Array[CardInstance] = []
-	list.assign(deck.filter(func(c: CardInstance) -> bool: return c.data.kind == CardData.Kind.CURSE))
-	return list
-
-
-func cleanse_affliction(affliction: RelicData) -> void:
-	afflictions.erase(affliction)
-	_update_you_slots()
-	changed.emit()
-
-
-func has_curses() -> bool:
-	return not afflictions.is_empty() or not curse_cards_in_deck().is_empty()
-
-
 func remove_card(card: CardInstance) -> void:
 	if is_on_board(card):
 		board.erase(hero_cell(card))
@@ -1441,12 +1416,6 @@ func buy_heal() -> bool:
 	return RunShop.buy_heal(self)
 
 
-func _tick_blessings() -> void:
-	for blessing in blessings:
-		blessing["fights"] -= 1
-	blessings = blessings.filter(func(b: Dictionary) -> bool: return b["fights"] > 0)
-
-
 ## An enemy put a curse card in your deck (it stays after the fight).
 func add_curse_card(curse: CardData) -> CardInstance:
 	var card := CardInstance.new(curse)
@@ -1497,7 +1466,6 @@ func summary() -> Dictionary:
 		"you": you_gear,
 		"relics": relic_names,
 		"relic_stacks": relic_stacks.duplicate(),
-		"afflictions": afflictions.map(func(a: RelicData) -> String: return a.display_name),
 		"seed": seed_value,
 	}
 

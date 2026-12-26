@@ -7,7 +7,6 @@ extends FusionSet
 const NEVER := 1 << 30
 const GROUND_BURN := 4
 const FIRE_GROUND_TURNS := 2
-const LINE_REACH := 1
 const DEFENSE_CAP := 60
 ## Unit flags: a Spirit that has not left yet, and one that every enemy attacks (Elder Spirit).
 const SPIRIT := "spirit"

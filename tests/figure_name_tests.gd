@@ -69,10 +69,6 @@ func _texts() -> Array[String]:
 		texts.append(card.build_description(level))
 	for relic: RelicData in t.lib.relics.values():
 		texts.append(relic.build_description())
-	for relic: RelicData in t.lib.afflictions.values():
-		texts.append(relic.build_description())
-	for relic: RelicData in t.lib.blessings.values():
-		texts.append(relic.build_description())
 	for move: HeroMoveData in HeroMoveData.all():
 		texts.append(move.describe_with({}))
 	for unit: UnitData in t.lib.units.values():

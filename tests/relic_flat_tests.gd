@@ -274,7 +274,7 @@ func _test_no_percent() -> void:
 	# Open: content still writes these two as percentages.
 	var open: Array[String] = ["relic status_mirror", "perk skill_tidebloom"]
 	var texts := {}
-	for relic: RelicData in t.lib.relics.values() + t.lib.blessings.values() + t.lib.afflictions.values():
+	for relic: RelicData in t.lib.relics.values():
 		texts["relic %s" % relic.id] = relic.build_description()
 	for player_class: PlayerClassData in t.lib.classes.values():
 		if player_class.passive != null:

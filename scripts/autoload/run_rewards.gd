@@ -112,7 +112,6 @@ static func finish_battle(run: Node, winner: String, player_hp: int, downed: Arr
 			dead.append(hero)
 		if run.is_on_board(hero):
 			run.board.erase(run.hero_cell(hero))
-	run._tick_blessings()
 	run._update_you_slots()
 	run.last_interest = 0
 	run.last_fast_gold = 0
