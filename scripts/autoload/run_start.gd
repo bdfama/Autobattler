@@ -40,6 +40,9 @@ static func start_run(run: Node, p_class: PlayerClassData, p_seed: int = 0, p_de
 	run.quota.begun = true
 	run.board.clear()
 	run.relics.clear()
+	run.relics_off.clear()
+	run.items_off.clear()
+	run.last_off = PackedStringArray()
 	run.relic_stacks.clear()
 	run.fight_log.clear()
 	run.bosses_beaten = 0

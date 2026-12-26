@@ -296,14 +296,14 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 			var cell := FightSetup._start_cell(self, slot.cell, taken, 0, FightSetup.last_row(slot.unit))
 			# Beside a boss with a rule the others grow with the worlds too.
 			var level := slot.level if encounter.rule == null else mini(slot.level, act)
-			units.append(_make_unit(slot.unit, level, Team.ENEMY, cell))
+			units.append(FightSetup._make_enemy(self, slot, level, cell))
 			if leader == null:
 				leader = units.back()
 	FightSetup._add_reinforcements(self, encounter, act, taken)
 	for unit in units + ([commander] as Array[BattleUnit]):
 		set_bar(unit)
 	if encounter.kind == EncounterData.Kind.BOSS:
-		FightSetup._mark_bosses(self)
+		FightSetup._mark_bosses(self, encounter, units)
 	EnemyPlans.head_start(units)
 	for i in units.size():
 		units[i].id = "%s_%d" % ["hero" if units[i].team == Team.PLAYER else "enemy", i]

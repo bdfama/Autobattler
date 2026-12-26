@@ -150,20 +150,16 @@ func _spawn(sim: BattleSim, encounter: EncounterData) -> Array[BattleUnit]:
 			reserved[cell] = true
 		taken[cell] = true
 		var level := slot.level if encounter.rule == null else mini(slot.level, sim.world)
-		sim.units.append(sim._make_unit(slot.unit, level, BattleSim.Team.ENEMY, cell))
+		sim.units.append(FightSetup._make_enemy(sim, slot, level, cell))
 		if sim.leader == null:
 			sim.leader = sim.units.back()
 	FightSetup._add_reinforcements(sim, encounter, sim.world, taken)
 	var fresh: Array[BattleUnit] = []
 	fresh.assign(sim.units.slice(before))
-	var toughest: UnitData = null
 	for unit in fresh:
 		sim.set_bar(unit)
-		if toughest == null or unit.data.max_hp > toughest.max_hp:
-			toughest = unit.data
 	if encounter.kind == EncounterData.Kind.BOSS:
-		for unit in fresh:
-			unit.is_boss = unit.data == toughest
+		FightSetup._mark_bosses(sim, encounter, fresh)
 	EnemyPlans.head_start(fresh)
 	for i in fresh.size():
 		fresh[i].id = "enemy_%d" % (before + i)

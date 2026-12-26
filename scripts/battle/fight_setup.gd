@@ -234,9 +234,13 @@ static func _enemy_curve(p_rules: GameRules, starts: Array[float], ends: Array[f
 static func _add_reinforcements(sim: BattleSim, encounter: EncounterData, act: int, taken: Dictionary) -> void:
 	if encounter.kind == EncounterData.Kind.BOSS or act <= 1:
 		return
+	# A composed Eternal fight: Elites without their mobs stand alone, and are never copied.
+	if not encounter.parts.is_empty() and not encounter.with_mobs \
+			and encounter.enemies.any(func(s: EncounterSlot) -> bool: return s != null and s.elite):
+		return
 	var pool: Array[EncounterSlot] = []
 	for slot in encounter.enemies:
-		if slot != null and slot.unit != null and not ((encounter.champion or encounter.trick != null) and slot == encounter.enemies[0]):
+		if slot != null and slot.unit != null and not slot.elite and not ((encounter.champion or encounter.trick != null) and slot == encounter.enemies[0]):
 			pool.append(slot)
 	if pool.is_empty():
 		return
@@ -255,14 +259,23 @@ static func _add_reinforcements(sim: BattleSim, encounter: EncounterData, act: i
 		sim.units.append(_make_unit(sim, slot.unit, slot.level, BattleSim.Team.ENEMY, cell))
 
 
-## The toughest enemy type of a boss fight is the boss.
-static func _mark_bosses(sim: BattleSim) -> void:
+## The boss of a boss fight among `units`: with a rule the first enemy (the leader), also when a
+## former boss beside it has more HP; else the toughest enemy type.
+static func _mark_bosses(sim: BattleSim, encounter: EncounterData, units: Array[BattleUnit]) -> void:
 	var toughest: UnitData = null
-	for unit in sim.units:
+	for unit in units:
 		if unit.team == BattleSim.Team.ENEMY and (toughest == null or unit.data.max_hp > toughest.max_hp):
 			toughest = unit.data
-	for unit in sim.units:
-		unit.is_boss = unit.team == BattleSim.Team.ENEMY and unit.data == toughest
+	for unit in units:
+		unit.is_boss = unit.team == BattleSim.Team.ENEMY \
+				and (unit == sim.leader if encounter.rule != null else unit.data == toughest)
+
+
+## The enemy of an encounter slot.
+static func _make_enemy(sim: BattleSim, slot: EncounterSlot, level: int, cell: Vector2i) -> BattleUnit:
+	var unit := _make_unit(sim, slot.unit, level, BattleSim.Team.ENEMY, cell)
+	unit.is_elite = slot.elite
+	return unit
 
 
 static func _make_unit(sim: BattleSim, data: UnitData, level: int, team: BattleSim.Team, cell: Vector2i) -> BattleUnit:

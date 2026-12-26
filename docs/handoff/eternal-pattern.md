@@ -12,7 +12,7 @@ Goal: Eternal is built in blocks of 3 fights (a block = one Eternal "world", sho
 
 - 7-9, 10-12... repeat 4-6. In block b >= 2 every Elite has b passives, the boss its fixed one + b. Block 1 boss: fixed + 1.
 - Every mob in Eternal is level 3. "Elite" without "+ mobs" stands alone: no company, no reinforcements.
-- After fight 10, relics go off for good, spread evenly: after winning f-1, the number off is ceil(owned * (f - 10) / 10), so all at f = 20. Items (kind ITEM, worn and in the bag) the same from f = 21, all at 30. Random from the run's seed. Owned = on + off. From f = 20 the shop sells no relics, from 30 no items.
+- After fight 10, relics go off for good, spread evenly: after winning f-1, the number off is ceil(owned * (f - 10) / 10), so all at f = 20. Items (all gear, worn and in the bag) the same from f = 21, all at 30. Random from the run's seed. Owned = on + off. From f = 20 the shop sells no relics, from 30 no items.
 - They go off the moment fight f-1 is won, so map and shop show it before the fight. On the field they are shown as extra passives of the first Elite of the next fight.
 
 ## Shared interface
