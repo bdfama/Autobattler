@@ -284,8 +284,11 @@ static func add_buff(sim: BattleSim, target: BattleUnit, stat: HeroSkill.Buff, a
 			buff["until"] = sim.tick + sim.ticks(HeroSkill.BUFF_TURNS)
 			return
 	target.change_stat(stat, amount)
-	target.buffs.append({"stat": stat, "amount": amount, "until": sim.tick + sim.ticks(HeroSkill.BUFF_TURNS)})
+	var entry := {"stat": stat, "amount": amount, "until": sim.tick + sim.ticks(HeroSkill.BUFF_TURNS)}
+	target.buffs.append(entry)
 	sim._emit("buff", {"target": target.id, "text": HeroSkill.buff_text(stat, amount)})
+	if stat == HeroSkill.Buff.THORNS:
+		sim.legends.shared.on_thorns_buff(sim, target, entry)
 
 
 static func _effect_shape(_sim: BattleSim, effects: Array) -> Dictionary:

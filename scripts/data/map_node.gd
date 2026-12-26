@@ -21,6 +21,8 @@ var type: Type = Type.FIGHT
 var encounter: EncounterData ## Fights only.
 ## Round 1 of a fight in two rounds, `encounter` is then the last one; null = one round.
 var opening: EncounterData
+## Random passives of the enemies (UnitPassives.draw): "main" / "opening" -> {enemy slot index: Array[StringName] of ids}.
+var passives: Dictionary = {}
 var next: Array[int] = [] ## Indices of reachable nodes on the next floor.
 
 

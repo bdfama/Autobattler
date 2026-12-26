@@ -77,11 +77,13 @@ static func double(sim: BattleSim) -> void:
 		var points: int = PlayerHp.to_points(found["after"]) - unit.shield if unit.is_commander else extra
 		unit.shield += points
 		sim._emit("shield", {"target": unit.id, "amount": points, "shield": unit.shield})
+		sim.legends.shared.on_shield(sim, unit, points)
 	else:
 		var status: BattleUnit.Status = STATUSES[kind]
 		unit.change_status(status, extra)
 		sim._emit("status", {"target": unit.id, "status": BattleUnit.STATUS_NAMES[status], "stacks": extra,
 			"text": unit.status_text()})
+		sim.legends.shared.on_status(sim, unit, status, extra)
 
 
 static func _after(kind: StringName, amount: int) -> int:

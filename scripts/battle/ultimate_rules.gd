@@ -297,6 +297,7 @@ func _give_back(sim: BattleSim) -> void:
 	back = mini(back, sim.commander.max_hp - sim.commander.hp)
 	sim.commander.hp += back
 	sim.report_hp(sim.commander, "", back)
+	sim.legends.shared.on_heal(sim, sim.commander, back)
 
 
 # ---------------------------------------------------------------- shared

@@ -42,7 +42,7 @@ static func _turn_charge(_sim: BattleSim, unit: BattleUnit) -> int:
 static func _charge_turn(sim: BattleSim) -> void:
 	for unit in sim.units + ([sim.commander] as Array[BattleUnit]) + sim.companions:
 		if unit.max_mana <= 0 or not unit.is_alive() or sim.is_silenced(unit) or sim._held.has(unit) or sim._casting.has(unit) \
-				or sim._is_jailed(unit):
+				or sim._is_jailed(unit) or sim.legends.stolen.misses_turn(unit):
 			continue
 		var amount := _turn_charge(sim, unit)
 		if unit.companion:
@@ -76,7 +76,8 @@ static func _tick_bars(sim: BattleSim) -> void:
 
 ## A full bar: a skill card for your side with hold_skills, else it casts now.
 static func _release(sim: BattleSim, unit: BattleUnit) -> void:
-	if sim.finished or not unit.is_alive() or unit.flags.has("taken") or sim._casting.has(unit) or not _playable(sim, unit):
+	if sim.finished or not unit.is_alive() or unit.flags.has("taken") or sim._casting.has(unit) or not _playable(sim, unit) \
+			or sim.legends.stolen.misses_turn(unit):
 		return
 	if _holds(sim, unit):
 		_hold(sim, unit)
@@ -108,7 +109,7 @@ static func gain_mana(sim: BattleSim, unit: BattleUnit, amount: int) -> void:
 	if sim.relic_rules != null:
 		unit = sim.relic_rules.mana_receiver(sim, unit)
 	if unit == null or unit.max_mana <= 0 or sim.finished or unit.flags.has("taken") or unit.stun_ticks > 0 or sim.is_silenced(unit) \
-			or sim._is_jailed(unit) or is_walking_to_cast(sim, unit):
+			or sim._is_jailed(unit) or is_walking_to_cast(sim, unit) or sim.legends.stolen.misses_turn(unit):
 		return
 	if unit.mod_of("mana") != 0.0:
 		amount = maxi(int(round(amount * (1.0 + unit.mod_of("mana") / 100.0))), 0)

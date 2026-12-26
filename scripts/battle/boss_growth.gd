@@ -8,7 +8,8 @@ const GAINS := {"thorns": BattleUnit.Status.THORNS, "regen": BattleUnit.Status.R
 
 ## A turn starts to be planned; from the second turn of the round on.
 static func on_turn(rules: BossRules, sim: BattleSim) -> void:
-	if sim.finished or not rules.boss.is_alive() or sim.round_turn(sim.turn) < 2:
+	if sim.finished or not rules.boss.is_alive() or sim.round_turn(sim.turn) < 2 \
+			or sim.legends.stolen.misses_turn(rules.boss):
 		return
 	var gained := gains(rules)
 	if gained.is_empty():

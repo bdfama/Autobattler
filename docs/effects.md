@@ -40,7 +40,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `skill/earth` | Earth skill | ugly | code | 8 | rocks and roots that burst out of the floor |
 | `skill/light` | Light skill | ugly | code | 8 | holy light that comes down with a star burst |
 | `skill/lightning` | Lightning skill | ugly | code | 8 | thick bolt with a bright core and sparks; now a thin line |
-| `spell/buff` | Buff (42 cards) | ugly | code | 6 | rising arrows and a shield glint, recolored per element |
+| `spell/buff` | Buff (48 cards) | ugly | code | 6 | rising arrows and a shield glint, recolored per element |
 | `spell/heal` | Heal (25 cards) | ugly | code | 6 | rising ring of light with small crosses, recolored per element |
 | `spell/light` | Light (7 cards) | ugly | code | 8 | pillar of holy light that bursts on the floor |
 | `other/shot_hit` | Hit of a projectile | plain | code | 4 | small burst per element |

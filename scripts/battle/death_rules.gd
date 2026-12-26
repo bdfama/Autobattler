@@ -54,6 +54,7 @@ static func _saves(sim: BattleSim, target: BattleUnit) -> void:
 
 
 static func _check_half_hp(sim: BattleSim, target: BattleUnit) -> void:
+	UnitPassives.on_hurt(sim, target)
 	if target.team != BattleSim.Team.PLAYER or target.is_totem() or target.was_below_half or not target.is_alive() or target.hp * 2 >= target.max_hp:
 		return
 	target.was_below_half = true
@@ -76,7 +77,10 @@ static func _on_died(sim: BattleSim, unit: BattleUnit, killer: BattleUnit = null
 		unit.target = null
 		BuildRelics.on_spirit_gone(sim, unit)
 		return
-	sim.counts.on_died(unit, sim.mult.is_detonating())
+	sim.counts.on_died(unit, sim.mult.is_detonating(), sim.mult.prism)
+	UnitPassives.on_died(sim, unit)
+	sim.legends.army.note(unit)
+	sim.legends.shared.on_died(sim, unit)
 	if unit.team == BattleSim.Team.ENEMY:
 		sim.ultimates.on_enemy_died(sim, unit)
 	if unit.team == BattleSim.Team.PLAYER and not unit.is_commander:

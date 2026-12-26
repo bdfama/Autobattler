@@ -19,6 +19,7 @@ var hero_classes: Dictionary = {} ## StringName -> HeroClassData
 var player_skills: Dictionary = {} ## StringName -> CardData, the skills of the classes
 var recipes: Dictionary = {} ## StringName -> RecipeData
 var boss_rules: Dictionary = {} ## StringName -> BossRuleData
+var passives: Dictionary = {} ## StringName -> PassiveData
 var boss_skills: Dictionary = {} ## StringName -> BossSkillData
 var bans: Dictionary = {} ## StringName -> BanData
 var tricks: Dictionary = {} ## StringName -> TrickData
@@ -40,6 +41,7 @@ func load_all(root: String = DATA_ROOT) -> void:
 	hero_classes = _load_folder(root.path_join("hero_classes"))
 	recipes = _load_folder(root.path_join("recipes"))
 	boss_rules = _load_folder(root.path_join("boss_rules"))
+	passives = _load_folder(root.path_join("passives"))
 	boss_skills = _load_folder(root.path_join("boss_skills"))
 	bans = _load_folder(root.path_join("bans"))
 	tricks = _load_folder(root.path_join("tricks"))
@@ -50,6 +52,7 @@ func load_all(root: String = DATA_ROOT) -> void:
 			unit.use_class()
 	BattleSim.combos.assign(combos.values())
 	BattleSim.bridges.assign(bridges.values())
+	UnitPassives.pool = passives
 	BattleSim.relic_pool.assign(relics.values())
 	var rules_path := root.path_join("rules.tres")
 	rules = load(rules_path) if ResourceLoader.exists(rules_path) else GameRules.new()

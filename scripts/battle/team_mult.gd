@@ -45,6 +45,8 @@ var bridge_element: int = -1
 var detonate_keeps: bool = false
 ## A relic: no card breaks the combo, a wrong element fits (Wild Deck).
 var wild: bool = false
+## Prism Night: every card is every element, gives the same-element Mult and nothing breaks.
+var prism: bool = false
 ## Whether the last card counted broke the combo.
 var broke: bool = false
 ## Combos broken this fight (not the ones a guard saved, nor Detonates).
@@ -142,6 +144,8 @@ func detonate_factor() -> float:
 
 ## Whether a Chain card of `element` continues the order. Neutral cards are outside it.
 func fits(element: int) -> bool:
+	if prism:
+		return true
 	if element == CardData.Element.NEUTRAL:
 		return false
 	return last_element == CardData.Element.NEUTRAL or bridged or element == last_element \
@@ -155,7 +159,7 @@ static func opposites(a: int, b: int) -> bool:
 
 ## Whether a card would break the order. Only Chain cards can.
 func breaks(element: int, type: int = CardData.ComboType.CHAIN) -> bool:
-	return type == CardData.ComboType.CHAIN and element != CardData.Element.NEUTRAL and element != sealed_element \
+	return not prism and type == CardData.ComboType.CHAIN and element != CardData.Element.NEUTRAL and element != sealed_element \
 		and element != bridge_element and not fits(element)
 
 
@@ -163,7 +167,7 @@ func breaks(element: int, type: int = CardData.ComboType.CHAIN) -> bool:
 ## A Bridge links two elements that are neither the same nor opposites; a break sets off the
 ## skill of the two.
 func link_of(element: int, type: int = CardData.ComboType.CHAIN) -> Dictionary:
-	if type != CardData.ComboType.CHAIN or element == CardData.Element.NEUTRAL or last_element == CardData.Element.NEUTRAL \
+	if prism or type != CardData.ComboType.CHAIN or element == CardData.Element.NEUTRAL or last_element == CardData.Element.NEUTRAL \
 			or element == last_element or opposites(last_element, element):
 		return {}
 	if bridged:
@@ -187,7 +191,7 @@ func count_card(element: int, cost: int, type: int = CardData.ComboType.CHAIN) -
 	else:
 		if broke:
 			streak = 1
-		elif element != CardData.Element.NEUTRAL and (element != sealed_element or fits(element)):
+		elif (element != CardData.Element.NEUTRAL or prism) and (element != sealed_element or fits(element)):
 			streak += 1
 		# A sealed card that does not fit leaves the chain where it is.
 		if element != CardData.Element.NEUTRAL and (element != sealed_element or fits(element)):
@@ -220,6 +224,8 @@ func end_detonate() -> bool:
 
 ## A boss skill breaks the combo with no card: back to x1.
 func shatter() -> void:
+	if prism:
+		return
 	last_element = CardData.Element.NEUTRAL
 	bridged = false
 	streak = 0
@@ -264,6 +270,8 @@ func _plan(element: int, _cost: int, type: int) -> Dictionary:
 
 ## What the order gives for this card.
 func _order_gain(element: int) -> float:
+	if prism:
+		return _same
 	if fits(element):
 		if last_element == CardData.Element.NEUTRAL or element == last_element:
 			return _same

@@ -42,6 +42,7 @@ target = 2
 script = ExtResource("4_hq3ud")
 id = &"hollow_queen"
 display_name = "Hollow Queen"
+passives = Array[StringName]([&"clear_mind"])
 element = 4
 block = 1
 art = ExtResource("7_art")

@@ -13,6 +13,9 @@ static func card_refusal(sim: BattleSim, card: CardInstance) -> String:
 		return "%s is sealed" % CardData.element_name(sealed as CardData.Element)
 	if TippingPoint.is_card(card.data) and TippingPoint.find(sim).is_empty():
 		return "No number to double yet"
+	var legend := sim.legends.refusal(sim, card)
+	if legend != "":
+		return legend
 	var wisp := sim.wisp_cards.refusal(sim, card)
 	if wisp != "":
 		return wisp
@@ -32,6 +35,8 @@ static func _is_of(data: CardData, element: int) -> bool:
 
 ## The skill card of a hero.
 static func skill_refusal(sim: BattleSim, unit: BattleUnit) -> String:
+	if sim.legends.stolen.refusal(sim) != "":
+		return StolenHour.OVER
 	if sim.trick_rules != null and sim.trick_rules.jailed == unit:
 		return "Locked by the %s" % sim.trick_rules.data.display_name
 	if is_enraged(unit):
@@ -55,6 +60,8 @@ static func own_skill_refusal(sim: BattleSim, index: int) -> String:
 
 ## Putting `card` in the recipe slot; null asks for the slot itself.
 static func slot_refusal(sim: BattleSim, card: CardInstance) -> String:
+	if sim.legends.stolen.refusal(sim) != "":
+		return StolenHour.OVER
 	if card != null and sim.trick_rules != null and sim.trick_rules.frozen.has(card):
 		return "Frozen this turn"
 	return sim.ban_rules.slot_refusal(sim) if sim.ban_rules != null else ""
