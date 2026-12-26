@@ -560,9 +560,9 @@ func _test_refusals(screen: Node) -> void:
 	var message := screen.find_child("Message", true, false) as Label
 	t.check(_run.gold == gold and not screen.get("_sold").has("cards0") and message.text.begins_with("Keep "),
 			"tutorial_ui: another card is refused and says why (%s)" % message.text)
-	for act: Callable in [func() -> void: screen.call("_buy_relic", 0), func() -> void: screen.call("_buy_pack", 0),
-			func() -> void: screen.call("_reroll"), func() -> void: screen.call("_remove"),
-			func() -> void: screen.call("_heal"), func() -> void: screen.call("_buy_breaker")]:
+	for act: Callable in [func() -> void: screen.call("_buy_relic", 0), func() -> void: screen.get("_pack_shelf").call("_buy_pack", 0),
+			func() -> void: screen.call("_reroll"), func() -> void: screen.get("_services").call("_remove"),
+			func() -> void: screen.get("_services").call("_heal"), func() -> void: screen.get("_boss_corner").call("_buy_breaker")]:
 		act.call()
 	t.check(_run.gold == gold and screen.get("_sold").is_empty() and screen.find_child("DeckPicker", true, false) == null
 			and not _run.has_ban_breaker and cards.size() > 0 and relics.size() > 0,

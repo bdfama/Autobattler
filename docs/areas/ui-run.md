@@ -9,6 +9,7 @@
 - `reward_screen` is only the treasure node (a relic as `OfferTile`, then the map), in one carved window (`_add_frame`: `art/ui/reward_frame.png`, `reward_ribbon.png`).
 
 ## Shop
+- `shop_screen.gd` (`ShopScreen`) keeps the state, shelves, offers and counter; its parts are `ShopServices`, `ShopPacks` and `ShopBossCorner` (`shop_*.gd`).
 - `open_shop()` / `leave_shop(unsold)`; every `_build` first calls `refresh_stock` (`_restock`: an offer that can't grow any more is replaced, its hero origin rolled). A `LevelUpPicker` opens for what you buy; "Lock" toggles `shop_locked` (gold button, `LockMark` padlock on the offers). "Reroll" redraws offers and relics (`reroll_shop`, passing what was shown), not packs or service.
 - Painted stall (`art/places/shop.png` via `PlaceChoice.add_place`), signs `Section_<key>`, places `Offer_<key>_<i>` / `Pack_<i>` / `Service` with an `OfferTile` (132x132, brass or rarity frame, art in `art/ui/shop/`; null picture = `stand_in`) and a price plate (red when short); sold = small "Sold". `Offer_fallen_<i>` = buy back.
 - A click opens `OfferPopup` (picture card with element glow, info card with strip, Buy/Close; fill with `card_info`, `relic_info` or a dictionary; reusable).

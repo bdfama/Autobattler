@@ -1,7 +1,9 @@
+class_name ShopScreen
 extends Control
 ## Buy heroes, skills, items and cards (duplicates level them up), buy a relic or one of two
 ## surprise packs, use the one service of this shop or reroll the offers.
 ## It comes after every fight, once the rewards are handed out (rewards_screen.gd).
+## Its parts: ShopServices, ShopPacks and ShopBossCorner.
 ## A painted stall: every offer is a picture on a shelf with its price below; a click opens
 ## the close-up (OfferPopup) with Buy. Remove and Upgrade open the deck picker at once.
 
@@ -23,9 +25,6 @@ const COUNTER_GAP := 10.0
 const LOCKED_FILL := Color("5a4518")
 const SIGN_FILL := Color("2a1d19")
 const WOOD_TRIM := Color("86603a")
-## The boss corner: top right, between the header and the shelves.
-const BOSS_AT := Vector2(704, 54)
-const BOSS_SIZE := Vector2(560, 78)
 ## Eternal: what was switched off for good, at the right under the header (no boss corner then).
 const OFF_AT := Vector2(704, 56)
 
@@ -35,8 +34,6 @@ var _origins: Array[CardInstance.Origin] = []
 var _relics: Array[RelicData] = []
 ## "heroes0", "relics1" and so on.
 var _sold: Dictionary = {}
-var _removed_here: bool = false
-var _upgraded_here: bool = false
 ## Kinds of the surprise packs for sale, at most two.
 var _packs: Array[StringName] = []
 ## &"remove", &"upgrade", &"heal", &"retrain", or &"" if this shop has no service.
@@ -48,6 +45,11 @@ var _refused: bool = false
 var _news: Array[CardData] = []
 var _root: Control
 var _popup: OfferPopup
+var _services := ShopServices.new(self)
+var _pack_shelf := ShopPacks.new(self)
+var _boss_corner := ShopBossCorner.new(self)
+
+
 func _ready() -> void:
 	PlaceChoice.add_place(self, "shop")
 	_offers = RunState.open_shop()
@@ -96,7 +98,7 @@ func _build() -> void:
 	_add_interest(UiKit.run_header(_root))
 	for section: Array in SECTIONS:
 		_build_section(section[0], section[1], section[2], section[3])
-	_build_boss()
+	_boss_corner._build_boss()
 	_build_news()
 	_build_off()
 	_build_counter()
@@ -192,9 +194,9 @@ func _build_section(key: String, title: String, center: float, top: float) -> vo
 			"relics":
 				_fill_relic(slot, i)
 			"pack":
-				_fill_pack(slot, i)
+				_pack_shelf._fill_pack(slot, i)
 			"services":
-				_fill_service(slot)
+				_services._fill_service(slot)
 			"heroes":
 				var dead: int = _offers["fallen"].size()
 				if i < dead:
@@ -301,23 +303,6 @@ func _fill_relic(slot: Control, index: int) -> void:
 	slot.add_child(_price_plate(RunState.relic_price(relic)))
 
 
-func _fill_pack(slot: Control, index: int) -> void:
-	if index >= _packs.size():
-		slot.name = "NoPack"
-		return
-	slot.name = "Pack_%d" % index # Not "Offer_": a reroll leaves it.
-	if _sold.has("pack%d" % index):
-		slot.add_child(_sold_place())
-		return
-	var kind := _packs[index]
-	var tile := _pack_tile(kind)
-	tile.tooltip_text = "%s: %s" % [_pack_title(kind), RunState.pack_state.tip(kind, RunState.rules)]
-	tile.pressed.connect(_open_pack_offer.bind(index))
-	slot.add_child(tile)
-	_mark_locked(tile)
-	slot.add_child(_price_plate(PackRules.price(kind, RunState.rules)))
-
-
 ## A little padlock on top of an offer that the lock keeps.
 func _mark_locked(tile: OfferTile) -> void:
 	if not RunState.shop_locked:
@@ -332,111 +317,6 @@ func _mark_locked(tile: OfferTile) -> void:
 	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	back.add_child(mark)
 	tile.add_child(back)
-
-
-## The one service of this shop: Remove or Upgrade once (a click opens the deck at once), or
-## Heal as often as you pay. A reroll leaves it.
-func _fill_service(slot: Control) -> void:
-	if _service == &"":
-		slot.name = "NoService"
-		return
-	slot.name = "Service"
-	if _service == &"heal":
-		_fill_heal(slot)
-		return
-	if _service == &"retrain":
-		_fill_retrain(slot)
-		return
-	var rules := RunState.rules
-	var removing := _service == &"remove"
-	var price := rules.remove_price if removing else RunState.cheapest_upgrade()
-	var used := _removed_here if removing else _upgraded_here
-	var nothing := RunState.deck.size() <= 1 if removing else RunState.upgradable_spells().is_empty()
-	var tile := OfferTile.new().setup(load(OfferTile.DIR + ("remove.png" if removing else "upgrade.png")), false)
-	tile.name = "Remove" if removing else "Upgrade"
-	tile.tooltip_text = ("Remove a card, hero or skill from your deck" if removing \
-		else "Upgrade a spell: all its copies gain a level. The price goes up with its level: %s" % ", ".join(rules.upgrade_spell_prices)) + " (once per shop)"
-	if used:
-		tile.tooltip_text += "\nAlready used in this shop."
-	elif nothing:
-		tile.tooltip_text += "\nNothing to %s." % ("remove" if removing else "upgrade")
-	tile.disabled = used or nothing or RunState.gold < price
-	if used or nothing:
-		tile.dim()
-	tile.pressed.connect(_remove if removing else _upgrade)
-	slot.add_child(tile)
-	slot.add_child(_price_plate(-1, "Used") if used else _price_plate(price))
-
-
-## Once per shop: swaps a SKILL or PASSIVE of a hero (RetrainPicker).
-func _fill_retrain(slot: Control) -> void:
-	var tile := OfferTile.new().setup(load(OfferTile.DIR + "upgrade.png"), false)
-	tile.name = "Retrain"
-	var refusal := Retrain.refusal(RunState)
-	tile.tooltip_text = "Retrain: swap a SKILL or PASSIVE of a hero for 1 of 3 others (once per shop)"
-	if refusal != "":
-		tile.tooltip_text += "\n" + refusal
-		tile.disabled = true
-		if RunState.retrained or Retrain.heroes(RunState).is_empty():
-			tile.dim()
-	tile.pressed.connect(_retrain)
-	slot.add_child(tile)
-	_add_service_word(tile, "Retrain")
-	slot.add_child(_price_plate(-1, "Used") if RunState.retrained else _price_plate(RunState.rules.retrain_price))
-
-
-func _retrain() -> void:
-	if _refuse(RunState.rules.retrain_price):
-		return
-	var picker := RetrainPicker.new()
-	picker.done.connect(func(message: String) -> void:
-		_message = message
-		Sfx.play("coin")
-		_build())
-	add_child(picker)
-
-
-## Heals you and all heroes for gold; off when nobody is hurt or gold is short.
-func _fill_heal(slot: Control) -> void:
-	var rules := RunState.rules
-	var tile := OfferTile.new().setup(load("res://art/ui/icon_heal.png"), false)
-	tile.name = "Heal"
-	var hurt := RunState.needs_healing()
-	tile.tooltip_text = "Heal: you and all your heroes get back %d%% of their HP" % rules.heal_percent
-	if not hurt:
-		tile.tooltip_text += "\nNobody is hurt."
-		tile.dim()
-	elif RunState.gold < rules.heal_price:
-		tile.tooltip_text += "\nNot enough gold."
-	tile.disabled = not hurt or RunState.gold < rules.heal_price
-	tile.pressed.connect(_heal)
-	slot.add_child(tile)
-	_add_service_word(tile, "Heal %d%%" % rules.heal_percent)
-	slot.add_child(_price_plate(rules.heal_price))
-
-
-## The name of a service over the foot of its tile.
-func _add_service_word(tile: Control, text: String) -> void:
-	var word := UiKit.heading(text, 15, UiKit.INK)
-	word.name = "Word"
-	word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	word.position = Vector2(0, OfferTile.SIDE - 30)
-	word.size = Vector2(OfferTile.SIDE, 22)
-	word.add_theme_color_override("font_outline_color", Color.BLACK)
-	word.add_theme_constant_override("outline_size", 4)
-	word.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tile.add_child(word)
-
-
-func _heal() -> void:
-	if _refuse(RunState.rules.heal_price):
-		return
-	var before := RunState.hp
-	if not RunState.buy_heal():
-		return
-	Sfx.play("coin")
-	_message = "Healed: your HP %d > %d" % [before, RunState.hp] if RunState.hp != before else "Your heroes are healed."
-	_build()
 
 
 ## The result message on the counter, and below it Reroll, Lock and Leave.
@@ -598,46 +478,6 @@ func _flip_in() -> void:
 		tween.parallel().tween_property(slot, "modulate:a", 1.0, 0.1)
 
 
-func _pack_picture(kind: StringName) -> Texture2D:
-	return load(OfferTile.DIR + PackRules.picture(kind))
-
-
-func _pack_title(kind: StringName) -> String:
-	return RunState.pack_state.title(kind)
-
-
-## A pack on sale. Those that borrow the spell pack's picture get a tint and a word on it
-## (dummy until they have art); the Legendary one is gold all over.
-func _pack_tile(kind: StringName) -> OfferTile:
-	var legendary := kind == PackRules.LEGENDARY
-	var tile := OfferTile.new().setup(_pack_picture(kind), false, CardData.Rarity.LEGENDARY if legendary else -1)
-	var color := UiKit.GOLD
-	var word := "Legendary"
-	match kind:
-		&"element":
-			color = UiKit.element_color(RunState.pack_state.element).lightened(0.25)
-			word = CardData.element_name(RunState.pack_state.element)
-		&"combo":
-			color = Color("e58cff")
-			word = "Combo"
-		&"gear":
-			color = Color("9fe08a")
-			word = "Gear"
-		_:
-			if not legendary:
-				return tile
-	(tile.get_node("Picture") as TextureRect).self_modulate = color
-	var badge := OfferTile.plate(OfferTile.PLATE_FILL, color, 6)
-	badge.name = "PackBadge"
-	badge.add_child(UiKit.heading(word, 15, color))
-	# Only in the tree the theme's font gives the real size.
-	badge.ready.connect(func() -> void:
-		badge.size = badge.get_combined_minimum_size()
-		badge.position = Vector2(roundf((OfferTile.SIDE - badge.size.x) / 2.0), OfferTile.SIDE - badge.size.y - 4))
-	tile.add_child(badge)
-	return tile
-
-
 ## The close-up of an offer; `on_buy` runs when Buy is pressed.
 func _show_offer(info: Dictionary, on_buy: Callable, price: int, thing: Resource = null) -> void:
 	if is_instance_valid(_popup) and not _popup.is_queued_for_deletion():
@@ -673,59 +513,6 @@ func _roster_full(card: CardData) -> bool:
 func _open_relic(index: int) -> void:
 	var relic := _relics[index]
 	_show_offer(OfferPopup.relic_info(relic), _buy_relic.bind(index), RunState.relic_price(relic), relic)
-
-
-func _open_pack_offer(index: int) -> void:
-	var kind := _packs[index]
-	var tip := RunState.pack_state.tip(kind, RunState.rules)
-	_show_offer({
-		"title": _pack_title(kind), "kind": "Surprise pack", "picture": _pack_picture(kind),
-		"zoom": Vector2(256, 256), "element": RunState.pack_state.element if kind == &"element" else CardData.Element.NEUTRAL,
-		"rarity": CardData.Rarity.LEGENDARY if kind == PackRules.LEGENDARY else -1, "level": 0,
-		"origin": CardInstance.Origin.NONE, "price": PackRules.price(kind, RunState.rules), "maxed": false,
-		"strip": [["", "1 of %d" % RunState.rules.pack_options, "You keep one"]],
-		"blocks": [["", tip.left(1).to_upper() + tip.substr(1) + ".", false]],
-	}, _buy_pack.bind(index), PackRules.price(kind, RunState.rules))
-
-
-func _buy_pack(index: int) -> void:
-	if index >= _packs.size() or _sold.has("pack%d" % index) or _refuse(PackRules.price(_packs[index], RunState.rules)):
-		return
-	var kind := _packs[index]
-	if kind == &"recipes":
-		_buy_recipe_pack(index)
-		return
-	var cards := RunState.open_pack(kind)
-	if cards.is_empty():
-		return
-	_sold["pack%d" % index] = true
-	Sfx.play("coin")
-	Sfx.play("relic")
-	_build()
-	var picker := PackPicker.new().setup(kind, cards)
-	picker.finished.connect(func(message: String) -> void:
-		_message = message
-		_build()
-		LevelUpPicker.open_if_pending(self, _build))
-	add_child(picker)
-
-
-func _buy_recipe_pack(index: int) -> void:
-	var pages := RunState.open_recipe_pack()
-	if pages.is_empty():
-		return
-	_sold["pack%d" % index] = true
-	Sfx.play("coin")
-	Sfx.play("relic")
-	_build()
-	var picker := RecipePagePicker.new().setup(_pack_title(&"recipes"), pages,
-		func(index: int) -> bool:
-			RunState.apply_recipe_page(pages[index])
-			return true)
-	picker.finished.connect(func(message: String) -> void:
-		_message = message
-		_build())
-	add_child(picker)
 
 
 ## Coin and number under a tile, red when you can't pay it; `word` replaces them when
@@ -790,167 +577,6 @@ func _buy_relic(index: int) -> void:
 		_message = "+ %s" % relic.display_name
 		_sold["relics%d" % index] = true
 		_build()
-
-
-func _upgrade() -> void:
-	if _refuse(RunState.cheapest_upgrade()):
-		return
-	var picker := DeckPicker.new()
-	picker.price_of = func(card: CardInstance) -> int: return RunState.upgrade_price(card.data)
-	picker.setup(DeckPicker.Mode.UPGRADE, "Upgrade which spell?")
-	picker.picked.connect(func(card: CardInstance) -> void:
-		if _refuse(RunState.upgrade_price(card.data)):
-			return
-		if RunState.spend_gold(RunState.upgrade_price(card.data)):
-			_message = RunState.upgrade_spell(card.data)
-			Sfx.play("coin")
-			_upgraded_here = true
-		_build()
-		LevelUpPicker.open_if_pending(self, _build))
-	add_child(picker)
-
-
-func _remove() -> void:
-	if _refuse(RunState.rules.remove_price):
-		return
-	var picker := DeckPicker.new().setup(DeckPicker.Mode.REMOVE, "Remove which card, hero or skill?")
-	picker.picked.connect(func(card: CardInstance) -> void:
-		if RunState.spend_gold(RunState.rules.remove_price):
-			RunState.remove_card(card)
-			Sfx.play("coin")
-			_removed_here = true
-			_message = "%s removed." % card.data.display_name
-		_build())
-	add_child(picker)
-
-
-# ---------------------------------------------------------------- the boss ahead
-
-## Who waits at the end of this world and what it forbids, with what you can do about it.
-func _build_boss() -> void:
-	if not RunState.can_swap_boss():
-		return
-	var encounter := RunState.boss_encounter()
-	var corner := OfferTile.plate(Color(ThreatPanel.BAN_FILL, 0.94), ThreatPanel.BAN_TRIM, 8)
-	corner.name = "BossCorner"
-	corner.position = BOSS_AT
-	corner.size = BOSS_SIZE
-	_root.add_child(corner)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	corner.add_child(row)
-	row.add_child(_boss_picture(encounter))
-	var words := VBoxContainer.new()
-	words.alignment = BoxContainer.ALIGNMENT_CENTER
-	words.add_theme_constant_override("separation", 0)
-	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(words)
-	var who := UiKit.heading(encounter.display_name, 18, UiKit.INK)
-	who.name = "BossName"
-	words.add_child(who)
-	UiKit.fit_label(who, 250.0, 15)
-	for i in RunState.bans.size():
-		words.add_child(_ban_line(i))
-	var buttons := VBoxContainer.new()
-	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
-	buttons.add_theme_constant_override("separation", 4)
-	buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(buttons)
-	var price := RunState.boss_swap_price()
-	var swap := _boss_button("Swap boss", "Free" if price == 0 else str(price), price > 0,
-			RunState.gold >= price, _swap_boss)
-	swap.name = "SwapBoss"
-	swap.tooltip_text = "Another boss with other bans for this world."
-	buttons.add_child(swap)
-	var bought := RunState.has_ban_breaker
-	var cost := RunState.rules.ban_breaker_price
-	var breaker := _boss_button("Ban Breaker", "Ready" if bought else str(cost), not bought,
-			not bought and RunState.gold >= cost, _buy_breaker)
-	breaker.name = "BanBreaker"
-	breaker.tooltip_text = "The bans do nothing in the first %d turns of this boss fight." % RunState.rules.ban_breaker_turns
-	buttons.add_child(breaker)
-
-
-func _boss_picture(encounter: EncounterData) -> TextureRect:
-	var art: Texture2D = encounter.enemies[0].unit.art
-	var rect := TextureRect.new()
-	rect.name = "BossPicture"
-	if art != null:
-		var facing := art.resource_path.get_base_dir() + "/south-west.png"
-		if ResourceLoader.exists(facing):
-			art = load(facing)
-		var crop := AtlasTexture.new()
-		crop.atlas = art
-		crop.region = art.get_image().get_used_rect()
-		rect.texture = crop
-	rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	rect.custom_minimum_size = Vector2(62, 62)
-	rect.tooltip_text = "%s waits at the end of this world." % encounter.display_name
-	return rect
-
-
-## The forbidden sign and the ban's title; the tooltip says the rest.
-func _ban_line(index: int) -> HBoxContainer:
-	var entry := RunState.bans[index]
-	var data := ThreatPanel.ban_data(entry)
-	var line := HBoxContainer.new()
-	line.name = "Ban_%d" % index
-	line.add_theme_constant_override("separation", 6)
-	line.tooltip_text = data.describe(entry["element"])
-	line.mouse_filter = Control.MOUSE_FILTER_STOP
-	line.add_child(ThreatPanel.forbidden_sign(14))
-	var title := UiKit.label(data.title(entry["element"]), 15, ThreatPanel.BAN_INK)
-	title.name = "Title"
-	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	line.add_child(title)
-	return line
-
-
-## Words on the left, coin and price (or a word) on the right.
-func _boss_button(text: String, value: String, coin: bool, can: bool, on_pressed: Callable) -> Button:
-	var button := UiKit.button("", on_pressed, 190)
-	button.custom_minimum_size = Vector2(190, 30)
-	button.disabled = not can
-	var row := HBoxContainer.new()
-	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 6)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	button.add_child(row)
-	var word := UiKit.label(text, 15, UiKit.INK if can else UiKit.DISABLED_TEXT)
-	word.add_theme_font_override("font", UiKit.medium_font())
-	word.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(word)
-	if coin:
-		row.add_child(UiKit.icon("coin", 16))
-	var color := UiKit.COIN_COLOR if can else PlaceChoice.SHORT_COLOR
-	if not coin:
-		color = UiKit.BETTER
-	var amount := UiKit.label(value, 15, color)
-	amount.name = "Value"
-	amount.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(amount)
-	return button
-
-
-func _swap_boss() -> void:
-	if _refuse(RunState.boss_swap_price()) or not RunState.swap_boss():
-		return
-	_message = "%s waits for you now." % RunState.boss_encounter().display_name
-	Sfx.play("coin")
-	_build()
-
-
-func _buy_breaker() -> void:
-	if _refuse(RunState.rules.ban_breaker_price) or not RunState.buy_ban_breaker():
-		return
-	_message = "Ban Breaker ready for the boss."
-	Sfx.play("coin")
-	_build()
 
 
 ## One line under the header: what was unlocked, in Eternal also by buying here.
