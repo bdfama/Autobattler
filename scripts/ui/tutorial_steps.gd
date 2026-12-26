@@ -351,7 +351,7 @@ static func _shop() -> Array[Dictionary]:
 				if card == null:
 					return ""
 				return "Press Buy." if _popup_of(s, card.display_name) != null \
-					else "Buy %s: now level 2." % card.display_name,
+					else "Buy %s again: that makes level 2." % card.display_name,
 			"when": func(s: Node) -> bool: return _second_shop() and not _required_spot(s, _required_card()).is_empty(),
 			"until": func(_s: Node) -> bool: return _required_card() == null,
 			"target": func(s: Node) -> Array: return _required_spot(s, _required_card()),

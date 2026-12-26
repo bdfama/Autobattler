@@ -627,7 +627,7 @@ func _test_second_shop() -> void:
 	t.check(wanted.size() == 2, "tutorial_ui: the second shop asks for two things (%s)" % [wanted])
 	await _do(&"s2_hero", func() -> void:
 		var card: CardData = wanted[0]
-		t.check(_texts[-1] == "Buy %s: now level 2." % card.display_name, "tutorial_ui: s2_hero says it (%s)" % _texts[-1])
+		t.check(_texts[-1] == "Buy %s again: that makes level 2." % card.display_name, "tutorial_ui: s2_hero says it (%s)" % _texts[-1])
 		var index: int = screen.get("_offers")["heroes"].find(card)
 		screen.call("_open_card", "heroes", index)
 		await _frames()
