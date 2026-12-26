@@ -326,6 +326,14 @@ func _build_deck() -> void:
 			var entry := _card_entry(group)
 			entry.set_meta("card", group[0])
 			grid.add_child(entry)
+	if not RunState.items_off.is_empty(): # Eternal.
+		var grid := _section(column, RelicBar.OFF_WORDS, 6, Vector2(56, 14))
+		for item: CardInstance in RunState.items_off:
+			var entry := _card_entry([item])
+			entry.set_meta("card", item)
+			entry.modulate = RelicBar.OFF_DIM
+			(entry.get_child(0) as Control).tooltip_text += "\n" + RelicBar.OFF_WORDS
+			grid.add_child(entry)
 
 
 ## Hides the cards without the words; a section without any left loses its heading too.
@@ -374,7 +382,8 @@ func _card_entry(group: Array) -> Control:
 ## Relics, then blessings and curses.
 func _build_relics() -> void:
 	var column := _scroll_column()
-	if RunState.relics.is_empty() and RunState.blessings.is_empty() and RunState.afflictions.is_empty():
+	if RunState.relics.is_empty() and RunState.relics_off.is_empty() and RunState.blessings.is_empty() \
+			and RunState.afflictions.is_empty():
 		var empty := UiKit.label("No relics yet", 20, UiKit.MUTED)
 		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		column.add_child(empty)
@@ -391,6 +400,14 @@ func _build_relics() -> void:
 			var tile := _relic_tile(grid, relic, info)
 			if max_stacks > 0:
 				_badge(tile, str(int(RunState.relic_stacks.get(relic.id, 0))), Vector2(98, 100), UiKit.DEEP_TEAL)
+	if not RunState.relics_off.is_empty(): # Eternal.
+		var grid := _section(column, RelicBar.OFF_WORDS, 7, Vector2(30, 18))
+		for relic in RunState.relics_off:
+			var info := OfferPopup.relic_info(relic)
+			info.merge({"price": -1, "strip": [["", "Off", RelicBar.OFF_WORDS]]}, true)
+			var tile := _relic_tile(grid, relic, info)
+			tile.modulate = RelicBar.OFF_DIM
+			tile.tooltip_text += "\n" + RelicBar.OFF_WORDS
 	var row := HBoxContainer.new() # Blessings and curses side by side, in their own colors.
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 72)

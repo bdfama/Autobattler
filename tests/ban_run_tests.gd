@@ -94,7 +94,7 @@ func _test_encounters() -> void:
 	for p_seed in range(1, 21):
 		_start(&"warrior", p_seed)
 		var tricks := {}
-		for world in range(1, 5):
+		for world in range(1, 3): # Eternal has several Elites a world: eternal_run_tests.gd.
 			if world == 1 and state.map[0].encounter.fight > 1:
 				bad["place"] = [p_seed, world]
 			var trick: TrickData = state.map[1].encounter.trick

@@ -175,6 +175,7 @@ static func finish_battle(run: Node, winner: String, player_hp: int, downed: Arr
 	else:
 		run.pending_relic_choice = false
 	if eternal:
+		EternalFade.apply(run, EternalFade.next_fight(run))
 		_skip_rewards(run)
 	run.changed.emit()
 	if not eternal:
@@ -387,7 +388,7 @@ static func chest_relics(run: Node) -> Array[RelicData]:
 
 ## Gains a relic; there is no limit. Returns false if you already own it.
 static func add_relic(run: Node, relic: RelicData) -> bool:
-	if run.relics.has(relic):
+	if run.relics.has(relic) or run.relics_off.has(relic):
 		return false
 	run.relics.append(relic)
 	for effect in relic.effects:

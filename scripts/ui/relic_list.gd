@@ -82,6 +82,8 @@ func _entries() -> Array[Dictionary]:
 		list.append({"relic": relic, "fights": 0})
 	for blessing in RunState.blessings:
 		list.append({"relic": blessing["relic"], "fights": blessing["fights"]})
+	for relic in RunState.relics_off:
+		list.append({"relic": relic, "fights": 0})
 	return list
 
 
@@ -94,7 +96,11 @@ func _refresh() -> void:
 		_grid.remove_child(child)
 		child.queue_free()
 	for entry in entries:
-		_grid.add_child(_tile(entry["relic"], entry["fights"]))
+		var tile := _tile(entry["relic"], entry["fights"])
+		if RunState.relics_off.has(entry["relic"]):
+			tile.modulate = RelicBar.OFF_DIM
+			tile.tooltip_text = RelicBar.OFF_WORDS
+		_grid.add_child(tile)
 	var rows := clampi(ceili(entries.size() / float(COLUMNS)), 1, MAX_ROWS)
 	_scroll.custom_minimum_size = Vector2(WIDTH + (14 if entries.size() > COLUMNS * MAX_ROWS else 0), rows * (TILE + GAP) - GAP)
 	_show_detail()
@@ -155,6 +161,8 @@ func _show_detail() -> void:
 	for blessing in RunState.blessings:
 		if blessing["relic"] == relic:
 			_info.text = "%d fights left" % blessing["fights"]
+	if RunState.relics_off.has(relic):
+		_info.text = RelicBar.OFF_WORDS
 	RulesText.set_text(_text, relic.build_description())
 
 
