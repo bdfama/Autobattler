@@ -46,7 +46,7 @@ func _test_cards() -> void:
 ## The only card every Warrior deck has: a plain hit that keeps the combo and opens every element.
 func _test_strike() -> void:
 	var player: PlayerClassData = t.lib.classes[&"warrior"]
-	t.check(player.own_cards.size() == 4 and player.own_cards.all(func(c: CardData) -> bool: return c.id == &"strike"), "4 Strikes, nothing else is fixed")
+	t.check(player.own_cards.size() == 1 and player.own_cards.all(func(c: CardData) -> bool: return c.id == &"strike"), "1 Strike, nothing else is fixed")
 	var sim := _fight()
 	_play(sim, "fire_strike")
 	_play(sim, "fire_strike")

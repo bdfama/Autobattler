@@ -22,6 +22,8 @@
 [ext_resource type="Resource" path="res://data/cards/spells/water_strike.tres" id="c_water_strike"]
 [ext_resource type="Resource" path="res://data/cards/spells/berserk.tres" id="c_berserk"]
 [ext_resource type="Resource" path="res://data/cards/spells/tidal_guard.tres" id="c_tidal_guard"]
+[ext_resource type="Resource" path="res://data/cards/spells/fireball.tres" id="c_fireball"]
+[ext_resource type="Resource" path="res://data/cards/spells/set/tidal_surge.tres" id="c_tidal_surge"]
 [ext_resource type="Texture2D" path="res://art/units/player_warrior/portrait.png" id="30_portrait"]
 
 [sub_resource type="Resource" id="Resource_0ciy3"]
@@ -54,13 +56,13 @@ enemy_hp_per_act = Array[float]([0.8, 0.9, 0.88, 0.88])
 enemy_attack_per_act = Array[float]([0.85, 1.0, 1.0, 1.0])
 marks = Array[int]([1, 2, 2])
 card_power_per_act = Array[float]([1.9, 3.7, 4.5, 6.5])
-starting_deck = Array[ExtResource("5_2ir2t")]([ExtResource("c_strike"), ExtResource("c_strike"), ExtResource("c_strike"), ExtResource("c_strike"), ExtResource("c_fire_strike"), ExtResource("c_fire_strike"), ExtResource("c_water_strike"), ExtResource("c_water_strike"), ExtResource("c_berserk"), ExtResource("c_tidal_guard"), ExtResource("15_ce2g0"), ExtResource("14_eprxc"), ExtResource("6_8ov8c")])
+starting_deck = Array[ExtResource("5_2ir2t")]([ExtResource("c_strike"), ExtResource("c_fire_strike"), ExtResource("c_fire_strike"), ExtResource("c_water_strike"), ExtResource("c_water_strike"), ExtResource("c_berserk"), ExtResource("c_tidal_guard"), ExtResource("c_tidal_surge"), ExtResource("c_fireball"), ExtResource("15_ce2g0"), ExtResource("15_ce2g0"), ExtResource("14_eprxc"), ExtResource("6_8ov8c")])
 deck_cards = 11
 deck_skills = 1
 deck_heroes = 1
 hero_limit = 1
 item_limit = 1
-own_cards = Array[ExtResource("5_2ir2t")]([ExtResource("c_strike"), ExtResource("c_strike"), ExtResource("c_strike"), ExtResource("c_strike")])
+own_cards = Array[ExtResource("5_2ir2t")]([ExtResource("c_strike")])
 passive = SubResource("Resource_6q5rc")
 skills = Array[ExtResource("5_2ir2t")]([ExtResource("ps_commanders_strike"), ExtResource("ps_rally")])
 big_art = ExtResource("setup_big")

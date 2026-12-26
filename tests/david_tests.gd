@@ -85,8 +85,8 @@ func _test_old_decks() -> void:
 		and deck.has(t.card("war_cry")) and save.saved_decks["warrior"] == old, "an old deck keeps its first hero, the save stays")
 	save.named_decks = {"warrior": [{"name": "Old", "cards": Array(old)}]}
 	var kept: Array[CardData] = save.kept_deck(warrior, "Old")
-	t.check(ContentLibrary.hero_count(kept) == 1 and kept.has(t.card("cryo_frame")) and kept.size() == warrior.deck_size()
-		and save.named_decks["warrior"][0]["cards"].size() == old.size(), "a named deck too, without losing it")
+	t.check(ContentLibrary.hero_count(kept) == 1 and kept.has(t.card("cryo_frame")) and kept.size() == warrior.deck_size() - 3
+		and save.named_decks["warrior"][0]["cards"].size() == old.size(), "a named deck too, with free places for the extra Strikes")
 	var two: Array[CardData] = save.starting_deck(warrior)
 	two[two.find(t.card("war_cry"))] = t.card("cryo_frame")
 	t.check(db.library.validate_deck(two, warrior).contains("exactly 1 hero"), "two heroes are refused")
@@ -109,7 +109,7 @@ func _test_ready_decks() -> void:
 	t.check(list.size() == 7 and save.ready_decks(db.library.classes[&"mage"]).is_empty(), "seven ready decks for David")
 	for entry: Dictionary in list:
 		var deck: Array[CardData] = save.ready_deck(warrior, entry["name"])
-		t.check(db.library.validate_deck(deck, warrior) == "" and entry["text"] != "" and entry["cards"].size() == 9,
+		t.check(db.library.validate_deck(deck, warrior) == "" and entry["text"] != "" and entry["cards"].size() == 12,
 			"%s is valid: %s" % [entry["name"], db.library.validate_deck(deck, warrior)])
 		t.check(deck.all(func(c: CardData) -> bool: return not c.shelved and c.fits_class(&"warrior") and c.unlocked_by_default),
 			"%s: only cards you have" % entry["name"])
