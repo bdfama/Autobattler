@@ -7,6 +7,8 @@ const WIDTH := 380.0
 const FACE := 36.0
 
 var _first: Label
+var _lines: Array[Label] = []
+var _faces: Container
 
 
 static func create(first: EncounterData, next: EncounterData) -> RoundPeek:
@@ -22,10 +24,49 @@ static func both(first: EncounterData, last: EncounterData) -> String:
 
 ## In the fight: only the round still to come.
 func set_compact() -> void:
+	if not _faces.visible: # The fight has room for them again.
+		_faces.visible = true
+		for line in _lines:
+			if line.autowrap_mode != TextServer.AUTOWRAP_OFF:
+				line.custom_minimum_size.x = WIDTH - 130.0
+		reset_size()
 	if not _first.visible:
 		return
 	_first.visible = false
 	custom_minimum_size.x = 0
+	reset_size()
+
+
+## While preparing under little room: only the names, over the whole width.
+func set_short() -> void:
+	_faces.visible = false
+	for line in _lines:
+		if line.autowrap_mode != TextServer.AUTOWRAP_OFF:
+			line.custom_minimum_size.x = WIDTH - 24.0
+	reset_size()
+
+
+## Once in the tree: many faces stand in two columns when the panel would leave the screen.
+func keep_width() -> void:
+	if get_combined_minimum_size().x <= WIDTH:
+		return
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for face in _faces.get_children():
+		_faces.remove_child(face)
+		grid.add_child(face)
+	var row := _faces.get_parent()
+	row.remove_child(_faces)
+	_faces.queue_free()
+	grid.name = "Faces"
+	row.add_child(grid)
+	_faces = grid
+	var over := get_combined_minimum_size().x - WIDTH
+	if over > 0.0:
+		for line in _lines:
+			line.custom_minimum_size.x = maxf(line.custom_minimum_size.x - over, 0.0)
 	reset_size()
 
 
@@ -37,7 +78,7 @@ func _build(first: EncounterData, next: EncounterData) -> void:
 	name = "RoundPeek"
 	custom_minimum_size.x = WIDTH
 	mouse_filter = Control.MOUSE_FILTER_PASS
-	tooltip_text = "Round 2 comes when round 1 is beaten.\n%s" % WorldInfo.enemies_text(next)
+	tooltip_text = "Round 2 comes when round 1 is beaten.\n%s" % both(first, next)
 	var style := UiKit.panel_style(Color(UiKit.INSET, 0.94), UiKit.TRIM, 2)
 	style.content_margin_left = 10
 	style.content_margin_right = 10
@@ -60,12 +101,14 @@ func _build(first: EncounterData, next: EncounterData) -> void:
 	var title := UiKit.heading("Round 2: %s" % _who(next), 16, UiKit.GOLD)
 	title.name = "Next"
 	column.add_child(title)
+	_lines = [_first, title]
 	for i in 2:
 		if WorldInfo.elite_count([first, next][i]) > 0:
 			var line: Label = [_first, title][i]
 			line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			line.custom_minimum_size.x = WIDTH - 130.0
 	var faces := HBoxContainer.new()
+	_faces = faces
 	faces.name = "Faces"
 	faces.add_theme_constant_override("separation", 8)
 	faces.mouse_filter = Control.MOUSE_FILTER_IGNORE

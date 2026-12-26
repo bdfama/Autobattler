@@ -3,7 +3,14 @@ extends RefCounted
 ## The gold of the fight and what the bans of a boss and the tricks of an Epic do on screen.
 ## Part of BattleScreen, which keeps the state.
 
+## Frames the panels must be too low before the next step: wrapped text needs a few to settle.
+const SETTLE := 4
+const PASSIVE_LIMITS: Array[int] = [4, 3, 2, 1]
+
 var screen: BattleScreen
+var _step: int = 0 ## How far the panels are shortened.
+var _low_frames: int = 0
+var _fit_for: Array = [] ## [preparing, round] the steps belong to.
 
 
 func _init(owner_screen: BattleScreen) -> void:
@@ -12,6 +19,7 @@ func _init(owner_screen: BattleScreen) -> void:
 
 ## The bans and tricks stand under the boss rule, or under the names of the enemies.
 func _place_threats() -> void:
+	_fit_panels()
 	var top := screen.MONITOR_AT.y
 	var panels := screen._panels.right_bottom()
 	if panels > 0.0:
@@ -23,12 +31,83 @@ func _place_threats() -> void:
 	_make_room_for_bench()
 
 
+## Panels that would end too low are shortened a step at a time: above the bench while preparing,
+## above the recipe slot (and so the cards and End turn) in the fight.
+func _fit_panels() -> void:
+	var preparing := screen.preparing()
+	var key := [preparing, 0 if preparing or screen.sim == null else screen.sim.round]
+	if key != _fit_for:
+		_fit_for = key
+		_step = 0
+		_low_frames = 0
+		if not preparing: # The plan keeps its short form until the fight replaces it.
+			screen._threats.passive_limit = 0
+			if screen._boss_rule != null:
+				screen._boss_rule.limit_passives(0)
+	if preparing and _step > 0:
+		_shrink()
+	var low: float = screen._panels.right_bottom() if screen._threats.is_empty() else screen._threats.bottom()
+	var limit: float = screen.SLOT_AT.y - 4.0
+	if preparing:
+		var bench := screen._bench_places
+		limit = screen.BENCH_END
+		if bench != null and RunState.places_heroes():
+			limit -= bench.get_combined_minimum_size().y + 6.0
+	_low_frames = _low_frames + 1 if low > limit else 0
+	if _low_frames >= SETTLE:
+		_low_frames = 0
+		_shorten(preparing)
+
+
+## A shortened panel only gets its new height once its text is laid out again, so this runs every frame.
+func _shrink() -> void:
+	var peek := screen._rounds.peek
+	if peek != null:
+		peek.reset_size()
+	if screen._boss_rule != null:
+		screen._boss_rule.reset_size()
+		if peek != null:
+			screen._boss_rule.position.y = peek.bottom() + 4.0
+	screen._threats.place()
+
+
+## The next step: while preparing first the boss rule, then the bans and tricks, then the faces of
+## round 2, then the titles side by side; after that, and in the fight, the passive lists.
+func _shorten(preparing: bool) -> void:
+	var step := _step
+	_step += 1
+	if preparing:
+		if step == 0:
+			if screen._boss_rule != null:
+				screen._boss_rule.set_short()
+			return
+		if step == 1:
+			screen._threats.titles_only = true
+			return
+		if step == 2:
+			if screen._rounds.peek != null:
+				screen._rounds.peek.set_short()
+			return
+		if step == 3:
+			screen._threats.titles_in_row = true
+			return
+		step -= 4
+	if step / 2 >= PASSIVE_LIMITS.size():
+		return
+	var names := PASSIVE_LIMITS[step / 2]
+	if step % 2 == 0:
+		screen._threats.passive_limit = names
+	elif screen._boss_rule != null:
+		screen._boss_rule.limit_passives(names)
+	screen._threats.place()
+
+
 ## The bench places move down under tall panels, but stay above the buttons.
 func _make_room_for_bench() -> void:
 	var bench := screen._bench_places
 	if bench == null or not screen.preparing():
 		return
-	var low := screen._panels.right_bottom() if screen._threats.is_empty() else screen._threats.bottom()
+	var low: float = screen._panels.right_bottom() if screen._threats.is_empty() else screen._threats.bottom()
 	var last := screen.BENCH_END - bench.get_combined_minimum_size().y
 	bench.position.y = clampf(low + 6.0, screen.BENCH_TOP, maxf(screen.BENCH_TOP, last))
 

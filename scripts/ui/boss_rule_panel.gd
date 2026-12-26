@@ -12,6 +12,7 @@ var _shown: String = "" ## What _state shows now, so it is only rebuilt when tha
 var _gain: Label ## What a growing boss gains at the start of the next turn.
 var _next: Label ## The extra skill of this turn's fighting.
 var _passives: Label ## The names; the texts are in the tooltip.
+var _list: Array[Dictionary] = []
 
 
 ## Width of the passive names once the fight has narrowed the panel.
@@ -32,6 +33,7 @@ static func create(encounter: EncounterData, act: int, width: float, passives: A
 func _add_passives(passives: Array[Dictionary], width: float) -> void:
 	if passives.is_empty():
 		return
+	_list = passives
 	tooltip_text += "\nPassives:\n%s" % PassiveLines.texts(passives)
 	_passives = UiKit.label("Passives: %s" % PassiveLines.names(passives), 15, ThreatPanel.TRICK_INK)
 	_passives.name = "Passives"
@@ -41,6 +43,19 @@ func _add_passives(passives: Array[Dictionary], width: float) -> void:
 	var column := _text.get_parent()
 	column.add_child(_passives)
 	column.move_child(_passives, _text.get_index() + 1)
+
+
+## While preparing under little room: title, name and passives; the rule stays in the tooltip.
+func set_short() -> void:
+	_text.visible = false
+	reset_size()
+
+
+## Shows the first `limit` passive names and "+n"; all of them with 0.
+func limit_passives(limit: int) -> void:
+	if _passives != null:
+		_passives.text = "Passives: %s" % PassiveLines.short_names(_list, limit)
+		reset_size()
 
 
 func _build(encounter: EncounterData, act: int, width: float) -> void:
@@ -112,7 +127,7 @@ func show_next(sim: BattleSim) -> void:
 
 ## In the fight: the state instead of the text, which stays in the tooltip.
 func show_status(status: Dictionary) -> void:
-	if _text.visible:
+	if not _state.visible:
 		_text.visible = false
 		_state.visible = true
 		# Narrow, so it stays left of the hero tiles; the name is in the tooltip.

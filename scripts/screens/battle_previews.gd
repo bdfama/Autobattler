@@ -237,7 +237,9 @@ func _enemy_look(second: bool = false) -> BattleSim:
 		RunState.player_class.enemy_attack_factor(RunState.act) if RunState.player_class != null else 1.0)
 	if not second:
 		RunState.prepare_sim(look) # The sim of the fight takes its place later.
-	elif RunState.map[RunState.current_node].type == MapNode.Type.BOSS:
+		return look
+	look.use_passives(RunState.map[RunState.current_node].passives.get("main", {}))
+	if RunState.map[RunState.current_node].type == MapNode.Type.BOSS:
 		look.use_bans(RunState.bans.duplicate(true), RunState.rules.ban_breaker_turns if RunState.has_ban_breaker else 0)
 	return look
 
