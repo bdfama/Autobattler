@@ -67,6 +67,7 @@ func expected() -> Dictionary:
 	for trick: TrickData in _lib.tricks.values():
 		ids["trick/%s" % trick.id] = trick.display_name
 	ids["other/world_end"] = "WISPHALO" # A rule of every fight, not of any content.
+	ids["other/round_start"] = "Round 2"
 	for rule: Dictionary in ElementSurges.RULES.values():
 		ids["surge/%s" % rule["id"]] = rule["name"]
 	var bosses: GDScript = load("res://scripts/ui/fx/boss_fx.gd")

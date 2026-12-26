@@ -84,6 +84,8 @@ func _add_heading() -> void:
 func _add_world_element() -> void:
 	var encounters: Array = RunState.map.filter(func(n: MapNode) -> bool: return n.encounter != null).map(
 		func(n: MapNode) -> EncounterData: return n.encounter)
+	encounters.append_array(RunState.map.filter(func(n: MapNode) -> bool: return n.opening != null).map(
+		func(n: MapNode) -> EncounterData: return n.opening))
 	var found := Matchup.world_elements(encounters)
 	var elements: Array = found["elements"]
 	if elements.is_empty():

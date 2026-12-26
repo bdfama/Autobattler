@@ -158,9 +158,14 @@ func _build_actions() -> void:
 		button.focus_mode = Control.FOCUS_NONE # Space and Enter press the main button.
 
 
-## Who you fight, and the rule of a boss.
-func show_foes(encounter: EncounterData, act: int) -> void:
+## Who you fight, and the rule of a boss. `opening`: round 1 of a fight in two rounds.
+func show_foes(encounter: EncounterData, act: int, opening: EncounterData = null) -> void:
 	_foes.text = "%s: %s" % [encounter.display_name, encounter.describe()]
+	_foes.tooltip_text = ""
+	if opening != null:
+		_foes.text = "Round 1: %s · Round 2: %s" % [opening.display_name, encounter.display_name]
+		_foes.tooltip_text = RoundPeek.both(opening, encounter)
+		_foes.mouse_filter = Control.MOUSE_FILTER_PASS
 	UiKit.fit_label(_foes, _foes.size.x, 11)
 	_rule.visible = encounter.rule != null
 	if encounter.rule != null:

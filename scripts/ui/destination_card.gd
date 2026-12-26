@@ -178,8 +178,11 @@ func _add_enemies_and_rule(column: VBoxContainer) -> void:
 	var boss := node.type == MapNode.Type.BOSS
 	if boss and encounter.rule != null:
 		said += " · %s" % BossRuleData.form_name(RunState.act)
+	if node.opening != null:
+		said += " · 2 rounds"
 	element.add_child(_line(said, 15, UiKit.INK))
-	var enemies := _line(WorldInfo.enemies_text(encounter), 15, UiKit.MUTED)
+	var enemies := _line(WorldInfo.enemies_text(encounter) if node.opening == null \
+			else RoundPeek.both(node.opening, encounter), 15, UiKit.MUTED)
 	enemies.name = "Enemies"
 	enemies.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	enemies.custom_minimum_size.x = INNER
@@ -196,6 +199,10 @@ func _add_enemies_and_rule(column: VBoxContainer) -> void:
 		extra.add_theme_constant_override("separation", 3)
 		extra.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		column.add_child(extra)
+		if node.opening != null and node.opening.trick != null:
+			var first := ThreatPanel.trick(node.opening.trick, RunState.act, INNER)
+			first.name = "OpeningTrick"
+			extra.add_child(first)
 		if boss:
 			_add_bans(extra)
 		elif encounter.trick != null:
@@ -218,6 +225,9 @@ func _add_bans(extra: VBoxContainer) -> void:
 ## One line per kind of enemy that does not just walk to the nearest.
 func _add_hunters(column: VBoxContainer) -> void:
 	var hunters := node.encounter.hunters()
+	for unit in (node.opening.hunters() if node.opening != null else [] as Array[UnitData]):
+		if not hunters.has(unit):
+			hunters.append(unit)
 	if hunters.is_empty() or node.type == MapNode.Type.BOSS:
 		return
 	var list := VBoxContainer.new()

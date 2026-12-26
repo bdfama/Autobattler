@@ -22,6 +22,9 @@ const MULT_AT := Vector2(16, 108)
 const BIG_HIT_FONT := 36
 const SLOT_AT := Vector2(934, 414)
 const TURN_AT := Vector2(1128, 600)
+## The bench places: where they start, and where they must end (the buttons).
+const BENCH_TOP := 260.0
+const BENCH_END := 464.0
 const TAUNT_AT := Vector2(16, 250)
 ## How long the fight effects keep moving after something happened while the sim stands still.
 const FX_WINDOW := 2.0
@@ -203,6 +206,7 @@ var _slots: BattleSlot = BattleSlot.new(self)
 var _cards: BattleHandShow = BattleHandShow.new(self)
 var _look: BattlePreviews = BattlePreviews.new(self)
 var _finish: BattleFinish = BattleFinish.new(self)
+var _rounds: BattleRounds = BattleRounds.new(self)
 
 
 func _ready() -> void:
@@ -225,8 +229,7 @@ func _ready() -> void:
 	_refresh_hand()
 	_show_start_mult()
 	_you_bar.show_hp(RunState.hp, RunState.max_hp, 0)
-	_write("[color=#d9a531]%s[/color] — %s" % [RunState.current_encounter().display_name, RunState.current_encounter().describe()])
-	_team.equip_screen.show_foes(RunState.current_encounter(), RunState.act)
+	_rounds.show_names()
 	_prep.open_place()
 
 
@@ -279,23 +282,10 @@ func _build_ui() -> void:
 	_hint.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	add_child(_hint)
 
-	var encounter := RunState.current_encounter()
-	_foes = _outlined_label(14, UiKit.INK)
-	_foes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART # Before the text, or it widens the label.
-	_foes.text = "%s: %s" % [encounter.display_name, encounter.describe()]
-	_foes.position = Vector2(962, 56)
-	_foes.size = Vector2(306, 60)
-	_foes.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	add_child(_foes)
-	_boss_rule = BossRulePanel.create(encounter, RunState.act, 380.0)
-	if _boss_rule != null:
-		_foes.visible = false
-		_boss_rule.position = Vector2(888, 56)
-		_boss_rule.z_index = 2
-		add_child(_boss_rule)
+	_rounds.add_foes()
 	_threats = FightThreats.new()
 	add_child(_threats)
-	_threats.show_plan(_look._enemy_look())
+	_threats.show_plan(_look._enemy_look(), _look._enemy_look(true) if BattleRounds.two_rounds() else null)
 	_threat._place_threats()
 
 	_stats = FightStatsPanel.new().setup(MONITOR_WIDTH)
@@ -396,7 +386,7 @@ func _build_ui() -> void:
 		button.focus_mode = Control.FOCUS_NONE # Space and Enter press the main button.
 
 	_bench_places = BenchPlaces.new().setup(250)
-	_bench_places.position = Vector2(1018, 260)
+	_bench_places.position = Vector2(1018, BENCH_TOP)
 	add_child(_bench_places)
 
 	add_child(_team)
@@ -671,6 +661,7 @@ func _show_turn() -> void:
 			and sim.relic_rules.has(&"wisps_blessing"))
 	_turn.show_turn(sim.turn, running, 1.0 - float(sim.turn_ticks_left()) / sim.turn_ticks() if running else 0.0,
 		not running and not _busy() and not _has_play())
+	_rounds.sync()
 	_turn.show_hero_mult(0.0 if running or sim.living(BattleSim.Team.PLAYER).is_empty() else sim.mult.value())
 
 
@@ -960,7 +951,7 @@ func _skips_show(event: InputEvent) -> bool:
 
 ## True on a panel or button that lies over the board.
 func _ui_covers(point: Vector2) -> bool:
-	var panels: Array[Control] = [_info, _boss_rule, _threats, _stats, _log, _start_button, _equip_button, _heroes_button, _hand_button, _merge_button, _plate, _meter, _you_bar, _you_figure, _mult_view, _slot, _turn, _bench_places]
+	var panels: Array[Control] = [_info, _boss_rule, _threats, _stats, _log, _start_button, _equip_button, _heroes_button, _hand_button, _merge_button, _plate, _meter, _you_bar, _you_figure, _mult_view, _slot, _turn, _bench_places, _rounds.peek]
 	return _team.covers(point) or _hand_view.covers(point) or _rail.covers(point) or _sort.covers(point) \
 		or _player_tiles.covers(point) or TutorialGuide.covers(point) or panels.any(func(c: Control) -> bool:
 		return c != null and c.is_visible_in_tree() and c.get_global_rect().has_point(point))
@@ -1163,26 +1154,7 @@ func _start_fight() -> void:
 	_glides.clear()
 	_aim.sim = sim
 	for unit in sim.units:
-		var token := UnitToken.new()
-		token.body_scale = unit.data.board_scale
-		token.setup(unit.display_name, unit.element, unit.data.art, unit.level,
-			unit.team == BattleSim.Team.ENEMY, unit.card.items.size() if unit.card else 0)
-		if unit.card != null:
-			token.set_origin(unit.card.origin, false, UnitSprite.merged_look(unit.card)) # The badge only helps with merging.
-		token.mouse_filter = Control.MOUSE_FILTER_PASS
-		token.tooltip_text = _prep._unit_tip(unit.display_name, unit.level)
-		token.unit_id = unit.id
-		token.set_animation(unit.data.sprite_frames)
-		_board.add_token(token, unit.cell)
-		token.set_hp(unit.hp, unit.max_hp)
-		token.set_mana(unit.mana, unit.max_mana)
-		_tokens[unit.id] = token
-		if unit.is_boss:
-			token.set_meta(&"boss", true) # FusionFx: control on a boss ends sooner.
-		if unit.card != null:
-			token.clicked.connect(_select_unit.bind(unit))
-		elif unit.team == BattleSim.Team.ENEMY:
-			token.clicked.connect(_look.show_enemy.bind(unit.id))
+		_rounds.add_token(unit)
 	_refresh_from_commander()
 	_you_bar.set_mana(sim.commander.mana, sim.commander.max_mana)
 	_write("[color=#d9a531]— Fight! —[/color]")
@@ -1269,9 +1241,9 @@ func _process(delta: float) -> void:
 		return
 	if sim.planning:
 		_accumulator = 0.0
-		_play._apply_events(sim.step()) # Only hands out what is waiting.
+		_play._apply_events(sim.take_events()) # What is waiting; brings round 2 too.
 		return
-	_accumulator += scaled
+	_accumulator += scaled * _rounds.hurry()
 	var step_time := 1.0 / BattleSim.TICKS_PER_SECOND
 	while _accumulator >= step_time and phase == Phase.FIGHT and not sim.planning and not _busy():
 		_accumulator -= step_time

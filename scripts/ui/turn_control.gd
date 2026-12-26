@@ -22,6 +22,8 @@ var _bar: ColorRect
 ## The WISPHALO words that replace "Turn n"; "" = none.
 var _words := ""
 var _hero_mult: Label
+## "Round 1/2", only in a fight of two rounds; who comes next is its tooltip.
+var _round: Label
 var _glow := false
 var _time := 0.0
 
@@ -42,6 +44,15 @@ func _init() -> void:
 	_label.add_theme_color_override("font_outline_color", UiKit.OUTLINE)
 	_label.add_theme_constant_override("outline_size", 5)
 	add_child(_label)
+	_round = UiKit.label("", 15, UiKit.GOLD)
+	_round.name = "Round"
+	_round.size = Vector2(SIZE.x, 16)
+	_round.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_round.add_theme_color_override("font_outline_color", UiKit.OUTLINE)
+	_round.add_theme_constant_override("outline_size", 5)
+	_round.mouse_filter = Control.MOUSE_FILTER_PASS
+	_round.visible = false
+	add_child(_round)
 	button = UiKit.primary_button("End turn", func() -> void: pressed.emit(), int(SIZE.x))
 	button.name = "EndTurn"
 	button.position = Vector2(0, 40)
@@ -85,6 +96,14 @@ func show_turn(turn: int, running: bool, progress: float, nothing_left: bool) ->
 	if _glow != nothing_left:
 		_glow = nothing_left
 		queue_redraw()
+
+
+func show_round(current: int, rounds: int, tip: String) -> void:
+	_round.visible = rounds > 1
+	_round.text = "Round %d/%d" % [current, rounds]
+	_round.tooltip_text = tip
+	# Above "Turn n"; higher when the WISPHALO lines take that room.
+	_round.position = Vector2(0, -12 if _words == "" else WORDS.position.y - 18)
 
 
 ## The Mult your heroes will hit with after End turn; 0 = nothing to say (no heroes, or the turn runs).
