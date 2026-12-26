@@ -99,6 +99,9 @@ var _you_bar: YouBar
 var _you_intent: IntentTag ## The skills that come for You.
 var _intent_lines: IntentLines
 var _danger: DangerView
+var _mark_arrows: IntentLines
+## The enemy that is pointed at (board or tile), "" for none.
+var _focus_foe: String = ""
 var _plans: Dictionary = {} ## EnemyPlans.all() of this planning turn.
 var _portrait: PlayerPortrait
 var _foe_list: EnemyList
@@ -257,6 +260,13 @@ func _build_ui() -> void:
 	_threat._add_earned_stat()
 
 	_plate = PlateArt.new()
+	# Arrows to David lie under the plate and the hint.
+	_mark_arrows = IntentLines.new()
+	_mark_arrows.name = "MarkArrows"
+	add_child(_mark_arrows)
+	var hover_arrows := IntentLines.new()
+	hover_arrows.name = "PlayerArrows"
+	add_child(hover_arrows)
 	add_child(_plate)
 	_you_bar = YouBar.new().setup()
 	_you_bar.clicked.connect(_on_you_clicked)
@@ -397,11 +407,12 @@ func _build_ui() -> void:
 	_team.equip_screen.start_pressed.connect(_start_fight)
 	_team.equip_screen.merge_pressed.connect(_prep._open_spell_merge)
 
-	_danger = DangerView.new().setup(_you_bar, _tokens, _hint, _stage._token_point)
+	_danger = DangerView.new().setup(_you_bar, _tokens, _hint, _stage._token_point, _mark_arrows)
 	add_child(_danger)
 	move_child(_danger, _team.get_index()) # Over the board, under panels, hand and popups.
 	_intent_lines = IntentLines.new()
 	_intent_lines.z_index = 3
+	_intent_lines.under = hover_arrows
 	add_child(_intent_lines)
 	_you_intent = IntentTag.new()
 	_you_intent.name = "YouIntent"
@@ -1174,6 +1185,7 @@ func _process(delta: float) -> void:
 	_sync_left()
 	_look._sync_hover()
 	_look._sync_foes()
+	_look._sync_david_light()
 	if preparing():
 		_matchup.show_for(_look._pointed_hero(), _board, _look._enemy_look)
 	_number_left = maxf(_number_left - delta, 0.0)

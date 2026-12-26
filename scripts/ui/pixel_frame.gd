@@ -22,6 +22,8 @@ const ART := {
 	"slot": [preload("res://art/ui/frames/slot.png"), 14, 14, 7],
 	"tag": [preload("res://art/ui/frames/tag.png"), 13, 9, 6],
 }
+## Pictures drawn with a thinner border than the art, so a low box keeps its own middle.
+const THIN := {"tag": 0.55}
 ## Corners shrink down to this part of their size; a box smaller than that gets the line frame.
 const MIN_SCALE := 0.9
 
@@ -133,8 +135,8 @@ func _draw_art(item: RID, rect: Rect2, picked: String) -> void:
 	var size := texture.get_size()
 	var source_x: Array[float] = [0.0, float(entry[1]), size.x - entry[1], size.x]
 	var source_y: Array[float] = [0.0, float(entry[2]), size.y - entry[2], size.y]
-	var side := roundf(entry[1] * k)
-	var top := roundf(entry[2] * k)
+	var side := roundf(entry[1] * k * THIN.get(picked, 1.0))
+	var top := roundf(entry[2] * k * THIN.get(picked, 1.0))
 	var target_x: Array[float] = [rect.position.x, rect.position.x + side, rect.end.x - side, rect.end.x]
 	var target_y: Array[float] = [rect.position.y, rect.position.y + top, rect.end.y - top, rect.end.y]
 	for row in 3:

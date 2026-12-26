@@ -181,8 +181,18 @@ static func _fight() -> Array[Dictionary]:
 			"stuck": func(s: Node) -> bool: return s.sim.turn > 2 or not _can_play_any(s),
 			"target": func(s: Node) -> Array: return _cards_of(s) + [s.get("_meter")],
 			"avoid": func(_s: Node) -> Array: return [_field()]},
+		{"id": &"f_david", "on": ["battle"], "title": "Cards for you",
+			"text": func(s: Node) -> String: return "%s can also go on %s: when he lights up, click him or drop it on him." \
+				% ["It" if _david_card(s) == null else _david_card(s).data.display_name, PlayerClassData.you_name()],
+			"when": func(s: Node) -> bool: return _david_card(s) != null,
+			"until": func(s: Node) -> bool: return _planning(s) and not s.hand.any(
+				func(c: CardInstance) -> bool: return DavidTarget.takes(c.data)),
+			"target": func(s: Node) -> Array: return [s.get("_portrait")] + ([] if _david_card(s) == null \
+				else [s.get("_hand_view").card_of(_david_card(s))]),
+			"avoid": func(s: Node) -> Array: return [_field(), HEADER, s.get("_foe_list"), s.get("_mult_view")] + _cards_of(s),
+			"options": func(s: Node) -> Array: return _cards_of(s) + [HEADER]},
 		{"id": &"f_plans", "on": ["battle"], "title": "Enemy plans",
-			"text": func(_s: Node) -> String: return "Icons over the enemies show what they will do this turn. An enemy tagged %s goes for you. At 0 HP your run is over. Click an enemy to read it." % PlayerClassData.you_name(),
+			"text": func(_s: Node) -> String: return "The list at the left and the icons over the enemies show what they will do this turn. An enemy tagged %s goes for you. At 0 HP your run is over. Click an enemy to read it." % PlayerClassData.you_name(),
 			"when": func(s: Node) -> bool: return _planning(s),
 			"target": func(s: Node) -> Array: return _enemies(s)},
 		{"id": &"f_recipe", "on": ["battle"], "title": "Recipes", "do": true,
@@ -562,6 +572,16 @@ static func _can_play_any(screen: Node) -> bool:
 	return screen.hand.any(func(c: CardInstance) -> bool:
 		return c.data.kind != CardData.Kind.CURSE and screen.sim.card_refusal(c) == "" \
 			and screen.deck.cost_of(c) <= screen.energy)
+
+
+## A card in the hand that can be played on David now, or null.
+static func _david_card(screen: Node) -> CardInstance:
+	if not _planning(screen):
+		return null
+	for card: CardInstance in screen.hand:
+		if DavidTarget.can(screen.sim, card) and screen.deck.cost_of(card) <= screen.energy:
+			return card
+	return null
 
 
 static func _cards_of(screen: Node) -> Array:

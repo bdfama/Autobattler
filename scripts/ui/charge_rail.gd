@@ -10,12 +10,12 @@ signal pressed(unit: BattleUnit, at: Vector2)
 ## The pointer is on the tile of `unit` (null = on none).
 signal hover_changed(unit: BattleUnit)
 
-const X := 1148.0
+const X := 1114.0
 const TOP := 60.0
-const STEP := 63.0
+const STEP := 69.0
 const BOTTOM := 406.0
 const BOTTOM_FOLDED := 520.0
-const RIGHT := X + 124.0
+const RIGHT := X + 158.0
 const COLUMN_WIDTH := 76.0
 const COLUMN_GAP := 6.0
 ## A single column gets no tighter than this.
@@ -54,13 +54,13 @@ func refresh(sim: BattleSim, rows: Array[Dictionary], folded: bool, others: Arra
 	for unit: BattleUnit in others:
 		var tile := _tile(unit)
 		tile.set_meta(&"row", {})
-		tile.set_plain(FightCards.portrait_of(unit), unit.element)
+		tile.set_plain(FightCards.portrait_of(unit), unit.element, unit.display_name)
 	for row in rows:
 		var unit: BattleUnit = row["unit"]
 		var tile := _tile(unit)
 		tile.set_meta(&"row", row)
 		if tile.skill_name != row["name"]:
-			tile.set_skill(row["name"], FightCards.picture_of(unit, row), FightCards.portrait_of(unit),
+			tile.set_skill(row["name"], FightCards.portrait_of(unit),
 				row["element"], row["combo_type"], FightCards.skill_info(unit, row))
 		var blocked := ""
 		if row["ready"] and not row["playable"]:

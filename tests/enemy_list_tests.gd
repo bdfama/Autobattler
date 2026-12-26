@@ -15,6 +15,7 @@ func run() -> void:
 	await _test_list()
 	await _test_targets()
 	_test_heights()
+	await _test_crowd()
 
 
 func _open(fight: bool) -> void:
@@ -104,3 +105,35 @@ func _test_heights() -> void:
 	for count in [6, 8, 12]:
 		var tall: float = list.tile_height(count)
 		t.check(tall < 66.0 and 154.0 + count * tall + (count - 1) * 5.0 <= 512.0, "%d enemies fit: %s" % [count, tall])
+
+
+## A full field (the Grave Caller calls three more): plans over the board for one enemy only, and
+## the Mult, the list and the plate stay apart.
+func _test_crowd() -> void:
+	await _open(true)
+	var sim: BattleSim = _screen.sim
+	var call := CallEffect.new()
+	call.unit = sim.living(BattleSim.Team.ENEMY)[0].data
+	call.count = 5
+	call.most = 5
+	CallRules.call_up(sim, sim.living(BattleSim.Team.ENEMY)[0], call)
+	_screen._play._apply_events(sim.take_events())
+	_screen._process(0.05)
+	var foes := sim.living(BattleSim.Team.ENEMY)
+	t.check(foes.size() > 5 and _screen._foe_list.tiles().size() == foes.size(), "a crowd: %d" % foes.size())
+	var list := Rect2()
+	for tile: Control in _screen._foe_list.tiles():
+		list = tile.get_global_rect() if list.size == Vector2.ZERO else list.merge(tile.get_global_rect())
+	t.check(not list.intersects(_screen._mult_view.get_global_rect()) and not list.intersects(_screen._plate.get_global_rect()),
+		"Mult, list and plate stay apart: %s" % list)
+	var tags := func() -> int:
+		return foes.filter(func(u: BattleUnit) -> bool:
+			var tag: Control = _screen._tokens[u.id].find_child("Intent", true, false)
+			return tag != null and tag.visible).size()
+	_screen._focus_foe = ""
+	_screen._look._show_intents()
+	t.check(tags.call() == 0, "no plans over a crowd")
+	_screen._focus_foe = foes[0].id
+	_screen._look._show_intents()
+	t.check(tags.call() <= 1 and _screen._danger.only == foes[0].id, "only the pointed enemy shows its plan")
+	_close()

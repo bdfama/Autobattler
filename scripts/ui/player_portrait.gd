@@ -17,7 +17,15 @@ const HURT_GAP := 0.34
 const SHAKE := 3.0
 const DEATH_SECONDS := 0.7
 const GOLD_LIGHT := Color("ffe08a")
-const HOVER := Color("ffffff")
+const GLOW := Color("ffd21f")
+## The top of the gem above the arch: arrows to him end here.
+const GEM := PlateArt.AT + Vector2(70, 0)
+## The label shown while he is lit, from the top of the window.
+const LABEL := "Drop here"
+const LABEL_UP := 45.0
+## The glow starts this far outside the window (past the brass of the arch).
+const GLOW_FROM := 13.0
+const PULSE_SECONDS := 1.0
 
 ## The running move (&"attack", &"cast", &"hurt") or empty.
 var animation: StringName = &""
@@ -34,6 +42,10 @@ var _speed: float = 1.0
 var _death: float = 0.0
 var _low: bool = false
 var _light: float = 0.0
+## A weaker or second light: a hovered card, the tutorial.
+var _soft: float = 0.0
+var _time: float = 0.0
+var _label: Label
 var _hover: bool = false
 var _notes: int = 0
 
@@ -75,6 +87,22 @@ func setup(bar: YouBar) -> PlayerPortrait:
 	_rim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_rim.draw.connect(_draw_rim)
 	add_child(_rim)
+	_label = UiKit.heading(LABEL, 15, Color("fff3c4"))
+	_label.name = "DropHere"
+	_label.z_index = 4 # Over the hint and the plate.
+	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = Color("1a1206")
+	plate.border_color = GOLD_LIGHT
+	plate.set_border_width_all(2)
+	plate.set_content_margin_all(0)
+	_label.add_theme_stylebox_override("normal", plate)
+	_label.size = Vector2(84, 19)
+	_label.position = Vector2(WINDOW.size.x / 2.0 - 42.0, -LABEL_UP)
+	_label.visible = false
+	add_child(_label)
 	_refresh()
 	return self
 
@@ -137,11 +165,25 @@ func set_low(low: bool) -> void:
 ## Lights the arch: 0 = off, 1 = full.
 func light_up(strength: float) -> void:
 	_light = clampf(strength, 0.0, 1.0)
-	_rim.queue_redraw()
+	_show_light()
+
+
+## A second source of light, next to the held one: the brighter of the two shows.
+func light_softly(strength: float) -> void:
+	_soft = clampf(strength, 0.0, 1.0)
+	_show_light()
 
 
 func light() -> float:
-	return _light
+	return maxf(_light, _soft)
+
+
+func _show_light() -> void:
+	if _label != null:
+		_label.visible = light() > 0.0
+		_label.modulate.a = 1.0 if light() >= 1.0 else 0.75
+	if _rim != null:
+		_rim.queue_redraw()
 
 
 ## A card or gear that is held can go on him.
@@ -207,6 +249,9 @@ func advance(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	_time += delta
+	if light() > 0.0:
+		_rim.queue_redraw()
 	advance(delta)
 
 
@@ -253,11 +298,27 @@ func _refresh() -> void:
 func _draw_rim() -> void:
 	var shape := PlateArt.arch(Rect2(Vector2.ZERO, WINDOW.size), RISE)
 	shape.append(shape[0])
-	if _light > 0.0:
-		_rim.draw_polyline(shape, Color(GOLD_LIGHT, 0.35 * _light), 14.0)
-		_rim.draw_polyline(shape, Color(GOLD_LIGHT, _light), 5.0)
+	var strength := light()
+	if strength > 0.0:
+		var pulse := 0.5 - 0.5 * cos(_time * TAU / PULSE_SECONDS)
+		# Rings outside the brass, fading outwards, that breathe.
+		var reach := (16.0 + 8.0 * pulse) * strength
+		for i in 8:
+			var out := GLOW_FROM + reach * i / 8.0
+			var ring := _glow_arch(out)
+			_rim.draw_polyline(ring, Color(GLOW, strength * (1.0 - i / 9.0) * (0.75 + 0.25 * pulse)), reach / 8.0 + 2.0)
+		var edge := _glow_arch(GLOW_FROM)
+		_rim.draw_polyline(edge, Color(1.0, 0.98, 0.8, strength), 3.0)
+		_rim.draw_polyline(shape, Color(GOLD_LIGHT, 0.4 * strength), 14.0)
+		_rim.draw_polyline(shape, Color(GOLD_LIGHT, strength), 5.0)
+		_rim.draw_polyline(shape, Color(1, 1, 1, 0.8 * strength), 1.5)
 	elif _hover:
 		_rim.draw_polyline(shape, HoverOutline.COLOR, 4.0)
+
+
+## The arch `out` wider on the sides and the top; open below, so your HP under it stays clear.
+func _glow_arch(out: float) -> PackedVector2Array:
+	return PlateArt.arch(Rect2(-out, -out, WINDOW.size.x + out * 2.0, WINDOW.size.y + out - 6.0), RISE + out)
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -268,7 +329,7 @@ func _gui_input(event: InputEvent) -> void:
 
 ## No tooltip over the portrait while a held card can go on him.
 func _get_tooltip(_at_position: Vector2) -> String:
-	return "" if _light > 0.0 else tooltip_text
+	return "" if light() > 0.0 else tooltip_text
 
 
 func _can_drop_data(at_position: Vector2, data: Variant) -> bool:

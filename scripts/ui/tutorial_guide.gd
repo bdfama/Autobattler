@@ -80,6 +80,11 @@ static func begin() -> void:
 	EventBus.go_to("map")
 
 
+## True while the step `id` is on screen.
+static func showing(id: StringName) -> bool:
+	return is_instance_valid(_current) and _current._step.get("id", &"") == id and _current._box.visible
+
+
 ## True on the box, so a click there is not also one on the field below it.
 static func covers(point: Vector2) -> bool:
 	return is_instance_valid(_current) and _current._box.is_visible_in_tree() \

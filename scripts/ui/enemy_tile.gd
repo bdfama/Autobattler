@@ -167,7 +167,7 @@ func _draw() -> void:
 	if marked:
 		var who := PlayerClassData.you_name()
 		tag_width = _width(who, 15) + 18.0
-		var tag := Rect2(right - tag_width + 3.0, name_at - 9.0, tag_width, 19)
+		var tag := Rect2(right - tag_width + 3.0, name_at - 10.0, tag_width, 20)
 		draw_style_box(UiKit.panel_style().picture("tag"), tag)
 		_text(Vector2(tag.position.x + 9, tag.position.y + 14), who, Color("ffe9dd"), 15)
 	var font_size := 17
@@ -176,7 +176,7 @@ func _draw() -> void:
 		room = minf(room, maxf(_width(unit.display_name, 15), 60.0))
 		room = minf(room, 100.0)
 		font_size = 15
-	while font_size > 13 and _width(unit.display_name, font_size) > room:
+	while font_size > 12 and _width(unit.display_name, font_size) > room:
 		font_size -= 1
 	draw_string(UiKit.heading_font(), Vector2(left, name_at + 5.0), unit.display_name,
 		HORIZONTAL_ALIGNMENT_LEFT, room, font_size, UiKit.INK)

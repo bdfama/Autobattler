@@ -174,7 +174,7 @@ func _update_hint() -> void:
 	elif screen._team.held == null:
 		screen._hint.text = "Drag a hero card onto the field." if screen.phase == BattleScreen.Phase.PLACE and screen._prep._has_placeable() else ""
 	elif screen._team.held.data.is_gear():
-		screen._hint.text = "Click a hero, You or a skill to fuse." if BattleSim.hero_pairs else "Click a hero or You."
+		screen._hint.text = ("Click a hero, %s or a skill to fuse." if BattleSim.hero_pairs else "Click a hero or %s.") % PlayerClassData.you_name()
 	elif screen._prep._hero_cost(screen._team.held) > screen.energy:
 		screen._hint.text = "%d energy needed." % screen._prep._hero_cost(screen._team.held)
 	else:

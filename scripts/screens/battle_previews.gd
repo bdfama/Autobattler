@@ -3,6 +3,9 @@ extends RefCounted
 ## What the player can look at: hover light, the enemy panel, intents, arrows and previews.
 ## Part of BattleScreen, which keeps the state.
 
+## With more living enemies than this, plans over the board show for one enemy at a time.
+const CROWD := 5
+
 var screen: BattleScreen
 ## The enemies before the fight, for their list.
 var _waiting: BattleSim
@@ -84,6 +87,14 @@ func _sync_hover() -> void:
 	var control := screen.get_viewport().gui_get_hovered_control()
 	var target := hover_target(control)
 	light(target)
+	var foe := ""
+	if target.get("token") != null and (target["token"] as UnitToken).is_enemy():
+		foe = (target["token"] as UnitToken).unit_id
+	elif target.get("unit") != null and (target["unit"] as BattleUnit).team == BattleSim.Team.ENEMY:
+		foe = (target["unit"] as BattleUnit).id
+	if foe != screen._focus_foe:
+		screen._focus_foe = foe
+		_show_intents()
 	_show_arrows(target)
 	var pointing := control if not target.is_empty() else null
 	if pointing == screen._hand_cursor:
@@ -249,14 +260,46 @@ func _show_intents() -> void:
 		return
 	screen._plans = EnemyPlans.all(screen.sim) if screen.sim.planning and not screen._busy() else {}
 	var coming := EnemyPlans.skills_on(screen._plans)
+	var focus := screen._focus_foe
+	if focus == "" and enemy_open():
+		focus = screen._team.details.enemy_id()
+	var crowded := screen.sim.living(BattleSim.Team.ENEMY).size() > CROWD
+	screen._danger.only = focus if crowded else null
 	for unit in screen.sim.units:
 		var token: UnitToken = screen._tokens.get(unit.id)
-		if token != null:
-			token.set_intent(IntentTag.of_plan(screen._plans.get(unit.id, {})) if unit.team == BattleSim.Team.ENEMY
-				else IntentTag.of_incoming(coming.get(unit.id, {})))
+		if token == null:
+			continue
+		if unit.team != BattleSim.Team.ENEMY:
+			token.set_intent(IntentTag.of_incoming(coming.get(unit.id, {})))
+		else:
+			var shown: Array[Dictionary] = []
+			if not crowded or unit.id == focus:
+				shown = IntentTag.of_plan(screen._plans.get(unit.id, {}))
+			token.set_intent(shown)
 	screen._you_intent.show_parts(IntentTag.of_incoming(coming.get(screen.sim.commander.id, {}), screen.sim.commander))
 	screen._you_intent.position = screen._stage._token_point(screen.sim.commander.id) + Vector2(-roundf(screen._you_intent.size.x / 2.0), -screen.YOU_INTENT_UP)
 	screen._danger.update(screen.sim, screen._plans)
+
+
+## David lights up softly for a hovered card or own skill that can go on him, and fully for the
+## tutorial step about it. A held one lights him through the YouBar (SpellAim).
+func _sync_david_light() -> void:
+	var strength := 0.0
+	if screen.phase == BattleScreen.Phase.FIGHT and screen.sim != null:
+		if TutorialGuide.showing(&"f_david"):
+			strength = 1.0
+		elif screen.sim.planning and not screen._busy() and not screen._aim.active():
+			var card: CardInstance = null
+			var hovered := screen._hand_view.hovered_card()
+			var own := screen._player_tiles.hovered_index()
+			if hovered != null and hovered.unit == null and hovered.refusal == "" \
+					and screen.deck.cost_of(hovered.instance) <= screen.energy:
+				card = hovered.instance
+			elif own >= 0 and screen.can_use_player_skill(own):
+				card = screen.sim.player_skills[own]
+			if card != null and card.data.is_castable() and DavidTarget.can(screen.sim, card):
+				strength = 0.55
+	screen._portrait.light_softly(strength)
 
 
 ## Arrows for the unit under the mouse: whom this enemy goes for, or who goes for this unit of yours.

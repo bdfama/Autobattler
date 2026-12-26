@@ -27,10 +27,13 @@ var _line: String = ""
 var _deadly: bool = false
 var _low: bool = false
 var _time: float = 0.0
+## The one enemy whose badge shows, "" for none; null = all of them (BattlePreviews, a full field).
+var only: Variant = null
 
 
-## `tokens` is the screen's unit id -> UnitToken; `hint` makes room for the line.
-func setup(bar: YouBar, tokens: Dictionary, hint: Label, point: Callable) -> DangerView:
+## `tokens` is the screen's unit id -> UnitToken; `hint` makes room for the line; `arrow_layer`
+## lies under the hint and the plate.
+func setup(bar: YouBar, tokens: Dictionary, hint: Label, point: Callable, arrow_layer: IntentLines) -> DangerView:
 	name = "Danger"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -40,9 +43,7 @@ func setup(bar: YouBar, tokens: Dictionary, hint: Label, point: Callable) -> Dan
 	_hint_home = hint.position.y
 	_hint_height = hint.size.y
 	_point = point
-	_arrows = IntentLines.new()
-	_arrows.name = "MarkArrows"
-	add_child(_arrows)
+	_arrows = arrow_layer
 	return self
 
 
@@ -132,7 +133,7 @@ func _process(delta: float) -> void:
 func _place() -> void:
 	var list: Array[Dictionary] = []
 	for id in _marked:
-		list.append({"from": _point.call(id), "to": _point.call("player"), "skill": false, "calm": true})
+		list.append({"from": _point.call(id), "to": PlayerPortrait.GEM, "skill": false, "calm": true, "player": true})
 	_arrows.show_arrows(list)
 	_place_hint()
 	queue_redraw()
@@ -154,7 +155,8 @@ func _draw() -> void:
 	if _low:
 		_draw_edge(0.4 + 0.4 * pulse)
 	for id in _marked:
-		_draw_badge(id)
+		if only == null or id == only:
+			_draw_badge(id)
 	if _line != "":
 		var width := _width(_line) + 16.0
 		var box := Rect2(LINE_AT, Vector2(width + 8.0, LINE_HEIGHT))
@@ -206,4 +208,5 @@ func _width(text: String) -> float:
 
 
 func _text(at: Vector2, text: String, color: Color) -> void:
+	draw_string_outline(UiKit.heading_font(), at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, 4, UiKit.OUTLINE)
 	draw_string(UiKit.heading_font(), at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, color)

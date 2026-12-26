@@ -13,6 +13,7 @@ func run() -> void:
 	t.root.size = Vector2i(1280, 720)
 	await _test_faces()
 	await _test_clicks_and_light()
+	await _test_light_for_cards()
 
 
 func _test_faces() -> void:
@@ -72,5 +73,44 @@ func _test_clicks_and_light() -> void:
 	t.check(face.light() > 0.0, "a held card that fits lights him")
 	screen._you_bar.set_highlight(false)
 	t.check(face.light() == 0.0, "and the light goes out")
+	screen.free()
+	t.root.get_node("RunState").deck.clear()
+
+
+## The light in a fight: held or hovered cards that can go on him, never others, and gear he can wear.
+func _test_light_for_cards() -> void:
+	var screen: Control = await t._battle_screen(0, {Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
+	screen._prep.open_place()
+	screen._start_fight()
+	screen.set_process(false)
+	var face: Control = screen._portrait
+	var sim: BattleSim = screen.sim
+	for entry: Array in [["moss_wrap", true], ["dewdrop_mend", true], ["strike", false]]:
+		screen.energy = 10
+		screen.hand.clear()
+		var held := CardInstance.new(t.card(entry[0]))
+		screen.hand.append(held)
+		screen._refresh_hand()
+		screen._aim.start(held, true)
+		screen._look._sync_david_light()
+		t.check((face.light() == 1.0) == entry[1], "%s held: lit %s" % [entry[0], entry[1]])
+		t.check(face.find_child("DropHere", true, false).visible == entry[1], "%s: the label goes with it" % entry[0])
+		if entry[1]:
+			t.check(screen._foe_list.tiles().all(func(tile: Control) -> bool: return not screen._aim.tile_valid(tile.unit)),
+				"%s: no enemy tile glows" % entry[0])
+		screen._aim.cancel()
+		screen._look._sync_david_light()
+		t.check(face.light() == 0.0, "%s released: the light goes out" % entry[0])
+	face.light_up(0.0)
+	face.light_softly(0.5)
+	t.check(face.light() == 0.5 and sim != null, "a second, weaker light shows")
+	face.light_softly(0.0)
+	screen.free()
+	var you: CardInstance = t.root.get_node("RunState").you
+	screen = await t._battle_screen(0, {})
+	screen._prep.open_place()
+	var gear := CardInstance.new(t.card("fire_attack"))
+	screen._prep._on_held_changed(gear)
+	t.check((screen._portrait.light() > 0.0) == (you != null and you.item_slots() > 0), "held gear lights him only when he can wear it")
 	screen.free()
 	t.root.get_node("RunState").deck.clear()
