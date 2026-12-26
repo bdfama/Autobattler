@@ -92,7 +92,7 @@ static func cast_all(sim: BattleSim, unit: BattleUnit, echo: Dictionary = {}, ai
 	unit.skill_aims.clear()
 	if echo.is_empty():
 		sim.set_bar(unit)
-	sim._check_end()
+	sim._check_end(false)
 
 
 ## Who the ability and the gear skills of `unit` hit: the clicked enemy, else its own target.

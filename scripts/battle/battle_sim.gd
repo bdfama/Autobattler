@@ -58,7 +58,7 @@ const CAUSE_TYPES := {"Burn": &"fire", "Poison": &"poison", "Thorns": &"physical
 ## HP loss that the Mult never raises: executes and damage by the target's max HP.
 const NO_MULT_CAUSES: Array[String] = ["Frost", "Execute", "Ember", "Giant Slayer"]
 ## Events that skip_to_end() passes on; the rest is only there to be watched.
-const SKIP_KEEPS: Array[String] = ["turn_start", "turn_end", "skill_gone", "died", "add_curse", "draw_request", "return_card", "energy_request", "energy_regen", "revived", "mult", "world_end", "zone_end", "gold", "ban", "trick", "battle_end"]
+const SKIP_KEEPS: Array[String] = ["turn_start", "turn_end", "skill_gone", "died", "add_curse", "draw_request", "return_card", "energy_request", "energy_regen", "revived", "mult", "world_end", "zone_end", "gold", "ban", "trick", "battle_end", "round_start"]
 ## Where You stand: just outside the left back corner. Only enemies walking up to you use it;
 ## it is not on the board and commander.cell is not set to it.
 const PLAYER_CELL := Vector2i(0, 10)
@@ -121,6 +121,11 @@ var _repeat_factor: float = 1.0
 var tick: int = 0
 ## The turn, from 1.
 var turn: int = 1
+## The round of the fight, from 1 (use_next_round), and when it began.
+var round: int = 1
+var round_start_turn: int = 1
+var round_start_tick: int = 0
+var round_rules: RoundRules = null ## Null in a fight of one round.
 ## The fight stands still and the player plays; end_turn() lets it run for one turn.
 var planning: bool = true
 var finished: bool = false
@@ -319,6 +324,27 @@ func totem_growth() -> float:
 	return pow(rules.totem_hp_per_act, maxi(world - 1, 0))
 
 
+## A second round: its enemies come when the first ones are all dead (RoundRules). Call once, before start().
+## `next_marks` is use_marks' count for that round, -1 = the same.
+func use_next_round(encounter: EncounterData, next_marks: int = -1) -> void:
+	if encounter != null and round_rules == null and tick == 0:
+		round_rules = RoundRules.create(self, encounter, next_marks)
+
+
+func rounds() -> int:
+	return 1 if round_rules == null else 2
+
+
+## The encounter of the round still to come, or null.
+func next_encounter() -> EncounterData:
+	return round_rules.next_encounter() if round_rules != null else null
+
+
+## `p_turn` counted from the start of the round.
+func round_turn(p_turn: int) -> int:
+	return p_turn - round_start_turn + 1
+
+
 ## The recipes of this Player; call before start().
 func use_recipes(list: Array[RecipeData]) -> void:
 	recipes.setup(list)
@@ -332,6 +358,8 @@ func use_gold(recipe_gold: int, recipe_gold_per_right: int) -> void:
 ## The bans of this boss, {"id": StringName, "element": int} each; call before start(), boss fights only.
 ## They do nothing in turns 1..off_turns.
 func use_bans(bans: Array[Dictionary], off_turns: int = 0) -> void:
+	if round_rules != null and round_rules.hold_bans(bans, off_turns):
+		return
 	ban_rules = BanRules.create(self, bans, off_turns)
 
 
@@ -349,7 +377,8 @@ func use_purse(gold: int) -> void:
 
 ## Tolls, gold stolen for good and what a living thief still carries.
 func gold_lost() -> int:
-	return (ban_rules.tolled if ban_rules != null else 0) + (trick_rules.gold_gone() if trick_rules != null else 0)
+	return (ban_rules.tolled if ban_rules != null else 0) + (trick_rules.gold_gone() if trick_rules != null else 0) \
+			+ (round_rules.gold_gone if round_rules != null else 0)
 
 
 ## You spend gold of the run during the fight; false when the purse holds less. Not part of gold_lost().
@@ -517,6 +546,8 @@ func start() -> Array[Dictionary]:
 		ban_rules.on_start(self)
 	if trick_rules != null:
 		trick_rules.on_start(self)
+	if round_rules != null:
+		round_rules.apply_mark_share(self)
 	if marks != null:
 		marks.draw()
 	_sync_spots()
@@ -557,6 +588,8 @@ func ticks(turns: float) -> int:
 
 ## Ends the planning: the next turn_ticks() steps run the fight. False while it already runs.
 func end_turn() -> bool:
+	if round_rules != null:
+		round_rules.settle(self)
 	if finished or not planning:
 		return false
 	planning = false
@@ -586,7 +619,7 @@ func step() -> Array[Dictionary]:
 		ban_rules.on_tick(self)
 	if tick % turn_ticks() == 1:
 		MoveRules._aim_hunters(self)
-	if tick == 1:
+	if tick == round_start_tick + 1:
 		MoveRules._opening_jumps(self)
 	# What runs out with the turn still counts for its payments (_end_of_turn).
 	if tick % turn_ticks() != 0:
@@ -650,6 +683,8 @@ func _next_turn() -> void:
 	_emit("turn_start", {"turn": turn})
 	if trick_rules != null:
 		trick_rules.on_turn(self)
+	if round_rules != null:
+		round_rules.settle(self)
 
 
 ## What happens once per turn, while the turn that ends is still running.
@@ -760,6 +795,8 @@ func chosen_foe() -> BattleUnit:
 
 
 func take_events() -> Array[Dictionary]:
+	if round_rules != null:
+		round_rules.settle(self)
 	return _take_events()
 
 
@@ -794,13 +831,17 @@ func apply_affliction(affliction: RelicData) -> void:
 			FightBooking._start_relic(self, affliction, effect)
 
 
-func _check_end() -> void:
+## `settled` = false in the middle of an effect: a next round waits until it is done.
+func _check_end(settled: bool = true) -> void:
 	if finished or wisphalo.ending > 0:
 		return
 	if not commander.is_alive():
 		_finish("enemies")
 	elif not _enemies_left():
-		_finish("player")
+		if round_rules == null or not round_rules.pending():
+			_finish("player")
+		elif settled:
+			round_rules.settle(self)
 
 
 func _finish(p_winner: String) -> void:

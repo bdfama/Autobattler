@@ -43,7 +43,7 @@ func _may_be_marked(unit: BattleUnit) -> bool:
 	var sim: BattleSim = _sim.get_ref()
 	if unit.summoned or unit.flags.has(TrickRules.BOMB) or unit.flags.has("wake") or unit.stun_ticks >= sim.turn_ticks():
 		return false
-	if unit.is_boss and sim.turn % 2 != 0:
+	if unit.is_boss and sim.round_turn(sim.turn) % 2 != 0:
 		return false
 	return _hunts_you(unit) or not unit in marked
 

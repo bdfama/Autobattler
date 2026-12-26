@@ -14,12 +14,20 @@ const BOSS_SHARE := 0.5
 var ending: int = 0
 ## Turns Detonates have pulled it closer in this fight.
 var _pulled: int = 0
+## Turns it starts later: those of the round before.
+var _shift: int = 0
+
+
+## A new round: it counts from `turn` on.
+func restart(turn: int) -> void:
+	_shift = turn - 1
+	_pulled = 0
 
 
 ## The turn at whose end it first strikes.
 func start(sim: BattleSim) -> int:
 	var early := _val(sim, &"doomsday", "early") + _val(sim, &"halo_shard", "early")
-	return sim.rules.world_end_turn - int(early) - _pulled
+	return sim.rules.world_end_turn + _shift - int(early) - _pulled
 
 
 ## Percent of max HP everyone loses at the end of `p_turn`; 0 before the first step.
@@ -82,7 +90,7 @@ func strike(sim: BattleSim) -> void:
 		lost[unit] = maxi(before - unit.hp, 0)
 		unit.stats["taken"] += lost[unit]
 	ending = amount
-	if not sim._enemies_left():
+	if not sim._enemies_left() and (sim.round_rules == null or not sim.round_rules.pending()):
 		sim.commander.hp = maxi(sim.commander.hp, 1)
 	for unit: BattleUnit in healed:
 		sim.report_hp(unit, CAUSE, healed[unit])
@@ -97,7 +105,8 @@ func strike(sim: BattleSim) -> void:
 			sim.fusion_rules.give_back(sim, unit)
 		sim._on_died(unit)
 	ending = 0
-	if not sim._enemies_left():
+	var won := not sim._enemies_left() and (sim.round_rules == null or not sim.round_rules.pending())
+	if won:
 		sim.commander.hp = maxi(sim.commander.hp, 1)
 		sim._finish("player")
 	elif last or not sim.commander.is_alive():
