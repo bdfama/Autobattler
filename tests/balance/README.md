@@ -20,7 +20,9 @@
   reactions, so it stays high however small the amount.
 - `FULL=1 MAXACT=14 BUILD=<style> SET=class=0.2/0.2/0.88,class_attack=0.1/0.1/0.95`: how far a build gets in Eternal with full level heroes: weak enemies in
   worlds 1 and 2 bring every run there, then all heroes go to their highest level; prints `ETERNAL <fight it fell in>`. 2026-12-26, no passives yet, 48 runs per
-  style (seeds from 8000), median fight: water 6; burn, earth, light, heroes, gold, merge 5; dark, lightning, duo, mixed, spells 3; fire 2. 46% get past fight 3, 6% past 10, best 17.
+  style (seeds from 8000), median fight: water 6; burn, earth, light, heroes, gold, merge 5; dark, lightning, duo, mixed, spells 3; fire 2. 46% get past fight 3, 6% past 10, best 17. With passives and the balance of PR 247,
+  `RELICS=5` -> `RELICS=10` (that many relics at the start of Eternal; same seeds): water 5 -> 9, earth 6 -> 6, light, lightning 5 -> 6, duo 5 -> 5,
+  burn, mixed, heroes, gold, merge 3 -> 6, dark 3 -> 5, fire, spells 3 -> 3. Past fight 3 47 -> 65%, past 6 14 -> 33%, past 10 5 -> 17%, best 15 -> 18.
 - `PLAIN=1 ... runs.sh` plays every fight on the full board without floor spots. 2026-12-22 (100 runs per build), plain -> with
   shapes, debuff spots and earned buff spots: mage 70 -> 75%, warrior 48 -> 58% with heroes; alone mage 28 -> 28%, warrior 25 -> 25%.
   Runs with heroes were already above the 40% target before the spots.
