@@ -19,6 +19,8 @@ var floor_index: int ## 0-based.
 var x: float ## 0..1 horizontal position on the map.
 var type: Type = Type.FIGHT
 var encounter: EncounterData ## Fights only.
+## Round 1 of a fight in two rounds, `encounter` is then the last one; null = one round.
+var opening: EncounterData
 var next: Array[int] = [] ## Indices of reachable nodes on the next floor.
 
 

@@ -125,6 +125,7 @@ static func resume() -> String:
 		if screen in ["shop", "reward"] and not RunState.rewards_done \
 				and RunState.map[RunState.current_node].is_battle():
 			screen = "rewards"
+		RunMap.ensure_openings(RunState, screen == "battle") # Old saves have none.
 		if won_now:
 			checkpoint(screen) # At once, so the win is paid only once.
 		RunState.changed.emit()
