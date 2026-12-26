@@ -392,6 +392,7 @@ func _test_strength() -> void:
 	sim.recipes.seal()
 	var plan := sim.recipes.pending()
 	t.check(RecipeRules.STRENGTH == 2.0 and plan["base"] == roundi(400 * 2.0 * plan["factor"] * 0.5 * 2.0), "one fixed strength")
+	sim.commander.max_hp = 1000
 	sim.commander.hp = 100
 	sim.recipes.brew()
 	t.check(sim.commander.hp >= 100 + roundi(sim.commander.max_hp * RecipeRules.YOU_HEAL), "every recipe heals the Player (%d)" % sim.commander.hp)

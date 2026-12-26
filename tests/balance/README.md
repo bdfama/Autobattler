@@ -166,3 +166,8 @@ Davy lets several AI models test the balance. They get one spreadsheet and `docs
 - 2026-12-26, second round (192 good runs per style, seeds from 21000, before -> after): light 73 -> 55, water 69 -> 66, fire 28 -> 32, spells 25 -> 19, merge 41 -> 37, gold 40 -> 36%;
   noise about 7 points, so only Light really moved. It had Block for David on a common of a pool of only 5 (often 2 copies); that Block is now on the Rare Shielded Patch. Damage of cards
   (+20 to 30%) and `card_power_per_act` (+13%) did not move Fire or the one-hero spell build; Block and healing for David do.
+- 2026-12-26, third round (two-round fights, new enemies, blow limit; 96 runs per style and bot, same seeds from 120000, good bot before -> after, noise about 10 points): burn 15 -> 56,
+  fire 41 -> 58, water 70 -> 67, earth 49 -> 45, dark 57 -> 55, light 51 -> 50, lightning 58 -> 60, duo 65 -> 59, mixed 53 -> 53, heroes 44 -> 46, spells 22 -> 19, gold 35 -> 39,
+  merge 51 -> 44%; mean 47 -> 50. Cause of Burn: no protection for David at all (now Block on Fan the Flames, Shield on Scorch Mark). Tried without effect on Water: Tidal Guard
+  without Shield (68%) or for 2 energy (69%) against 72%. World 1 boss HP x1.35 to x1.6 only cost weak builds. Elite Healer: HP lost there 8 -> 15%, still won 97%.
+  `BUILD=burn` holds its payoff card for one big Detonate; `PAYOFF_LEVEL=4` replays Davy's deck.
