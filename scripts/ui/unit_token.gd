@@ -63,6 +63,7 @@ const STATUS_ICONS := {
 	BattleUnit.Status.WEAK: "weak", BattleUnit.Status.THORNS: "thorns",
 	BattleUnit.Status.STUN: "stun", BattleUnit.Status.SILENCE: "silence",
 	BattleUnit.Status.SHOCK: "lightning",
+	BattleUnit.Status.RAGE: "fire", BattleUnit.Status.SLOW: "root", BattleUnit.Status.BLIND: "disarm",
 }
 const STATUS_COLORS := {
 	BattleUnit.Status.BURN: Color("d9581f"), BattleUnit.Status.POISON: Color("5f8f22"),
@@ -70,6 +71,7 @@ const STATUS_COLORS := {
 	BattleUnit.Status.SILENCE: Color("4a6b9a"), BattleUnit.Status.WEAK: Color("776a8c"), BattleUnit.Status.THORNS: Color("8a6b3d"),
 	BattleUnit.Status.STUN: Color("a87f0c"),
 	BattleUnit.Status.SHOCK: Color("1f85b0"),
+	BattleUnit.Status.RAGE: Color("a8432f"), BattleUnit.Status.SLOW: Color("4f7d6d"), BattleUnit.Status.BLIND: Color("8a8550"),
 }
 
 ## Statuses that count time: their number is the turns left.

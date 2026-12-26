@@ -370,11 +370,12 @@ static func attack(sim: BattleSim, unit: BattleUnit, foe: BattleUnit) -> void:
 		sim._relic_hook(func(effect: RelicEffect) -> bool: return effect.on_attack(sim, unit, foe))
 
 
-## "miss" of the attacker and "dodge" of the target. No rng roll when both are 0.
+## "miss" and Blind of the attacker and "dodge" of the target. No rng roll when all are 0.
 static func misses(sim: BattleSim, unit: BattleUnit, foe: BattleUnit) -> bool:
 	var miss := unit.mod_of("miss") / 100.0
 	var dodge := foe.mod_of("dodge") / 100.0
-	var chance := 1.0 - (1.0 - miss) * (1.0 - dodge)
+	var blind := BattleUnit.BLIND_MISS if unit.get_status(BattleUnit.Status.BLIND) > 0 else 0.0
+	var chance := 1.0 - (1.0 - miss) * (1.0 - dodge) * (1.0 - blind)
 	return chance > 0.0 and sim.rng.randf() < chance
 
 

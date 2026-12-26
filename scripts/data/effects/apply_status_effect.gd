@@ -4,10 +4,13 @@ extends Effect
 ## Shock, Silence, Stun).
 ## Set target to SELF for buffs like Strength or Regen.
 
+## Statuses that never add up: a second one keeps the longest.
+const LONGEST: Array[BattleUnit.Status] = [BattleUnit.Status.RAGE, BattleUnit.Status.SLOW, BattleUnit.Status.BLIND]
+
 @export var status: BattleUnit.Status = BattleUnit.Status.BURN
 @export var stacks: int = 2
 @export var per_level: int = 1
-## Weak, Shock, Silence (whole turns) and Stun (half turns) last this long; `stacks` is not used.
+## Weak, Shock, Silence, Rage, Slow, Blind (whole turns) and Stun (half turns) last this long; `stacks` is not used.
 @export var turns: float = 1.0
 @export var turns_per_level: float = 0.0
 
@@ -42,13 +45,15 @@ func covers_player() -> bool:
 	return status in [BattleUnit.Status.THORNS, BattleUnit.Status.REGEN]
 
 
-## Weak, Shock, Silence and Stun are counted in time.
+## Weak, Shock, Silence, Stun, Rage, Slow and Blind are counted in time.
 func is_timed() -> bool:
-	return status in [BattleUnit.Status.WEAK, BattleUnit.Status.SHOCK, BattleUnit.Status.SILENCE, BattleUnit.Status.STUN]
+	return status in [BattleUnit.Status.WEAK, BattleUnit.Status.SHOCK, BattleUnit.Status.SILENCE, BattleUnit.Status.STUN] \
+		or status in LONGEST
 
 
 func _verb() -> bool:
-	return status in [BattleUnit.Status.STUN, BattleUnit.Status.SHOCK, BattleUnit.Status.SILENCE]
+	return status in [BattleUnit.Status.STUN, BattleUnit.Status.SHOCK, BattleUnit.Status.SILENCE, BattleUnit.Status.SLOW,
+		BattleUnit.Status.BLIND]
 
 
 func describe_in(level: int, circle: bool) -> String:
@@ -56,6 +61,8 @@ func describe_in(level: int, circle: bool) -> String:
 		return "%s %s for %s" % [BattleUnit.STATUS_NAMES[status], noun(circle), GameRules.duration_text(get_turns(level))]
 	if status == BattleUnit.Status.WEAK and (circle or target != Target.ENEMY or target_count > 1) and target != Target.SELF:
 		return "%s %s Weak for %s" % [sentence(noun(circle)), "are" if is_plural() else "is", GameRules.duration_text(get_turns(level))]
+	if status == BattleUnit.Status.RAGE and target != Target.SELF:
+		return "%s %s Rage for %s" % [sentence(noun(circle)), "get" if is_plural() else "gets", GameRules.duration_text(get_turns(level))]
 	var text := super(level, circle)
 	return text.replace(HealRules.and_you(), "") if circle else text
 
@@ -68,7 +75,7 @@ func describe(level: int) -> String:
 		var timed := "%s for %s" % [status_name, GameRules.duration_text(get_turns(level))]
 		if target == Target.SELF:
 			return "Gain " + timed
-		return timed if target == Target.ENEMY and target_count <= 1 else describe_in(level, false)
+		return timed if target == Target.ENEMY and target_count <= 1 and status != BattleUnit.Status.RAGE else describe_in(level, false)
 	if target == Target.SELF:
 		return "Gain %d %s" % [get_stacks(level), status_name]
 	var you := HealRules.and_you() if HealRules.reaches_you(self) else ""

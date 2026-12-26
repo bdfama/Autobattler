@@ -112,7 +112,9 @@ func _pulse(sim: BattleSim, area: Dictionary) -> void:
 				sim.deal_damage(sim.commander, unit, damage.exact_amount(level) * float(part["factor"]), false,
 					sim.hit_options(damage))
 			elif effect is HealEffect:
-				sim.spell_heal(unit, int(round((effect as HealEffect).exact_amount(level) * float(part["factor"]))))
+				var healed := (effect as HealEffect).exact_amount(level)
+				sim.spell_heal(unit, HealRules.in_points(effect, unit, roundi(healed)) if unit.is_commander
+					else roundi(healed * float(part["factor"])))
 			elif effect is BlockEffect:
 				sim.gain_block(unit)
 	sim._spell = spell

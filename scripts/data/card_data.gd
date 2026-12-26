@@ -23,8 +23,12 @@ const ELEMENTS: Array[Element] = [Element.FIRE, Element.WATER, Element.EARTH, El
 ## Picks the bonuses a spell gets per level (BattleSim.play_spell).
 enum SpellGroup { NONE, DAMAGE, HEALING, BUFF, DEBUFF }
 
-## Area of an aimed spell: a circle, or a horizontal or vertical line across the board.
-enum AimShape { CIRCLE, ROW, COLUMN, CONE }
+## Area of an aimed spell: a circle, a cross, or a horizontal or vertical line across the board.
+## CROSS: the aimed cell and its row and column as far as the radius.
+enum AimShape { CIRCLE, ROW, COLUMN, CONE, CROSS }
+
+## From this radius a circle is "a large circle" in texts.
+const LARGE_RADIUS := 2.0
 
 ## Unique id. Leave empty to use the file name.
 @export var id: StringName
@@ -52,6 +56,8 @@ enum AimShape { CIRCLE, ROW, COLUMN, CONE }
 @export var aim_radius: float = 0.0
 @export var aim_shape: AimShape = AimShape.CIRCLE
 @export var spell_group: SpellGroup = SpellGroup.NONE
+## A card for one hero that can't be put on David (DavidTarget).
+@export var not_on_player: bool = false
 
 @export_group("Stays on the board")
 ## Turns an aimed spell stays on the cells it hit; 0 = it does not stay.
@@ -262,13 +268,19 @@ func _build_description(level: int) -> String:
 				if effect != null:
 					var who := effect.noun(true) if effect.target != Effect.Target.SELF else ""
 					var part := _effect_text(effect, level)
+					var plain := effect.noun(is_aimed() and effect.targets_enemies() == aims_at_enemies())
+					var named := _named(effect, plain)
+					if named != plain:
+						who = named
+						if not part.contains(named):
+							part = part.replace(plain, named).replace(Effect.sentence(plain), Effect.sentence(named))
 					parts.append(_shorten(part, who, effect.is_plural()) if who == before and who != "" else part)
 					before = who
 			var text := ". ".join(parts) + ("." if parts.size() > 0 else "")
 			# Effects word their area as a circle; lines rename it.
-			if is_aimed() and aim_shape != AimShape.CIRCLE:
-				text = text.replace("in the circle", "in the row" if aim_shape == AimShape.ROW else "in the column")
-			elif is_castable():
+			if is_aimed() and _area_words() != "":
+				text = text.replace("in the circle", _area_words())
+			if not is_aimed() and is_castable():
 				# One enemy without an area: the player clicks it (BattleSim.card_picks).
 				text = text.replace("the strongest enemy", "the chosen enemy").replace("the weakest enemy", "the chosen enemy")
 			if kind == Kind.CURSE:
@@ -287,6 +299,35 @@ func _build_description(level: int) -> String:
 			text = _with_gold(text, level)
 			var bonus := level_bonus_text(level)
 			return text + " " + bonus if bonus != "" else text
+
+
+## "in the row", "in a cross"...; "" keeps "in the circle".
+func _area_words() -> String:
+	match aim_shape:
+		AimShape.ROW:
+			return "in the row"
+		AimShape.COLUMN:
+			return "in the column"
+		AimShape.CROSS:
+			return "in a cross"
+		AimShape.CIRCLE:
+			return "in a large circle" if aim_radius >= LARGE_RADIUS else ""
+	return ""
+
+
+## Who `effect` reaches as a card says it: David is named on a protecting or healing card for all heroes and
+## on a card for one hero that he can be chosen for; a clicked hero is "a hero".
+func _named(effect: Effect, plain: String) -> String:
+	if not is_castable() or plain == "":
+		return plain
+	if effect.target == Effect.Target.ALL_ALLIES:
+		return plain + HealRules.and_you() if effect.covers_player() and not ShieldRules.names_you(effects, effect) else plain
+	if not DavidTarget.asks_click(self, effect):
+		return plain
+	var david := DavidTarget.takes(self) and not DavidTarget.hero_only(effect)
+	if is_aimed():
+		return "%s or %s" % [plain, PlayerClassData.card_name()] if david else plain
+	return "%s or a hero" % PlayerClassData.card_name() if david else "a hero"
 
 
 ## Damage a card that grows with your build does now, without the Mult; -1 = it does not grow.
@@ -328,7 +369,8 @@ func linger_text(level: int = 1) -> String:
 			parts.append("%d healing at the end of each turn to heroes in it" % (effect as HealEffect).get_amount(level - 1))
 		elif effect is BlockEffect:
 			parts.append("1 Block at the end of each turn to heroes in it")
-	return "Stays %d turn%s: %s." % [linger_turns, "" if linger_turns == 1 else "s", " and ".join(parts)]
+	var text := "Stays %d turn%s: %s." % [linger_turns, "" if linger_turns == 1 else "s", " and ".join(parts)]
+	return text.replace("to heroes in it", "to heroes in it" + HealRules.and_you())
 
 
 func lingering_kind() -> StringName:
@@ -608,6 +650,7 @@ static func merge_of(a: CardData, b: CardData, detonate := false) -> CardData:
 		aimed = b
 	card.aim_radius = aimed.aim_radius
 	card.aim_shape = aimed.aim_shape
+	card.not_on_player = a.not_on_player or b.not_on_player
 	card.spell_group = a.spell_group if a.spell_group != SpellGroup.NONE else b.spell_group
 	card.gold_on_kill = maxi(a.gold_on_kill, b.gold_on_kill)
 	card.gold_on_kill_per_level = maxi(a.gold_on_kill_per_level, b.gold_on_kill_per_level)

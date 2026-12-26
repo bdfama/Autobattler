@@ -14,7 +14,7 @@ static func play_spell(sim: BattleSim, card: CardInstance, focus: BattleUnit = n
 	if not card.data.is_aimed():
 		aim = BattleSim.NO_AIM
 	elif aim == BattleSim.NO_AIM:
-		aim = sim.best_aim(card) if focus == null or (focus == sim.commander and DavidHeal.takes(card.data.effects)) \
+		aim = sim.best_aim(card) if focus == null or (focus == sim.commander and DavidTarget.takes(card.data)) \
 			else Vector2(focus.cell)
 	sim.command_log.append({"tick": sim.tick, "turn": sim.turn, "card": String(card.data.id), "level": card.level,
 		"focus": focus.id if focus != null else "", "aim": aim})
@@ -93,7 +93,7 @@ static func _resolve_spell(sim: BattleSim, card: CardInstance, aim: Vector2, rad
 	if sim._total and aim != BattleSim.NO_AIM:
 		sim._aim_radius = PlayerSkillRules.WHOLE_FIELD
 		sim._aim_shape = CardData.AimShape.CIRCLE
-	sim._spell = {"card": String(card.data.id), "effects": card.data.effects, "group": card.data.spell_group,
+	sim._spell = {"card": String(card.data.id), "effects": card.data.effects, "david": DavidTarget.takes(card.data), "group": card.data.spell_group,
 		"level": card.effect_level(), "touched": [], "healed": [], "factor": 1.0, "hits": [], "deaths": sim.counts.enemy_deaths,
 		"team_hit": _team_hit(sim) if from_hand and card.data.moves.is_empty() else 0, "helped": {},
 		"tide": sim.hero_rules.water_points(sim, sim._current_element) if sim.hero_rules != null else 0}
@@ -163,7 +163,7 @@ static func _play_again(sim: BattleSim, card: CardInstance, focus: BattleUnit, e
 	sim._spell_focus = sim._chosen if sim._chosen != null and sim._chosen.team == BattleSim.Team.PLAYER and not card.data.is_aimed() else null
 	var aim := BattleSim.NO_AIM
 	if card.data.is_aimed():
-		aim = sim.best_aim(card) if sim._chosen == null or (sim._chosen == sim.commander and DavidHeal.takes(card.data.effects)) \
+		aim = sim.best_aim(card) if sim._chosen == null or (sim._chosen == sim.commander and DavidTarget.takes(card.data)) \
 			else Vector2(sim._chosen.cell)
 	sim._emit("spell", {"name": card.get_display_name(), "card_id": String(card.data.id), "aim": aim, "radius": spell_radius(sim, card),
 		"shape": card.data.aim_shape})

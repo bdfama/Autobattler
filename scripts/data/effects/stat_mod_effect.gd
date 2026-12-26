@@ -33,7 +33,8 @@ static func is_harmful(stat: String, amount: float) -> bool:
 
 func covers_player() -> bool:
 	return float(stats.get("taken", 0.0)) < 0.0 or float(stats.get("hurt", 0.0)) < 0.0 \
-		or float(stats.get("dodge", 0.0)) > 0.0
+		or float(stats.get("dodge", 0.0)) > 0.0 \
+		or float(stats.get("mend", 0.0)) > 0.0
 
 
 func get_stats(level: int) -> Dictionary:
@@ -68,6 +69,8 @@ func apply(sim: BattleSim, source: BattleUnit, level: int, focus: BattleUnit = n
 		var amounts := get_stats(level)
 		if source.team == BattleSim.Team.PLAYER:
 			FlatHits.grow(amounts, sim.card_power)
+		if amounts.has("mend") and HealRules.from_card(sim, source):
+			amounts["mend"] = HealRules.card_heal(sim, self, t, amounts["mend"])
 		sim.add_mod(t, sim.mod_key(self), amounts, get_turns(level), when)
 
 

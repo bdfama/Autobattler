@@ -108,6 +108,11 @@ static func add_status(sim: BattleSim, target: BattleUnit, status: BattleUnit.St
 	if status == BattleUnit.Status.STUN:
 		stun(sim, target, stacks * sim.turn_ticks() / 2)
 		return
+	# Rage, Slow and Blind never add up: a second one keeps the longest.
+	if stacks > 0 and status in ApplyStatusEffect.LONGEST:
+		stacks = maxi(stacks - target.get_status(status), 0)
+		if stacks == 0:
+			return
 	target.change_status(status, stacks)
 	if stacks > 0:
 		if sim._caster != null:
@@ -186,7 +191,7 @@ static func add_mod(sim: BattleSim, target: BattleUnit, key: String, stats: Dict
 ## Called for every status an effect applies, for the level bonuses of debuff spells.
 static func note_status(sim: BattleSim, target: BattleUnit, status: int, stacks: int) -> void:
 	if status in BattleSim.DEBUFF_STATUSES and target.get_status(status as BattleUnit.Status) > 0:
-		var turns := float(stacks) # Weak, Shock, Silence: turns; Poison: points that last a turn each.
+		var turns := float(stacks) # Timed statuses: turns; Poison: points that last a turn each.
 		if status == BattleUnit.Status.STUN:
 			turns = stacks / 2.0
 		elif status == BattleUnit.Status.BURN:
@@ -370,7 +375,8 @@ static func corrupt(sim: BattleSim, target: BattleUnit, weak_turns: int) -> void
 		sim.skill_rules.note_back([&"corrupt", 0, float(weak_turns)])
 		return
 	var kinds := 0
-	for status: BattleUnit.Status in [BattleUnit.Status.STRENGTH, BattleUnit.Status.REGEN, BattleUnit.Status.THORNS]:
+	for status: BattleUnit.Status in [BattleUnit.Status.STRENGTH, BattleUnit.Status.REGEN, BattleUnit.Status.THORNS,
+			BattleUnit.Status.RAGE]:
 		if target.get_status(status) > 0:
 			add_status(sim, target, status, -target.get_status(status))
 			kinds += 1
@@ -396,7 +402,8 @@ static func strip(sim: BattleSim, target: BattleUnit) -> void:
 		if buff["amount"] > 0:
 			target.change_stat(buff["stat"], -buff["amount"])
 			target.buffs.erase(buff)
-	for status: BattleUnit.Status in [BattleUnit.Status.STRENGTH, BattleUnit.Status.REGEN, BattleUnit.Status.THORNS]:
+	for status: BattleUnit.Status in [BattleUnit.Status.STRENGTH, BattleUnit.Status.REGEN, BattleUnit.Status.THORNS,
+			BattleUnit.Status.RAGE]:
 		var more := target.get_status(status) - int(target.own_statuses.get(status, 0))
 		if more > 0:
 			target.change_status(status, -more)
@@ -454,10 +461,11 @@ static func _tick_regen(sim: BattleSim, unit: BattleUnit) -> void:
 			sim._source = previous_source
 
 
-## Weak, Shock and Silence last whole turns.
+## Weak, Shock, Silence, Rage, Slow and Blind last whole turns.
 static func _count_down_statuses(sim: BattleSim) -> void:
 	for unit in sim._all_living():
-		for timed: BattleUnit.Status in [BattleUnit.Status.WEAK, BattleUnit.Status.SHOCK, BattleUnit.Status.SILENCE]:
+		for timed: BattleUnit.Status in [BattleUnit.Status.WEAK, BattleUnit.Status.SHOCK, BattleUnit.Status.SILENCE,
+				BattleUnit.Status.RAGE, BattleUnit.Status.SLOW, BattleUnit.Status.BLIND]:
 			if unit.get_status(timed) > 0:
 				unit.change_status(timed, -1)
 

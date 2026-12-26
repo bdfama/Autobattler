@@ -11,8 +11,8 @@ static func aim_targets(sim: BattleSim, card: CardInstance, aim: Vector2, chosen
 	if not card.data.is_aimed():
 		return result
 	var enemies := card.data.aims_at_enemies()
-	# A heal for one hero held over David: he gets all of it, wherever he stands (DavidHeal).
-	var on_you := chosen != null and chosen == sim.commander and DavidHeal.takes(card.data.effects)
+	# A card for one hero held over David: he gets it, wherever he stands (DavidTarget).
+	var on_you := chosen != null and chosen == sim.commander and DavidTarget.takes(card.data)
 	if on_you and not enemies:
 		return [sim.commander] as Array[BattleUnit]
 	var side := sim.living(BattleSim.Team.ENEMY if enemies else BattleSim.Team.PLAYER)
@@ -66,10 +66,12 @@ static func card_picks(sim: BattleSim, card: CardInstance) -> Array[BattleUnit]:
 			result.append_array(sim.skill_rules.callable_heroes(sim))
 	elif card.data.needs_target() and not sim.living(BattleSim.Team.PLAYER).is_empty():
 		result.append_array(sim.living(BattleSim.Team.PLAYER))
-		result.append(sim.commander)
-	elif DavidHeal.takes(card.data.effects) and sim.commander.is_alive():
+		if DavidTarget.takes_self(card.data):
+			result.append(sim.commander)
+	elif DavidTarget.clicks(card.data):
 		result.append_array(sim.living(BattleSim.Team.PLAYER))
-		result.append(sim.commander)
+		if DavidTarget.takes(card.data) and sim.commander.is_alive():
+			result.append(sim.commander)
 	return result
 
 

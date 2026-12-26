@@ -19,7 +19,8 @@ const NEVER := 1 << 30
 const YOU_STEAL := 1.0 / 3.0 ## You deal so much alone that full lifesteal can't be beaten.
 const FIELDS: Array[String] = ["str", "crit"]
 const DEBUFFS: Array[int] = [BattleUnit.Status.BURN, BattleUnit.Status.POISON, BattleUnit.Status.WEAK,
-	BattleUnit.Status.STUN, BattleUnit.Status.SHOCK, BattleUnit.Status.SILENCE]
+	BattleUnit.Status.STUN, BattleUnit.Status.SHOCK, BattleUnit.Status.SILENCE,
+	BattleUnit.Status.SLOW, BattleUnit.Status.BLIND]
 
 var opening_end: int = roundi(BattleSim.OPENING_TURNS * GameRules.TURN_SECONDS * BattleSim.TICKS_PER_SECOND)
 var _rules: Dictionary = {} ## rule -> values
@@ -1074,7 +1075,8 @@ func status_stacks(sim: BattleSim, source: BattleUnit, target: BattleUnit, statu
 	if has(&"berserk") and status == BattleUnit.Status.WEAK:
 		return 0
 	if has(&"status_mirror"):
-		if status in [BattleUnit.Status.WEAK, BattleUnit.Status.SHOCK, BattleUnit.Status.SILENCE, BattleUnit.Status.STUN] \
+		if status in [BattleUnit.Status.WEAK, BattleUnit.Status.SHOCK, BattleUnit.Status.SILENCE, BattleUnit.Status.STUN,
+				BattleUnit.Status.SLOW, BattleUnit.Status.BLIND] \
 				and source != null and source.team == BattleSim.Team.ENEMY and _ready_for(sim, "mirror" + target.id, -1.0):
 			sim.add_status(source, status, stacks)
 			_flash(sim, &"status_mirror")

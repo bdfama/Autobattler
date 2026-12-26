@@ -16,6 +16,9 @@ enum Status {
 	SILENCE = 6, ## The skill bar gets no progress. -1 when a turn ends.
 	STUN = 8, ## Cannot move, attack or gain skill charge. Timed in ticks (stun_ticks); shown as turns left, rounded up.
 	SHOCK = 10, ## Takes rules.shock_factor damage. -1 when a turn ends.
+	RAGE = 11, ## +RAGE_HITS attacks per turn and +RAGE_STRENGTH Strength; its SKILL can't be cast. -1 when a turn ends.
+	SLOW = 12, ## -SLOW_HITS attacks per turn (a boss: -SLOW_BOSS_HITS). -1 when a turn ends.
+	BLIND = 13, ## BLIND_MISS of its attacks miss. -1 when a turn ends.
 }
 
 ## HP or damage of one point of Burn, Poison, Regen and Thorns.
@@ -23,6 +26,11 @@ const BURN_POWER := 3
 const POISON_POWER := 1
 const REGEN_POWER := 2
 const THORNS_POWER := 1
+const RAGE_HITS := 5.0
+const RAGE_STRENGTH := 1
+const SLOW_HITS := 2.0
+const SLOW_BOSS_HITS := 1.0
+const BLIND_MISS := 0.5
 const STATUS_NAMES := {
 	Status.BURN: "Burn",
 	Status.POISON: "Poison",
@@ -33,6 +41,9 @@ const STATUS_NAMES := {
 	Status.SILENCE: "Silence",
 	Status.STUN: "Stun",
 	Status.SHOCK: "Shock",
+	Status.RAGE: "Rage",
+	Status.SLOW: "Slow",
+	Status.BLIND: "Blind",
 }
 
 var id: String
@@ -211,6 +222,10 @@ func attack_interval_ticks(extra: float = 0.0) -> float:
 ## The one place where attack speed is added up.
 func hits_per_turn(extra: float = 0.0) -> float:
 	var hits := turn_ticks / attack_ticks + bonus_hits + bonus_of("speed") + mod_of("speed") + extra
+	if get_status(Status.RAGE) > 0:
+		hits += RAGE_HITS
+	if get_status(Status.SLOW) > 0:
+		hits -= SLOW_BOSS_HITS if is_boss else SLOW_HITS
 	return clampf(hits, MIN_HITS, MAX_HITS)
 
 
@@ -232,7 +247,7 @@ func change_status(status: Status, amount: int) -> void:
 
 ## All Strength right now, in points.
 func strength_total() -> int:
-	return strength + get_status(Status.STRENGTH)
+	return strength + get_status(Status.STRENGTH) + (RAGE_STRENGTH if get_status(Status.RAGE) > 0 else 0)
 
 
 

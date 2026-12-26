@@ -37,7 +37,7 @@ const CAST_WALK_MAX_TICKS := 40
 const NEVER := 1 << 30
 ## Statuses a cleanse removes, in this order.
 const DEBUFF_STATUSES: Array[int] = [BattleUnit.Status.STUN, BattleUnit.Status.WEAK, BattleUnit.Status.SHOCK, BattleUnit.Status.SILENCE,
-	BattleUnit.Status.BURN, BattleUnit.Status.POISON]
+	BattleUnit.Status.BURN, BattleUnit.Status.POISON, BattleUnit.Status.SLOW, BattleUnit.Status.BLIND]
 ## The opening: Rush classes and relics work now, Stall ones after it.
 const OPENING_TURNS := 2
 const COOLDOWN_EPSILON := 0.001

@@ -66,7 +66,7 @@ static func _tick_bars(sim: BattleSim) -> void:
 		if sim._held.has(unit):
 			if not unit.companion and not unit.is_alive():
 				_drop_card(sim, unit)
-			elif not sim.hold_skills and _playable(sim, unit):
+			elif not sim.hold_skills and _playable(sim, unit) and not CardRefusals.is_enraged(unit):
 				var saved: int = sim._held[unit]["saved"]
 				_remove_card(sim, unit, false)
 				_cast_held(sim, unit, saved)
@@ -80,6 +80,8 @@ static func _release(sim: BattleSim, unit: BattleUnit) -> void:
 		return
 	if _holds(sim, unit):
 		_hold(sim, unit)
+		return
+	if CardRefusals.is_enraged(unit):
 		return
 	var carry := mini(unit.charge_carry, unit.max_mana - 1)
 	unit.charge_carry = 0
@@ -163,7 +165,7 @@ static func ready_skills(sim: BattleSim) -> Array[Dictionary]:
 		var card := next_cast(sim, unit)
 		card["unit"] = unit
 		card["time_left"] = 1.0
-		card["playable"] = _playable(sim, unit)
+		card["playable"] = _playable(sim, unit) and not CardRefusals.is_enraged(unit)
 		card["companion"] = unit.companion
 		card["turns"] = 0
 		card["charge_turns"] = charge_turns(sim, unit)
@@ -204,7 +206,8 @@ static func skill_cards(sim: BattleSim) -> Array[Dictionary]:
 ## aim that hits nobody is refused. `focus` is the clicked unit (skill_picks), null leaves the choice
 ## to the skill.
 static func play_skill(sim: BattleSim, unit: BattleUnit, aim: Vector2 = BattleSim.NO_AIM, focus: BattleUnit = null) -> bool:
-	if sim.finished or not sim.planning or not sim._held.has(unit) or not _playable(sim, unit):
+	if sim.finished or not sim.planning or not sim._held.has(unit) or not _playable(sim, unit) \
+			or CardRefusals.is_enraged(unit):
 		return false
 	var by_hand := aim != BattleSim.NO_AIM
 	if sim.skill_aim(unit).is_empty():
@@ -262,6 +265,13 @@ static func _release_queued(sim: BattleSim) -> void:
 			continue
 		var entry: Dictionary = sim._casting[unit]
 		sim._casting.erase(unit)
+		# Enraged after it was played: the card comes back, the bar stays full.
+		if CardRefusals.is_enraged(unit):
+			unit.mana = unit.max_mana
+			unit.charge_carry = entry["saved"]
+			sim._emit("mana", {"unit": unit.id, "mana": unit.mana, "max_mana": unit.max_mana})
+			_hold(sim, unit)
+			continue
 		sim._queue_ready = sim.tick + BattleSim.QUEUE_GAP_TICKS
 		var chosen: BattleUnit = entry["chosen"]
 		var lost := chosen != null and not chosen.is_alive()

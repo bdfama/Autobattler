@@ -33,3 +33,13 @@
 - `play_spell`: SELF effects go to `focus`. With no living heroes, the player side's ALL_ALLIES / WEAKEST_ALLY mean You (curses too).
 - Hit-count passives: `CardData.every_n_attacks` + `nth_attack_damage` / `nth_attack_stun(_per_level)`; counted per basic attack.
 - Stun: no moving, attacking or mana, cooldowns frozen; bosses (`is_boss`) half duration; `STUN_IMMUNITY_TICKS` afterwards so there is no permanent lock.
+
+## Rage, Slow, Blind, cross, clicked heroes (card set, 26 Dec)
+- Rage (+5 attacks, +1 Strength, SKILL can't be cast), Slow (-2 attacks, boss -1), Blind (half of its attacks miss):
+  whole turns, never add up (the longest stays). Slow and Blind are debuffs.
+- `AimShape.CROSS`: the aimed cell and its row and column up to `aim_radius`.
+- `DavidTarget`: a card for one hero without an area waits for a click; David is listed when an effect can work on him
+  (not with `CardData.not_on_player`), hero-only effects are skipped on him. A non-heal `WEAKEST_ALLY` picks by itself.
+- Card heals: N HP on David (`HealRules.card_heal`, no world growth), x`card_power` on heroes. Card Shield on David
+  through a clicked or team effect is in HP too; `YOU` and `player_text` amounts already are points.
+- Block, Shield, Thorns, heals and `mend` for all heroes reach David; `CardData` names him in the text.

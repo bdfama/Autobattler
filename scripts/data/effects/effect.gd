@@ -111,7 +111,7 @@ func noun(circle: bool) -> String:
 		Target.ALLY:
 			if n > 1:
 				return "%s%d heroes%s" % ["the " if circle else "", n, center]
-			return "the center hero" if circle else "one hero"
+			return "the center hero" if circle else "a hero"
 	return ""
 
 

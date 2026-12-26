@@ -34,11 +34,12 @@ func get_low_bonus(level: int) -> int:
 
 func apply(sim: BattleSim, source: BattleUnit, level: int, focus: BattleUnit = null) -> void:
 	var growth := HealRules.growth(self, source)
+	var card := HealRules.from_card(sim, source)
 	for t in sim.effect_targets(source, self, focus):
 		var value := exact_amount(level) * growth
 		if t.hp * 100 < t.max_hp * LOW_HP:
 			value += roundi(get_low_bonus(level) * growth)
-		sim.spell_heal(t, int(round(value)))
+		sim.spell_heal(t, HealRules.card_heal(sim, self, t, value) if card else int(round(value)))
 
 
 func covers_player() -> bool:
@@ -46,19 +47,10 @@ func covers_player() -> bool:
 
 
 func describe(level: int) -> String:
-	return _text(level, false)
+	return describe_in(level, false)
 
 
-## Only cards use this: a heal for one hero can also go on David (DavidHeal).
 func describe_in(level: int, circle: bool) -> String:
-	var text := _text(level, circle)
-	if not DavidHeal.is_one_hero_heal(self):
-		return text
-	var suffix := circle_suffix() if circle else target_suffix()
-	return text.replace(suffix, "%s or %s" % [suffix, PlayerClassData.card_name()])
-
-
-func _text(level: int, circle: bool) -> String:
 	var text := "Heal %d%s" % [shown(get_amount(level)), circle_suffix() if circle else target_suffix()]
 	if not circle and HealRules.reaches_you(self):
 		text += HealRules.and_you()
