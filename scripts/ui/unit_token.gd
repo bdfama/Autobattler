@@ -1152,13 +1152,22 @@ func intent_parts() -> Array[Dictionary]:
 	return _intent.parts if _intent != null else ([] as Array[Dictionary])
 
 
+## The screen point just over the bars, shields and chips, where what hangs over a unit starts.
+func over_bars() -> Vector2:
+	return _hud.get_global_transform() * Vector2(0, _intent_bottom())
+
+
+func _intent_bottom() -> float:
+	if _chip_count() > 0:
+		return _chips_top() - 1.0
+	if _shields != null and _shields.count > 0:
+		return _shields_at - 1.0
+	return -23.0 if _level > 1 else -17.0
+
+
 ## Over the bars, the shields and the status chips.
 func _place_intent() -> void:
-	var under := -23.0 if _level > 1 else -17.0
-	if _shields != null and _shields.count > 0:
-		under = _shields_at - 1.0
-	if _chip_count() > 0:
-		under = _chips_top() - 1.0
+	var under := _intent_bottom()
 	_intent.position = Vector2(-roundf(_intent.size.x / 2.0), under - IntentTag.HEIGHT)
 
 
