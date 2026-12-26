@@ -21,9 +21,6 @@ const REPLACED_CARDS := {
 	"shadow_rogue": "nullwing",
 	"thorn_archer": "briarwyn",
 	"flame_mage": "emberroot",
-	"frost_priestess": "frostfern",
-	"storm_adept": "hydra_drive",
-	"night_stalker": "razor_dronekeeper",
 	"lone_wolf_light": "eclipse_form",
 	"lone_wolf_dark": "eclipse_form",
 }
@@ -72,8 +69,6 @@ var runs_won: int = 0
 var best_floor: int = 0
 ## Classes (ids) that cleared all acts at least once.
 var won_classes: PackedStringArray = []
-## Hero unit id -> campfire chat indexes ever seen.
-var seen_chats: Dictionary = {}
 ## Class id -> RecipeBook.to_json(), and the books made from it so far (recipe_book()).
 var _recipe_data: Dictionary = {}
 var _recipe_books: Dictionary = {}
@@ -194,6 +189,22 @@ func record_class_win(class_id: StringName) -> bool:
 	won_classes.append(String(class_id))
 	save_game()
 	return true
+
+
+## Unlocks, spares and decks of cards that left the game are dropped. Called once CardDB is loaded.
+func drop_missing_cards() -> void:
+	var exists := func(id: String) -> bool:
+		var key := StringName(str(REPLACED_CARDS.get(id, id)))
+		return CardDB.library.cards.has(key) or CardDB.library.player_skills.has(key)
+	unlocked_cards = PackedStringArray(Array(unlocked_cards).filter(exists))
+	for id: String in spares.keys():
+		if not exists.call(id):
+			spares.erase(id)
+	for key: String in saved_decks:
+		saved_decks[key] = PackedStringArray(Array(saved_decks[key]).filter(exists))
+	for key: String in named_decks:
+		for entry: Dictionary in named_decks[key]:
+			entry["cards"] = Array(entry["cards"]).filter(exists)
 
 
 ## The class picked last, or the first unlocked one if that one is locked or gone.
@@ -568,19 +579,6 @@ func menu_boss() -> UnitData:
 	return encounter.enemies[0].unit
 
 
-func has_seen_chat(hero_id: StringName, index: int) -> bool:
-	return seen_chats.get(String(hero_id), []).has(index)
-
-
-func mark_chat_seen(hero_id: StringName, index: int) -> void:
-	if has_seen_chat(hero_id, index):
-		return
-	var seen: Array = seen_chats.get(String(hero_id), [])
-	seen.append(index)
-	seen_chats[String(hero_id)] = seen
-	save_game()
-
-
 func has_seen_boss_skill(id: StringName) -> bool:
 	return id in seen_boss_skills
 
@@ -636,7 +634,6 @@ func save_game() -> void:
 		"runs_won": runs_won,
 		"best_floor": best_floor,
 		"won_classes": Array(won_classes),
-		"seen_chats": seen_chats,
 		"seen_boss_skills": seen_boss_skills.map(func(id: StringName) -> String: return String(id)),
 		"recipe_books": _recipe_data,
 		"last_boss": String(last_boss),
@@ -740,12 +737,6 @@ func load_game() -> void:
 		for id: Variant in saved_skills:
 			if id is String:
 				seen_boss_skills.append(StringName(id))
-	seen_chats.clear()
-	var saved_chats: Variant = data.get("seen_chats", {})
-	if saved_chats is Dictionary:
-		for hero_id: String in saved_chats:
-			if saved_chats[hero_id] is Array:
-				seen_chats[hero_id] = saved_chats[hero_id].map(func(i: Variant) -> int: return int(i))
 	settle_unlocks()
 
 

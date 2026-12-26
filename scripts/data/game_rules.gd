@@ -88,9 +88,6 @@ const LATE_CONTENT_FLOOR := 2
 @export var heal_percent: int = 50
 ## You start a run with 1 of 3 strong relics (RelicData.start_choice).
 @export var start_relic_enabled: bool = true
-## Well: a blessing (temporary buff) for gold, lasting this many fights.
-@export var well_blessing_price: int = 60
-@export var well_blessing_fights: int = 3
 ## Worlds in a run; after the boss of the last one the run is won and goes on as Eternal. The only
 ## setting for the length: use_worlds() fills the per-world numbers from the RunPlan of this length
 ## (RunPlan.FIELDS; their defaults here are neutral, for GameRules.new()).
@@ -193,14 +190,8 @@ const LATE_CONTENT_FLOOR := 2
 @export var mult_opposite: float = 0.5
 ## A Detonate hits with the Mult times this.
 @export var detonate_factor: float = 2.0
-## Charms are off since the secret recipes took their place. Everything of them is kept: true
-## (with recipes_enabled = false) brings them back.
-@export var charms_enabled: bool = false
-@export var charm_seats: int = 5
 ## Shortest time of one round of the charms; after the last one they rest until then.
 @export var charm_lap_turns: float = 3.0
-## Gold for skipping a choice of charms while all seats are full.
-@export var charm_skip_gold: int = 30
 
 @export_group("Growth")
 ## The Mult that cards add, per world: 1.5 = half more.
@@ -347,13 +338,6 @@ const LATE_CONTENT_FLOOR := 2
 @export var fast_win_turns: Array[int] = [6, 8, 10]
 
 @export_group("Services")
-## Options at a campfire besides resting, picked at random.
-@export var rest_extra_options: int = 2
-## Energy of the card you share with your love (RunState.bond_card).
-@export var bond_card_cost: int = 1
-## Hearts, love and bond skills are off for now (too much work); true brings them back. Saves keep
-## their hearts either way.
-@export var hearts_enabled: bool = false
 @export var remove_price: int = 40
 ## Shop service: swap a SKILL or PASSIVE of a hero for another (Retrain).
 @export var retrain_price: int = 20
@@ -361,7 +345,6 @@ const LATE_CONTENT_FLOOR := 2
 @export var cleanse_price: int = 60
 ## Shop price to upgrade one spell (all copies) from level 1, 2, 3; the last one goes for all later levels.
 @export var upgrade_spell_prices: Array[int] = [50, 70, 90]
-@export var rest_heal_percent: int = 30
 ## Price of a relic in the shop, per rarity.
 @export var relic_prices: Dictionary = {
 	CardData.Rarity.COMMON: 50,

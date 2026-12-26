@@ -5,7 +5,7 @@ extends RefCounted
 
 const BOSSES: Array[String] = ["first_champion", "worldeater", "hollow_queen", "moth_empress"]
 const CELLS: Array[Vector2i] = [Vector2i(1, 6), Vector2i(3, 6), Vector2i(4, 8)]
-const HEROES: Array[String] = ["aegis_01", "cinderbark", "mosswarden"]
+const HEROES: Array[String] = ["aegis_01", "pyroclast", "mosswarden"]
 
 var t ## The test run.
 var _screen: Control

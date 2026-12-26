@@ -5,7 +5,7 @@ extends RefCounted
 ## title, tip, picture and price functions.
 
 ## Charms and recipes only show up when GameRules switches them on.
-const KINDS: Array[StringName] = [&"heroes", &"cards", &"element", &"combo", &"gear", &"charms", &"recipes"]
+const KINDS: Array[StringName] = [&"heroes", &"cards", &"element", &"combo", &"gear", &"recipes"]
 ## Never drawn with the others: once per run it takes one of their places.
 const LEGENDARY := &"legendary"
 
@@ -31,7 +31,7 @@ static func picture(kind: StringName) -> String:
 	match kind:
 		&"heroes":
 			return "pack_heroes.png"
-		&"charms", &"recipes":
+		&"recipes":
 			return "pack_charms.png"
 	return "pack_spells.png"
 
@@ -44,8 +44,6 @@ func title(kind: StringName) -> String:
 			return "Spell pack"
 		&"heroes", &"combo", &"gear", LEGENDARY:
 			return "%s pack" % String(kind).capitalize()
-		&"charms":
-			return "Charm pack"
 	return "Recipe pack"
 
 
@@ -62,8 +60,6 @@ func tip(kind: StringName, rules: GameRules) -> String:
 			what = "Detonate and Bridge spells"
 		&"gear":
 			what = "items and skills"
-		&"charms":
-			what = "charms"
 		&"recipes":
 			what = "recipe pages"
 		LEGENDARY:
@@ -135,11 +131,9 @@ func _roll_element(run: Node) -> void:
 	element = from[run.rng.randi_range(0, from.size() - 1)]
 
 
-## What a pack of this kind draws from: charms, recipes or acquirable cards of the reward pool.
+## What a pack of this kind draws from: recipes or acquirable cards of the reward pool.
 func _pool(run: Node, kind: StringName) -> Array:
 	match kind:
-		&"charms":
-			return run._charm_pool()
 		&"recipes":
 			return run._recipe_pack_pool()
 	# Deed cards are never in a pack, also once unlocked.
@@ -170,8 +164,6 @@ func _roll(run: Node, kind: StringName) -> Array:
 	match kind:
 		&"heroes":
 			return run._hero_offers(pool, count, false)
-		&"charms":
-			return run.random_charms(count)
 		&"recipes":
 			return run.random_recipes(count)
 		&"gear":

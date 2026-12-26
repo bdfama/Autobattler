@@ -85,7 +85,6 @@ func _initialize() -> void:
 	if _mine(): _test_merge_takes_board_spot()
 	if _mine(): await _with_templates(func() -> void: _test_merge_part_pick())
 	if _mine(): _with_hero_pairs(_test_skill_fusing)
-	if _mine(): _test_campfire_rotation()
 	if _mine(): _test_every_encounter_ends()
 	if _mine(): _test_board_layouts()
 	if _mine(): _test_floor_spots()
@@ -113,7 +112,6 @@ func _initialize() -> void:
 	if _mine(): _test_relic_offers()
 	if _mine(): _test_spell_offers()
 	if _mine(): _test_shop_services()
-	if _mine(): _test_run_charms()
 	if _mine(): await _test_relic_screen()
 	if _mine(): await _test_run_header()
 	if _mine(): await _with_templates(func() -> void: _with_hero_pairs(_test_merge_popup))
@@ -186,7 +184,6 @@ func _initialize() -> void:
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/mark_tests.gd").new(self).run()) # mark: enemies that go for You
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/ultimate_tests.gd").new(self).run()) # ultimate: meter, ultimates, signatures
 	if _mine(): await _with_templates(func() -> void: await preload("res://tests/ultimate_ui_tests.gd").new(self).run()) # ultimate_ui: meter, show, choices, setup, popup
-	if _mine(): preload("res://tests/bond_run_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/mage_run_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/run_structure_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/ban_run_tests.gd").new(self).run() # bans and tricks
@@ -209,11 +206,8 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/final_boss_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/boss_rule_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/boss_skill_tests.gd").new(self).run()
-	if _mine(): await _with_templates(func() -> void: preload("res://tests/bond_tests.gd").new(self).run())
 	if _mine(): preload("res://tests/content_json_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/fx_list_tests.gd").new(self).run()
-	if _mine(): preload("res://tests/charm_sequence_tests.gd").new(self).run()
-	if _mine(): preload("res://tests/charm_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/recipe_run_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/recipe_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/terms_tests.gd").new(self).run() # terms
@@ -251,7 +245,8 @@ func _initialize() -> void:
 	if _mine(): await _test_player_figure()
 	if _mine(): _test_run_save()
 	if _mine(): _test_card_locks()
-	if _mine(): _test_shelved_heroes()
+	if _mine(): _test_shelved_cards()
+	if _mine(): _test_missing_content()
 	if _mine(): _balance_report()
 	print("\n%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -1864,15 +1859,12 @@ func _fresh_run() -> Node:
 	run.board.clear()
 	run.relics.clear()
 	run.relic_stacks.clear()
-	run.charms.clear()
-	run.charm_offer.clear()
 	run.bosses_beaten = 0
 	run._team_fingerprint = ""
 	run.afflictions.clear()
 	run.blessings.clear()
 	run.pending_level_ups.clear()
 	run._acquired_heroes.clear()
-	run._rest_key = Vector2i(-1, -1)
 	run.you = CardInstance.new()
 	run.you.is_you = true
 	run._update_you_slots()
@@ -1966,11 +1958,11 @@ func _test_origins_and_merging() -> void:
 	run.merges_left = 9
 	check(run.can_merge_heroes(keep, other) and not run.can_merge_heroes(keep, keep), "Nature and Mech can merge")
 	var preview: CardInstance = run.merge_preview(keep, other)
-	check(preview.origin == CardInstance.Origin.HYBRID and preview.level == 4 and keep.part == null and run.heroes().size() == 2,
+	check(preview.origin == CardInstance.Origin.HYBRID and preview.level == 3 and keep.part == null and run.heroes().size() == 2,
 		"a preview changes nothing")
 	run.merge_heroes(keep, other)
-	check(keep.origin == CardInstance.Origin.HYBRID and keep.part == knight_data and keep.part_level == 3 and keep.level == 4,
-		"the kept hero becomes a hybrid, one level above the highest")
+	check(keep.origin == CardInstance.Origin.HYBRID and keep.part == knight_data and keep.part_level == 3 and keep.level == 3,
+		"the kept hero becomes a hybrid, at most level 3")
 	check(run.has_pending_level_up(), "merging gives a perk pick")
 	run.pending_level_ups.clear()
 	check(keep.perks.size() >= 1 and keep.wound == 0.3 and run.heroes() == [keep] and run.board == {Vector2i(3, 5): keep},
@@ -2010,7 +2002,7 @@ func _test_merge_part_pick() -> void:
 	var run := _fresh_run()
 	var keep := CardInstance.new(card("emberroot"), 2)
 	keep.origin = CardInstance.Origin.NATURE
-	var other := CardInstance.new(card("hydra_drive"), 2)
+	var other := CardInstance.new(card("cryo_frame"), 2)
 	other.origin = CardInstance.Origin.MECH
 	other.skill_picks = {"2": [3, 4, 5]}
 	run.deck.assign([keep, other])
@@ -2067,29 +2059,6 @@ func _test_skill_fusing() -> void:
 	check(fresh.level == 2 and fresh.part_level == 2, "two level 1 skills give a level 2 skill")
 	run.deck.clear()
 	run.pending_level_ups.clear()
-
-
-func _test_campfire_rotation() -> void:
-	var run := _fresh_run()
-	var knight := CardInstance.new(card("ember_knight"))
-	var nova := CardInstance.new(card("fire_nova"))
-	run.deck.assign([knight, nova, CardInstance.new(card("fireball"))])
-	run.equip(nova, knight)
-	run.place_hero(knight, Vector2i(3, 5))
-	run.lock_gear()
-	var seen := {}
-	for node in 40:
-		run.current_node = node
-		var options: Array[StringName] = run.rest_options()
-		check(options[0] == &"rest" and options.size() == 1 + int(run.can_recruit()) + lib.rules.rest_extra_options, "campfire %d: %s" % [node, options])
-		check(run.rest_options() == options, "campfire options stay the same")
-		for option in options:
-			seen[option] = true
-	check(seen.has(&"free_gems") and seen.has(&"study") and seen.has(&"remove"), "options rotate: %s" % [seen.keys()])
-	check(not seen.has(&"purify"), "useless options are not offered")
-	run.current_node = -1
-	run.deck.clear()
-	run.board.clear()
 
 
 ## Chain, Bridge and Detonate: what they do to the Mult and which pair skill they set off.
@@ -2816,7 +2785,7 @@ func _test_rule_relics() -> void:
 		count += int(relic.resource_path.contains("/set/"))
 		check(not relic.build_description().contains("{"), "%s fills in its numbers" % relic.id)
 		var changed := false
-		for setup in 12:
+		for setup in 30:
 			# A rare trigger (Steam Blast) gets six more teams, of Water and Fire heroes.
 			if setup >= 6 and changed:
 				break
@@ -2842,6 +2811,9 @@ func _test_rule_relics() -> void:
 						hero.part = cards[(setup * 5 + 7) % cards.size()]
 						hero.part_level = hero.level
 						hero.origin = CardInstance.Origin.HYBRID
+					if setup >= 12: # Later teams also take SKILLs: the mana rules need heroes with a full kit.
+						for move: HeroMoveData in HeroMoveData.skills_of(card.unit.unit_class).slice(0, 2):
+							hero.perks.append(lib.perks[StringName("skill_%s" % move.id)])
 					team.append({"card": hero, "cell": Vector2i(1 + i, [5, 7, 9][card.unit.preferred_zone]) if setup < 3 else Vector2i(2 + i / 2, 6 + i % 2)})
 				var active: Array[RelicData] = []
 				if with_relic == 1:
@@ -2858,16 +2830,44 @@ func _test_rule_relics() -> void:
 			plain[setup] = logs[0]
 			changed = changed or logs[0] != logs[1]
 		# The anvil only boosts other relics; Steam Blast needs cards (granted_card_tests); Second Spin waits for your choice (recipe_ui_tests).
-		# The relics per element need cards or SKILLs too (gear_relic_tests), Falling Halo needs a Detonate (turns_tests).
+		# The merged SKILL relics have their own test (_test_merged_skill_relics); the relics per element need cards or SKILLs too (gear_relic_tests), Falling Halo needs a Detonate (turns_tests).
 		check(changed or relic.id in [&"relic_forgers_anvil", &"second_spin", &"steam_engine_core",
 			&"halo_bridge", &"hellmouth", &"path_of_light", &"restless_dead", &"storm_engine", &"verdant_crown", &"eclipse_battery",
-			&"endless_fuse", &"falling_halo", &"phoenix_feather", &"storm_conductor", &"tidal_pearl", &"weightless_deck"], "%s changes a fight" % relic.id)
+			&"endless_fuse", &"falling_halo", &"phoenix_feather", &"storm_conductor", &"tidal_pearl", &"weightless_deck",
+			&"cross_wire_module", &"two_hearts"], "%s changes a fight" % relic.id)
 	check(count == 111, "the set has 111 relics")
+
+
+## The relics for the SKILLs of merged heroes, on their own: the mixed teams above don't always show them.
+func _test_merged_skill_relics() -> void:
+	var bars := []
+	for relic_id: String in ["", "cross_wire_module", "two_hearts"]:
+		var hero := _hero("aegis_01", Vector2i(3, 6), 3)
+		var merged: CardInstance = hero["card"]
+		merged.part = card("cryo_frame")
+		merged.origin = CardInstance.Origin.HYBRID
+		for move: HeroMoveData in HeroMoveData.skills_of(merged.data.unit.unit_class).slice(0, 1):
+			merged.perks.append(lib.perks[StringName("skill_%s" % move.id)])
+		var active: Array[RelicData] = []
+		if relic_id != "":
+			active.append(_relic(relic_id))
+		var sim := BattleSim.new(lib.rules, 50, 50, [hero], lib.encounters[&"imp_legion"], 6, active, 20)
+		sim.hold_skills = true
+		sim.start()
+		var unit := sim.units[0]
+		unit.stun_ticks = 0
+		bars.append(unit.max_mana)
+		if relic_id == "two_hearts":
+			unit.hp = 1
+			_fill(sim, unit)
+			check(cast_skill(sim, unit) and unit.hp > 1, "two_hearts heals a merged hero that uses a SKILL")
+	check(bars[1] < bars[0], "cross_wire_module readies the SKILLs of merged heroes sooner: %s" % [bars])
 
 
 ## Rules that balance some relics: a third of the lifesteal for You, power for the forced merge, block
 ## at the start, and swapped stats that never get worse.
 func _test_relic_balance_rules() -> void:
+	_test_merged_skill_relics()
 	var list: Array[RelicData] = [_relic("leeching_edge")]
 	var sim := _solo(_you([_plain_gear(2, 0)]), list, 20)
 	sim.commander.hp = 20
@@ -3254,148 +3254,19 @@ func _test_shop_services() -> void:
 				and (c.kind == CardData.Kind.HERO if kind == &"heroes" else c.is_castable())), "the %s pack holds its kind" % kind)
 		run.gold = lib.rules.pack_price - 1
 		check(run.open_pack(kind).is_empty() and run.gold == lib.rules.pack_price - 1, "no %s pack without the gold" % kind)
-	# Charms and recipe pages share one place in the shop: whichever is switched on.
 	run.player_class = lib.classes[&"warrior"] # Recipes are per Player.
-	var had: Array = [lib.rules.charms_enabled, lib.rules.recipes_enabled]
-	for charms_on: bool in [true, false]:
-		lib.rules.charms_enabled = charms_on
-		lib.rules.recipes_enabled = not charms_on
-		var kinds := {}
-		for i in 50:
-			var sold: Array[StringName] = run.shop_packs()
-			check(sold.size() == 2 and sold[0] != sold[1], "two different packs in a shop")
-			for kind: StringName in sold:
-				kinds[kind] = true
-		check(kinds.size() == 6 and ["heroes", "cards", "element", "combo", "gear"].all(
-				func(kind: String) -> bool: return kinds.has(StringName(kind)))
-				and kinds.has(&"charms" if charms_on else &"recipes"), "shops sell all packs")
-	lib.rules.charms_enabled = had[0]
-	lib.rules.recipes_enabled = had[1]
+	var kinds := {}
+	for i in 50:
+		var sold: Array[StringName] = run.shop_packs()
+		check(sold.size() == 2 and sold[0] != sold[1], "two different packs in a shop")
+		for kind: StringName in sold:
+			kinds[kind] = true
+	check(kinds.size() == 6 and ["heroes", "cards", "element", "combo", "gear", "recipes"].all(
+			func(kind: String) -> bool: return kinds.has(StringName(kind))), "shops sell all packs")
 	run.player_class = null
 	run.map.clear()
 	run.current_node = -1
 	run.gold = 0
-
-
-## Charms in the run: offers, seats, shop pack, start Mult and the autosave.
-func _test_run_charms() -> void:
-	var had_charms_enabled: bool = lib.rules.charms_enabled
-	lib.rules.charms_enabled = true
-	var had_recipes_enabled: bool = lib.rules.recipes_enabled
-	lib.rules.recipes_enabled = false
-	var run := _fresh_run()
-	var db: Node = root.get_node("CardDB")
-	var all: Array[CharmData] = db.all_charms()
-	check(all.size() == 29 and db.library.charms[&"coin"].per_amount == 50, "charms are loaded")
-
-	run.start_run(lib.classes[&"warrior"], 5)
-	var offer: Array[CharmData] = run.charm_offer.duplicate()
-	check(offer.size() == 3 and offer.all(func(c: CharmData) -> bool: return c.rarity == CardData.Rarity.COMMON \
-			and offer.count(c) == 1 and c.for_class in [&"", &"warrior"]), "a run starts with 3 Commons to choose from")
-	var rolls: int = run.rng.state
-	run.start_run(lib.classes[&"warrior"], 5)
-	check(run.charm_offer == offer and run.rng.state == rolls, "the start offer follows the seed")
-	run._offer_start_charms()
-	check(run.rng.state == rolls and run.rng.seed == 5, "and leaves the run rng alone")
-	check(not run.take_charm_offer(3) and run.take_charm_offer(1) and run.charms == [offer[1]] and run.charm_offer.is_empty(), "take one")
-
-	run = _fresh_run()
-	run.player_class = lib.classes[&"mage"]
-	var mage: Array[CharmData] = run.random_charms(all.size())
-	check(mage.any(func(c: CharmData) -> bool: return c.for_class == &"mage")
-			and mage.all(func(c: CharmData) -> bool: return c.for_class != &"warrior" and not c.needs_heroes), "mage charms")
-	run.player_class = lib.classes[&"warrior"]
-	check(not run.random_charms(all.size()).any(func(c: CharmData) -> bool: return c.needs_heroes), "without heroes none that need them")
-	var knight := CardInstance.new(card("ember_knight"))
-	run.deck.assign([knight])
-	check(run.random_charms(all.size()).any(func(c: CharmData) -> bool: return c.needs_heroes), "with heroes they are offered")
-
-	check(run.random_charms(all.size()).any(func(c: CharmData) -> bool: return c.rarity == CardData.Rarity.EPIC)
-			and not run.random_charms(all.size(), CardData.Rarity.EPIC).any(
-					func(c: CharmData) -> bool: return c.rarity == CardData.Rarity.LEGENDARY), "Epic ranks below Legendary")
-
-	var seats: int = lib.rules.charm_seats
-	for i in seats:
-		check(run.add_charm(all[i]), "a free seat takes a charm")
-	check(not run.add_charm(all[seats]) and not run.add_charm(all[0], 1) and run.charms.size() == seats, "full, and no doubles")
-	check(run.add_charm(all[seats], 2) and run.charms[2] == all[seats] and run.charms.size() == seats, "replace a seat")
-	check(not run.random_charms(all.size()).any(func(c: CharmData) -> bool: return run.charms.has(c)), "owned charms are not offered")
-	var order: Array[CharmData] = run.charms.duplicate()
-	run.move_charm(0, seats - 1)
-	check(run.charms[seats - 1] == order[0] and run.charms[0] == order[1], "move a charm")
-	run.charm_offer.assign([all[seats + 1]])
-	check(not run.take_charm_offer(0) and run.charm_offer.size() == 1, "a full bar keeps the offer")
-	var purse: int = run.gold
-	check(run.skip_charm_offer() == lib.rules.charm_skip_gold and run.gold == purse + lib.rules.charm_skip_gold
-			and run.charm_offer.is_empty(), "skipping with full seats pays gold")
-	run.charms.pop_back()
-	check(run.skip_charm_offer() == 0 and run.gold == purse + lib.rules.charm_skip_gold, "with a free seat it pays nothing")
-
-	run.charms.assign([db.library.charms[&"coin"], db.library.charms[&"vanguard"]])
-	run.gold = 100
-	var mult: Dictionary = run.start_mult()
-	check(mult["value"] == 1.0 and mult["active"] == [true, false], "start Mult of an empty board")
-	run.act = 2 # Three hero slots.
-	for x in 3:
-		var hero := knight if x == 0 else CardInstance.new(card("ember_knight"))
-		if x > 0:
-			run.deck.append(hero)
-		run.place_hero(hero, Vector2i(x + 2, BattleSim.PLAYER_FIRST_ROW))
-	run.act = 1
-	mult = run.start_mult()
-	check(mult["value"] == 1.0 and mult["active"] == [true, true], "start Mult follows the board")
-
-	var node := MapNode.new()
-	node.type = MapNode.Type.FIGHT
-	node.encounter = lib.encounters[&"slimes"]
-	run.map.assign([node])
-	run.current_node = 0
-	for type: MapNode.Type in [MapNode.Type.FIGHT, MapNode.Type.ELITE, MapNode.Type.BOSS]:
-		node.type = type
-		run.charm_offer.clear()
-		run.finish_battle("player", 50)
-		check(run.charm_offer.size() == (0 if type == MapNode.Type.FIGHT else 3), "charm offer after node type %d" % type)
-	check(run.bosses_beaten == 1 and run.charm_context() == {"gold": run.gold, "bosses": 1}, "bosses are counted")
-
-	run.charms.clear()
-	run.gold = lib.rules.pack_price
-	check(run.open_pack(&"charms").is_empty() and run.gold == lib.rules.pack_price, "open_pack leaves charm packs alone")
-	var pack: Array[CharmData] = run.open_charm_pack()
-	check(run.gold == 0 and pack.size() == lib.rules.pack_options, "the charm pack is paid")
-	check(run.open_charm_pack().is_empty(), "no charm pack without the gold")
-	run.charms.assign(run.random_charms(all.size()).slice(2))
-	run.gold = lib.rules.pack_price
-	check(run.open_charm_pack().is_empty() and run.gold == lib.rules.pack_price, "no charm pack when too few are left")
-	for i in 30:
-		check(not run.shop_packs().has(&"charms"), "and the shop does not sell one")
-
-	var saver: GDScript = load("res://scripts/autoload/run_save.gd")
-	var real_path: String = saver.file_path
-	saver.file_path = "user://test_charms.json"
-	run.start_run(lib.classes[&"warrior"], 5)
-	run.add_charm(db.library.charms[&"spark"])
-	run.add_charm(db.library.charms[&"coin"])
-	run.bosses_beaten = 2
-	var saved: Array = [run.charms.duplicate(), run.charm_offer.duplicate()]
-	saver.checkpoint("map")
-	run.charms.clear()
-	run.charm_offer.clear()
-	run.bosses_beaten = 0
-	check(saver.resume() == "map" and [run.charms, run.charm_offer] == saved and run.bosses_beaten == 2, "charms are saved")
-	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(saver.file_path))
-	for key: String in ["charms", "charm_offer", "bosses_beaten"]:
-		data["state"].erase(key)
-	FileAccess.open(saver.file_path, FileAccess.WRITE).store_string(JSON.stringify(data))
-	check(saver.resume() == "map" and run.charms.is_empty() and run.charm_offer.is_empty() and run.bosses_beaten == 0, "old saves load")
-	saver.clear()
-	saver.file_path = real_path
-	run.end_run(false)
-	run.deck.clear()
-	run.board.clear()
-	run.charms.clear()
-	run.charm_offer.clear()
-	lib.rules.charms_enabled = had_charms_enabled
-	lib.rules.recipes_enabled = had_recipes_enabled
 
 
 ## The UI scripts use the autoloads, so they are loaded at run time.
@@ -3485,7 +3356,7 @@ func _test_merge_morph() -> void:
 	var morph_script: GDScript = load("res://scripts/ui/merge_morph.gd")
 	var run := _fresh_run()
 	run.you = _you([])
-	var pairs := [["mosswarden", "aegis_01"], ["frostfern", "voltstrider"], ["fire_nova", "test_spike"]]
+	var pairs := [["mosswarden", "aegis_01"], ["raincaller", "voltstrider"], ["fire_nova", "test_spike"]]
 	for pair: Array in pairs:
 		var keep := CardInstance.new(card(pair[0]))
 		var other := CardInstance.new(card(pair[1]))
@@ -3607,7 +3478,7 @@ func _test_merge_choice() -> void:
 	run.you = _you([])
 	run.merges_left = 9
 	# A fusion skill and three choices, five choices at level 3, and a hero without one.
-	for case: Array in [["mosswarden", "aegis_01", 1], ["raincaller", "hydra_drive", 2], ["frostfern", "voltstrider", 3]]:
+	for case: Array in [["mosswarden", "aegis_01", 1], ["emberroot", "cryo_frame", 2], ["raincaller", "voltstrider", 3]]:
 		var keep := CardInstance.new(card(case[0]), case[2])
 		keep.origin = CardInstance.Origin.NATURE
 		var other := CardInstance.new(card(case[1]), case[2])
@@ -3839,7 +3710,7 @@ func _test_class_heroes() -> void:
 		for index in HeroSkill.TEMPLATES.size():
 			var template := HeroSkill.TEMPLATES[index]
 			check(not template.has("status") or unit.skill_statuses[index] != HeroSkill.NO_STATUS, "%s skill %d has a status" % [unit.id, index])
-	check(types[UnitData.HeroType.NATURE] == 21 and types[UnitData.HeroType.MECH] == 19, "21 Nature and 19 Mech heroes")
+	check(types[UnitData.HeroType.NATURE] + types[UnitData.HeroType.MECH] == 19, "19 Nature and Mech heroes: %s" % [types])
 	check(lib.hero_classes.size() == 6, "six hero classes")
 	# Picking skills: 3 of 5 from level 3, nothing to pick before.
 	var hero := CardInstance.new(card("emberroot"), 3)
@@ -3883,7 +3754,7 @@ func _test_class_heroes() -> void:
 	run.deck.clear()
 	# A merged hero casts the skills of both halves in turns, each in its own element.
 	hero.level = 2
-	hero.part = card("hydra_drive")
+	hero.part = card("cryo_frame")
 	hero.part_level = 1
 	hero.origin = CardInstance.Origin.HYBRID
 	var sim := _sim([{"card": hero, "cell": Vector2i(3, 9)}], "slimes")
@@ -3910,7 +3781,7 @@ func _test_class_heroes() -> void:
 	sim._tick_regen(mage)
 	check(mage.strength == strength, "a buff wears off")
 	# The same fight twice gives the same result.
-	var team: Array = [_hero("solpetal", Vector2i(3, 5), 4), _hero("railthorn", Vector2i(3, 9), 4), _hero("gravemind_unit", Vector2i(2, 9), 4)]
+	var team: Array = [_hero("solpetal", Vector2i(3, 5), 4), _hero("stormpiercer", Vector2i(3, 9), 4), _hero("gravemind_unit", Vector2i(2, 9), 4)]
 	var first := _sim(team, "golem_pair", 5)
 	var second := _sim(team, "golem_pair", 5)
 	check(first.run_to_end() == second.run_to_end() and first.tick == second.tick, "class hero fights are deterministic")
@@ -3975,7 +3846,7 @@ func _test_aimed_skills() -> void:
 	check(all.all(func(u: BattleUnit) -> bool: return (u.hp < u.max_hp) == (u == alone)), "only that enemy is hurt")
 
 	var fight := func() -> String:
-		var run := _sim([_hero("emberroot", Vector2i(3, 5), 4), _hero("railthorn", Vector2i(3, 9), 4)], "golem_pair", 9)
+		var run := _sim([_hero("emberroot", Vector2i(3, 5), 4), _hero("stormpiercer", Vector2i(3, 9), 4)], "golem_pair", 9)
 		run.hold_skills = true
 		run.start()
 		while not run.finished:
@@ -5343,15 +5214,15 @@ func _test_card_locks() -> void:
 	save.ignore_locks = OS.is_debug_build()
 
 
-## Shelved heroes are off everywhere, also with the debug unlock, but still load by id.
-func _test_shelved_heroes() -> void:
+## Shelved spells are off everywhere, also with the debug unlock, but still load by id.
+func _test_shelved_cards() -> void:
 	var db := root.get_node("CardDB")
 	var save := root.get_node("SaveManager")
 	var real: ContentLibrary = db.library
 	var is_hero := func(c: CardData) -> bool: return c.kind == CardData.Kind.HERO and not c.is_totem()
-	var off: Array = real.cards.values().filter(func(c: CardData) -> bool: return c.shelved and not c.is_combat_card()) # Not the cards only a relic gives.
+	var off: Array = real.cards.values().filter(func(c: CardData) -> bool: return c.shelved)
 	var active: Array = real.active_cards().filter(is_hero)
-	check(active.size() == 19 and off.size() == 21 and off.all(is_hero), "19 heroes active, 21 shelved")
+	check(active.size() == 19 and not off.is_empty() and not off.any(is_hero), "19 heroes, none shelved")
 	for hero_class: HeroClassData in real.hero_classes.values():
 		check(active.any(func(c: CardData) -> bool: return c.unit.hero_class == hero_class), "an active %s" % hero_class.id)
 	for element in CardData.ELEMENTS:
@@ -5360,8 +5231,8 @@ func _test_shelved_heroes() -> void:
 	save.ignore_locks = true
 	var clean := func(cards: Array) -> bool: return not cards.any(func(c: CardData) -> bool: return c.shelved)
 	check(clean.call(db.all_cards()) and clean.call(db.unlocked_cards()) and clean.call(db.reward_pool()), "not listed, even in debug")
-	var frostfern: CardData = db.get_card(&"frostfern")
-	check(frostfern != null and frostfern.shelved and frostfern.unit != null, "a shelved hero loads by id")
+	var spike: CardData = db.get_card(&"stone_spike")
+	check(spike != null and spike.shelved, "a shelved spell loads by id")
 	var run := _fresh_run()
 	for player_class: PlayerClassData in real.classes.values():
 		check(clean.call(player_class.starting_deck), "%s starting deck" % player_class.id)
@@ -5369,9 +5240,9 @@ func _test_shelved_heroes() -> void:
 		var ids := PackedStringArray()
 		for data: CardData in player_class.starting_deck:
 			ids.append(String(data.id))
-		ids[0] = "frostfern"
+		ids[0] = "stone_spike"
 		save.saved_decks[String(player_class.id)] = ids
-		check(clean.call(save.get_deck(player_class)), "a saved deck with a shelved hero is not dealt")
+		check(clean.call(save.get_deck(player_class)), "a saved deck with a shelved card is not dealt")
 		save.saved_decks.erase(String(player_class.id))
 		for seed_value in 60:
 			run.start_run(player_class, seed_value)
@@ -5382,12 +5253,46 @@ func _test_shelved_heroes() -> void:
 			var shop: Dictionary = run.shop_offers()
 			check(shop["heroes"].size() == run.rules.shop_heroes, "the shop still has its heroes")
 			seen.append_array(shop["heroes"])
-			check(clean.call(seen), "%s seed %d offers no shelved hero" % [player_class.id, seed_value])
+			check(clean.call(seen), "%s seed %d offers no shelved card" % [player_class.id, seed_value])
 		if saved != null:
 			save.saved_decks[String(player_class.id)] = saved
-	run.reserve.assign([frostfern]) # A run saved before the hero was shelved.
-	check(clean.call(run.reward_cards(3)), "not rewarded from an old reserve")
 	save.ignore_locks = ignored
+	run.end_run(false)
+
+
+## A save that names data files which left the game still loads; what used them is dropped.
+func _test_missing_content() -> void:
+	var saver: GDScript = load("res://scripts/autoload/run_save.gd")
+	var save := root.get_node("SaveManager")
+	var real_path: String = saver.file_path
+	saver.file_path = "user://test_missing.json"
+	var run := _fresh_run()
+	run.start_run(lib.classes[&"warrior"], 7)
+	var kept: int = run.deck.size()
+	var extra := CardInstance.new(card("fireball"))
+	var hero := CardInstance.new(card("aegis_01"))
+	run.deck.append_array([extra, hero])
+	run.board = {Vector2i(3, 5): hero}
+	run.found_cards.assign([card("fireball"), card("aegis_01")])
+	saver.checkpoint("map")
+	var text := FileAccess.get_file_as_string(saver.file_path)
+	text = text.replace(hero.data.resource_path, "res://data/cards/heroes/gone.tres")
+	text = text.replace('"state":{', '"state":{"charms":{"a":[{"r":"res://data/charms/gone.tres"}]},')
+	FileAccess.open(saver.file_path, FileAccess.WRITE).store_string(text)
+	check(saver.resume() == "map", "a save with a missing card loads")
+	check(run.deck.size() == kept + 1 and run.board.is_empty() and run.found_cards == [card("fireball")],
+			"the missing hero is dropped everywhere")
+	run.current_node = 0
+	for screen: String in ["rest", "well"]:
+		saver.checkpoint(screen)
+		check(saver.resume() == "map", "an old %s screen opens the map" % screen)
+	var unlocked: PackedStringArray = save.unlocked_cards.duplicate()
+	save.unlocked_cards = PackedStringArray(["fireball", "gone_card"])
+	save.drop_missing_cards()
+	check(save.unlocked_cards == PackedStringArray(["fireball"]), "a missing unlock is dropped")
+	save.unlocked_cards = unlocked
+	saver.clear()
+	saver.file_path = real_path
 	run.end_run(false)
 
 

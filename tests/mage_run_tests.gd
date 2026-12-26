@@ -41,10 +41,6 @@ func run() -> void:
 	_test_start()
 	_test_totems()
 	_test_companions()
-	var hearts: bool = db.rules.hearts_enabled
-	db.rules.hearts_enabled = true
-	_test_hearts()
-	db.rules.hearts_enabled = hearts
 	_test_offers()
 	_test_useless_offers()
 	_test_totem_offer()
@@ -157,8 +153,6 @@ func _test_totems() -> void:
 	run_state.finish_battle("player", 300, fallen, {cards[1]: 0.5, hero: 0.5})
 	t.check(not run_state.is_on_board(totem) and totem.wound == run_state.rules.fallen_wound and cards[1].wound == 0.5
 		and hero.wound == 0.0 and run_state.wounded_heroes() == 2, "totems are hurt, companions never")
-	run_state.rest_heal()
-	t.check(run_state.wounded_heroes() == 0, "rest heals totems")
 	run_state.acquire(totems[0])
 	run_state.acquire(totems[0])
 	t.check(totem.level == 3 and run_state.totems().size() == 2 and run_state.pending_level_ups.is_empty(),
@@ -189,17 +183,6 @@ func _test_companions() -> void:
 		"none for other classes")
 
 
-func _test_hearts() -> void:
-	var cards := _fresh(["pyroclast", "briarwyn", "aegis_01", "emberroot", totems[0]])
-	run_state.place_hero(cards[4], Vector2i(3, 6))
-	_win(MapNode.Type.ELITE)
-	t.check(run_state.last_bond_gains == cards.slice(0, 3) and cards[3].bond == 0 and cards[4].bond == 0, "companions grow hearts, totems don't")
-	_node(MapNode.Type.REST)
-	t.check(run_state.can_talk(cards[3]) and not run_state.can_talk(cards[4]), "talk to heroes, not to totems")
-	cards[0].bond = BondData.LOVE
-	t.check(run_state.beloved() == cards[0] and run_state.bond_card() == null, "no bond card off the board")
-
-
 func _test_offers() -> void:
 	_fresh(["pyroclast", totems[0]])
 	var seen := {}
@@ -224,8 +207,6 @@ func _test_offers() -> void:
 
 
 func _test_useless_offers() -> void:
-	var had_charms_enabled: bool = t.lib.rules.charms_enabled
-	t.lib.rules.charms_enabled = true
 	t.check(t.card("war_cry").only_buffs_hero_attacks(), "War Cry only helps heroes")
 	for id: String in ["fireball", "healing_potion", "mending_light", "barrier", "focus", "spiked_armor", "second_skin"]:
 		t.check(not t.card(id).only_buffs_hero_attacks(), "%s is useful" % id)
@@ -233,8 +214,6 @@ func _test_useless_offers() -> void:
 	var relics: Array[RelicData] = run_state.random_relics(200)
 	t.check(relics.size() > 5 and relics.all(func(r: RelicData) -> bool: return not r.needs_heroes and r.effects.all(
 		func(e: RelicEffect) -> bool: return not e is RuleRelicEffect or e.needs == "")), "no relics for board heroes")
-	t.check(run_state.random_charms(200).all(func(c: CharmData) -> bool: return not c.needs_heroes), "no charms for board heroes")
-	t.lib.rules.charms_enabled = had_charms_enabled
 
 
 func _test_totem_offer() -> void:

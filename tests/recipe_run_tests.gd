@@ -17,8 +17,7 @@ func run() -> void:
 	run_state = t._fresh_run()
 	save_manager = t.root.get_node("SaveManager")
 	var rules: GameRules = t.lib.rules
-	var had: Array = [rules.charms_enabled, rules.recipes_enabled]
-	rules.charms_enabled = false
+	var had: bool = rules.recipes_enabled
 	rules.recipes_enabled = true
 	var save_file: String = save_manager.SAVE_PATH
 	var old_save := FileAccess.get_file_as_string(save_file) if FileAccess.file_exists(save_file) else ""
@@ -28,8 +27,7 @@ func run() -> void:
 	_test_offers_and_shop()
 	_test_flags()
 	_test_run_save()
-	rules.charms_enabled = had[0]
-	rules.recipes_enabled = had[1]
+	rules.recipes_enabled = had
 	if old_save == "":
 		DirAccess.remove_absolute(save_file)
 	else:
@@ -156,7 +154,7 @@ func _test_offers_and_shop() -> void:
 	for i in 60:
 		for kind: StringName in run_state.shop_packs():
 			kinds[kind] = true
-	t.check(kinds.has(&"recipes") and not kinds.has(&"charms"), "the shop sells recipe pages instead of charms")
+	t.check(kinds.has(&"recipes"), "the shop sells recipe pages")
 	var price: int = t.lib.rules.pack_price
 	run_state.gold = price
 	t.check(run_state.open_pack(&"recipes").is_empty() and run_state.gold == price, "open_pack leaves recipe packs alone")
@@ -167,22 +165,8 @@ func _test_offers_and_shop() -> void:
 
 func _test_flags() -> void:
 	var rules: GameRules = t.lib.rules
-	var charm: CharmData = t.lib.charms[&"coin"]
 	run_state.start_run(t.lib.classes[&"warrior"], 5)
-	t.check(run_state.charm_offer.is_empty() and run_state.random_charms(50).is_empty(), "no charms offered")
-	t.check(not run_state.add_charm(charm) and run_state.charms.is_empty(), "none given")
 	run_state.gold = rules.pack_price
-	t.check(run_state.open_charm_pack().is_empty() and run_state.gold == rules.pack_price, "none sold")
-
-	run_state.charms.assign([charm])
-	run_state.charm_offer.assign([charm])
-	run_state.settle_charms()
-	t.check(run_state.charms.is_empty() and run_state.charm_offer.is_empty(), "charms of an old run are put aside")
-	rules.charms_enabled = true
-	run_state.settle_charms()
-	t.check(run_state.charms == [charm] and run_state.shelved_charms.is_empty(), "and come back with the flag")
-	rules.charms_enabled = false
-
 	rules.recipes_enabled = false
 	t.check(run_state.random_recipes(3).is_empty() and run_state.open_recipe_pack().is_empty()
 			and run_state.gold == rules.pack_price, "no recipes offered or sold when off")
@@ -197,16 +181,11 @@ func _test_run_save() -> void:
 	var real_path: String = saver.file_path
 	saver.file_path = SAVE
 	run_state.start_run(t.lib.classes[&"warrior"], 5)
-	t.lib.rules.charms_enabled = true
-	run_state.add_charm(t.lib.charms[&"coin"])
-	t.lib.rules.charms_enabled = false
 	saver.checkpoint("map")
 	t.check(saver.resume() == "map", "the run resumes")
-	t.check(run_state.charms.is_empty() and run_state.shelved_charms.size() == 1, "a resumed run plays without its charms")
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
-	data["state"].erase("shelved_charms")
 	# What an older run had and is gone now is ignored.
-	for key: String in ["recipe_levels", "recipe_elements", "recipe_offer", "buff_tiles", "tile_offer"]:
+	for key: String in ["charms", "shelved_charms", "last_bond_gains", "recipe_levels", "recipe_elements", "recipe_offer", "buff_tiles", "tile_offer"]:
 		data["state"][key] = {"a": [{"r": "res://data/buff_tiles/gone.tres"}]}
 	FileAccess.open(SAVE, FileAccess.WRITE).store_string(JSON.stringify(data))
 	t.check(saver.resume() == "map", "old runs load")

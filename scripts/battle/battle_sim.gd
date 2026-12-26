@@ -110,7 +110,6 @@ var ban_rules: BanRules = null ## What the boss forbids (use_bans); null without
 var trick_rules: TrickRules = null ## The trick of an Epic; null without.
 ## The gold of the run that a thief or a toll can take (use_purse).
 var purse: int = 0
-var bond_rules: BondRules = null ## Hearts between you and your heroes.
 var totem_rules: TotemRules = null ## Null without a totem that has a rule.
 var bench_rules: BenchRules = null ## Passives of the bench (set_bench).
 var money_rules: MoneyRules = null ## Money PASSIVEs of the bench (set_bench).
@@ -314,7 +313,6 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 	fusion_rules = FusionRules.create(self)
 	hero_rules = HeroRules.create(self) # First: Heart of the Team shares PASSIVEs.
 	perk_rules = PerkRules.create(self)
-	bond_rules = BondRules.create(self)
 	totem_rules = TotemRules.create(self)
 
 
@@ -635,14 +633,12 @@ func slot_refusal(card: CardInstance) -> String:
 	return ban_rules.slot_refusal(self) if ban_rules != null else ""
 
 
-## Energy on top of what `card` costs. Own skills and bond cards are no cards of the deck.
+## Energy on top of what `card` costs. Own skills are no cards of the deck.
 func extra_cost(card: CardInstance) -> int:
 	if is_own_skill(card):
 		return 0
 	if relic_rules != null and relic_rules.has(&"weightless"):
 		return -card.get_cost()
-	if is_bond_card(card):
-		return 0
 	var extra := trick_rules.extra_cost() if trick_rules != null else 0
 	return extra if card.data.moves.is_empty() or fusion_rules == null else extra + fusion_rules.moves.extra_cost(self, card)
 
@@ -666,11 +662,6 @@ func is_own_skill_locked(index: int) -> bool:
 
 func _is_jailed(unit: BattleUnit) -> bool:
 	return trick_rules != null and trick_rules.jailed == unit
-
-
-## A bond card belongs to a hero, not to the deck.
-static func is_bond_card(card: CardInstance) -> bool:
-	return card.data.effects.any(func(e: Effect) -> bool: return e is BondEffect)
 
 
 ## The living hero with the highest level, then the most attack, then the first; null without one.
@@ -1263,8 +1254,6 @@ func step() -> Array[Dictionary]:
 		fusion_rules.on_tick(self)
 	if perk_rules != null:
 		perk_rules.on_tick(self)
-	if bond_rules != null:
-		bond_rules.on_tick(self)
 	if boss_rules != null:
 		boss_rules.on_tick(self)
 	if boss_skills != null:
@@ -1417,8 +1406,7 @@ func _tick_bars() -> void:
 
 ## A full bar: a skill card for your side with hold_skills, else it casts now.
 func _release(unit: BattleUnit) -> void:
-	if finished or not unit.is_alive() or unit.flags.has("taken") or _casting.has(unit) or not _playable(unit) \
-			or (bond_rules != null and bond_rules.entranced(self, unit)):
+	if finished or not unit.is_alive() or unit.flags.has("taken") or _casting.has(unit) or not _playable(unit):
 		return
 	if _holds(unit):
 		_hold(unit)
@@ -1540,11 +1528,10 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 	if from_hand:
 		ultimates.on_played(self, &"card", card.data.combo_type)
 		skill_rules.count_spell(int(card.data.element))
-		if not is_bond_card(card):
-			if ban_rules != null:
-				ban_rules.pay_toll(self)
-			if trick_rules != null:
-				trick_rules.on_card(self)
+		if ban_rules != null:
+			ban_rules.pay_toll(self)
+		if trick_rules != null:
+			trick_rules.on_card(self)
 	_count_card(_combo_element(card.data), card.data.cost, card.data.combo_type)
 	if relic_rules != null and from_hand:
 		relic_rules.elements.on_card(self, relic_rules, int(card.data.element))
@@ -1578,8 +1565,6 @@ func play_spell(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = NO_
 	end_skill(outer_skill)
 	_end_detonate()
 	_relic_hook(func(effect: RelicEffect) -> bool: return effect.on_card_played(self))
-	if bond_rules != null:
-		bond_rules.on_card_played(self, card)
 	counts.cards_this_turn += 1
 	if hero_rules != null and from_hand and not finished:
 		hero_rules.on_card(self, card)
@@ -2115,7 +2100,7 @@ func _act(unit: BattleUnit) -> void:
 			_end_stun(unit)
 		return
 	unit.stun_immune_ticks = maxi(unit.stun_immune_ticks - 1, 0)
-	if unit.is_totem() or unit.flags.has(TrickRules.BOMB) or (bond_rules != null and bond_rules.entranced(self, unit)):
+	if unit.is_totem() or unit.flags.has(TrickRules.BOMB):
 		return
 	unit.attack_cooldown -= 1
 	unit.move_cooldown -= 1
@@ -2150,8 +2135,7 @@ func _act(unit: BattleUnit) -> void:
 	var foe := unit.target
 	if foe == null:
 		# No heroes left, or it flies past them: enemies walk up to the player and hit. They wait while one is only hidden.
-		if unit.team == Team.ENEMY and (flies or fusion_rules == null or not fusion_rules.any_hidden(self)) \
-				and (bond_rules == null or not bond_rules.hidden()):
+		if unit.team == Team.ENEMY and (flies or fusion_rules == null or not fusion_rules.any_hidden(self)):
 			_advance_on_player(unit)
 		return
 	unit.flags.erase("at_player")
@@ -2340,8 +2324,6 @@ func _attack(unit: BattleUnit, foe: BattleUnit) -> void:
 		fusion_rules.after_attack(self, unit, foe, strength)
 	if hero_rules != null and not finished:
 		hero_rules.after_attack(self, unit, foe, strength)
-	if bond_rules != null:
-		bond_rules.after_attack(self, unit, foe, strength)
 	if totem_rules != null:
 		totem_rules.after_attack(self, unit, foe)
 	_source = previous_source
@@ -2410,8 +2392,7 @@ func gain_mana(unit: BattleUnit, amount: int) -> void:
 	if relic_rules != null:
 		unit = relic_rules.mana_receiver(self, unit)
 	if unit == null or unit.max_mana <= 0 or finished or unit.flags.has("taken") or unit.stun_ticks > 0 or is_silenced(unit) \
-			or _is_jailed(unit) or is_walking_to_cast(unit) \
-			or (bond_rules != null and bond_rules.entranced(self, unit)):
+			or _is_jailed(unit) or is_walking_to_cast(unit):
 		return
 	if unit.mod_of("mana") != 0.0:
 		amount = maxi(int(round(amount * (1.0 + unit.mod_of("mana") / 100.0))), 0)
@@ -2632,7 +2613,7 @@ func _release_queued() -> void:
 	if tick < _queue_ready or finished:
 		return
 	for unit: BattleUnit in _casting.keys():
-		if not is_queued(unit) or not can_act(unit) or (bond_rules != null and bond_rules.entranced(self, unit)):
+		if not is_queued(unit) or not can_act(unit):
 			continue
 		var entry: Dictionary = _casting[unit]
 		_casting.erase(unit)
@@ -4135,8 +4116,6 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: float, basic_at
 	if charm_rules.takes_crit(source, basic_attack) and not crit:
 		crit = true
 		damage *= crit_factor
-	if bond_rules != null and not crit and bond_rules.crits(source, basic_attack):
-		crit = true
 		damage *= crit_factor
 	if perk_rules != null and not crit and perk_rules.forced_crit(source, basic_attack):
 		crit = true
@@ -4188,8 +4167,6 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: float, basic_at
 	if perk_rules != null and perk_rules.guard(self, source, target,
 			total - (mini(total, target.shield) if basic_attack else (stopped_part(total, pierce) if would_block(target) else 0))):
 		total = 0
-	if bond_rules != null:
-		total = bond_rules.incoming(self, source, target, total, basic_attack)
 	var blocked := 0 if basic_attack else take_block(target, total, pierce)
 	var shielded := ShieldRules.absorb(self, target, total) if basic_attack else 0
 	var hp_loss := total - blocked - shielded
@@ -4573,8 +4550,6 @@ func lose_hp(target: BattleUnit, amount: int, cause: String, source: BattleUnit 
 		amount = int(round(amount * _mult_factor(source, target)))
 	if perk_rules != null and cause != "Guard" and perk_rules.guard(self, source, target, amount):
 		amount = 0
-	if bond_rules != null:
-		amount = bond_rules.loss(self, target, amount)
 	var hp_before := target.hp
 	_drop_hp(target, amount)
 	var removed := hp_before - target.hp
@@ -4612,11 +4587,6 @@ func report_relic(relic: RelicData) -> void:
 
 func can_act(unit: BattleUnit) -> bool:
 	return unit.is_alive() and unit.stun_ticks == 0 and not unit.flags.has("wake")
-
-
-## Whether the bond card may be played now.
-func bond_ready() -> bool:
-	return bond_rules != null and bond_rules.ready(self)
 
 
 static func cells_apart(a: Vector2i, b: Vector2i) -> int:
@@ -4957,7 +4927,7 @@ func _drop_hp(target: BattleUnit, loss: int) -> void:
 func _hp_floor(target: BattleUnit) -> int:
 	if ultimates.undying(self, target):
 		return 1
-	if (fusion_rules != null and fusion_rules.undying(target)) or (perk_rules != null and perk_rules.standing(target)) or (bond_rules != null and bond_rules.holds(target)):
+	if (fusion_rules != null and fusion_rules.undying(target)) or (perk_rules != null and perk_rules.standing(target)):
 		return 1
 	return 1 if target.mod_of("undying") > 0.0 else 0
 
