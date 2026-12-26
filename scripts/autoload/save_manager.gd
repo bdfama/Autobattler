@@ -73,6 +73,9 @@ var sort_minimized: bool = false
 var panel_places: Dictionary = {}
 ## The guide of the tutorial reached its end or was skipped (TutorialRun.stop()).
 var tutorial_done: bool = false
+## Way through the adventure (AdventureProgress writes it).
+var adventure: Dictionary = {}
+var _adventure_progress: AdventureProgress
 ## Ids of the earned achievements (CardDB.all_achievements()).
 var achievements := PackedStringArray()
 var runs_played: int = 0
@@ -630,6 +633,13 @@ func recipe_book(class_id: StringName) -> RecipeBook:
 	return _recipe_books[key]
 
 
+## The adventure of this save; its choices save themselves.
+func adventure_progress() -> AdventureProgress:
+	if _adventure_progress == null:
+		_adventure_progress = AdventureProgress.new(AdventureStory.read(), adventure, save_game)
+	return _adventure_progress
+
+
 func save_game() -> void:
 	for key: String in _recipe_books:
 		_recipe_data[key] = (_recipe_books[key] as RecipeBook).to_json()
@@ -662,6 +672,7 @@ func save_game() -> void:
 		"sort_minimized": sort_minimized,
 		"panel_places": panel_places,
 		"tutorial_done": tutorial_done,
+		"adventure": adventure,
 		"achievements": Array(achievements),
 		"runs_played": runs_played,
 		"runs_won": runs_won,
@@ -743,6 +754,9 @@ func load_game() -> void:
 	var places: Variant = data.get("panel_places", {})
 	panel_places = places if places is Dictionary else {}
 	tutorial_done = bool(data.get("tutorial_done", false))
+	var saved_adventure: Variant = data.get("adventure", {})
+	adventure = saved_adventure if saved_adventure is Dictionary else {}
+	_adventure_progress = null
 	achievements = PackedStringArray(data.get("achievements", []))
 	runs_played = int(data.get("runs_played", 0))
 	runs_won = int(data.get("runs_won", 0))

@@ -266,7 +266,7 @@ func test_menu_buttons() -> void:
 	var new_game: Button = menu.find_child("NewGame", true, false)
 	t.check(menu.find_child("Continue", true, false) == null and hand.main_button() == new_game and hand.selected_button() == new_game,
 		"without a saved run New game is the main button")
-	await _check_menu(menu, ["NewGame", "BuildDeck", "Unlocks", "Leaderboard", "Quit"])
+	await _check_menu(menu, ["NewGame", "Adventure", "BuildDeck", "Unlocks", "Leaderboard", "Quit"])
 	menu.free()
 	# Looks like a save, but cannot be loaded.
 	FileAccess.open(saves.file_path, FileAccess.WRITE).store_string(JSON.stringify({"version": 1, "screen": "map",
@@ -279,13 +279,13 @@ func test_menu_buttons() -> void:
 	t.check(resume != null and hand.main_button() == resume and hand.selected_button() == resume
 			and resume.get_index() < new_game.get_index() and resume.tooltip_text == "Warrior · Here · fight 3"
 			and new_game.tooltip_text != "", "Continue is the main button on a saved run")
-	await _check_menu(menu, ["Continue", "NewGame", "BuildDeck", "Unlocks", "Leaderboard", "Quit"])
+	await _check_menu(menu, ["Continue", "NewGame", "Adventure", "BuildDeck", "Unlocks", "Leaderboard", "Quit"])
 	resume = menu.find_child("Continue", true, false)
 	resume.pressed.emit()
 	await t.process_frame
 	new_game = menu.find_child("NewGame", true, false)
 	t.check(menu.find_child("Continue", true, false) == null and hand.main_button() == new_game
-			and hand.selected_button() == new_game and hand.cards().size() == 5, "a broken save disappears from the menu")
+			and hand.selected_button() == new_game and hand.cards().size() == 6, "a broken save disappears from the menu")
 	menu.free()
 	saves.clear()
 	saves.file_path = path

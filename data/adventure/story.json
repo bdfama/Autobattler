@@ -1,0 +1,547 @@
+{
+"title": "The Borrowed Halo",
+"speakers": {
+	"halowisp": "HaloWisp", "gwyn": "Gwyn", "imp": "Fire Imp", "lamplighter": "The Lamplighter",
+	"moth_empress": "Moth Empress", "tide_leviathan": "Tide Leviathan", "worldeater": "Worldeater",
+	"hollow_queen": "Hollow Queen", "stormhorn": "Stormhorn", "first_champion": "First Champion"
+},
+"chapters": [
+{
+	"id": "fall", "title": "The Fall", "place": "The Verdant Vale", "element": "earth",
+	"heroes": ["mosswarden", "sporeveil", "bloom_engine", "briarwyn"],
+	"stops": [
+		{"kind": "scene", "id": "meet", "title": "A falling star", "lines": [
+			["", "Night in the Verdant Vale. Something falls out of the sky like a shooting star, straight into David's cooking pot."],
+			["halowisp", "Don't look at me like that. I meant to land there."],
+			["", "A small light with a halo climbs out of the soup. It is furious."],
+			["halowisp", "They threw me out. ME. Over a paperwork thing with my halo."],
+			["halowisp", "It's a perfectly good halo. Look at it. Don't touch it."],
+			["halowisp", "You. Human. You have legs. I have a grudge. Let's combine those."],
+			["", "The gate of heaven is a long climb up. The forest has heard the noise, and four of its heroes come to look."]
+		]},
+		{"kind": "choice_hero", "id": "hero", "prompt": "Who walks with you?"},
+		{"kind": "hero_scene", "id": "hero_meet", "part": "meet"},
+		{"kind": "fight", "id": "first", "title": "Goblins on the road", "encounter": "goblins"},
+		{"kind": "choice_build", "id": "build"},
+		{"kind": "cards", "id": "cards_1"},
+		{"kind": "fight", "id": "second", "title": "The swamp", "encounter": "swamp"},
+		{"kind": "scene", "id": "camp", "title": "Campfire", "lines": [
+			["", "The first campfire. HaloWisp hovers as far from David as the light allows."],
+			["halowisp", "For the record: I am an angel. A real one. They made a mistake."],
+			["halowisp", "When we get up there, I'm going to make them say sorry. Slowly."]
+		]},
+		{"kind": "hero_scene", "id": "hero_camp", "part": "camp"},
+		{"kind": "side", "id": "treant", "title": "The old tree", "grants": "",
+			"before": [["", "An ancient tree blocks a side path. Something shines in its roots."]],
+			"encounter": "elder_treant",
+			"after": [["", "In the roots lies a single white feather. One edge is scorched black."], ["halowisp", "Not mine. Mine are much nicer."]]},
+		{"kind": "cards", "id": "cards_2"},
+		{"kind": "scene", "id": "boss_before", "title": "The Moth Empress", "lines": [
+			["", "The path up ends in a clearing full of wings. Moths come to light. The biggest one comes to his."],
+			["moth_empress", "Such a pretty lamp."],
+			["halowisp", "HALO. It is a halo."],
+			["moth_empress", "Give it to me, little one. I will keep it warm."]
+		]},
+		{"kind": "fight", "id": "boss", "title": "Moth Empress", "encounter": "moth_empress", "boss": true},
+		{"kind": "scene", "id": "boss_after", "title": "Cold light", "lines": [
+			["", "The Empress holds the halo for one moment. She sniffs it and lets go."],
+			["moth_empress", "This light has no warmth. Who painted you, little one?"],
+			["halowisp", "Painted? She's confused. Moths. No brain at all."],
+			["halowisp", "Carry me. Faster. Angrier."]
+		]}
+	]
+},
+{
+	"id": "cold_feet", "title": "Cold Feet", "place": "The Still Tide", "element": "water",
+	"heroes": ["cryo_frame", "raincaller"],
+	"stops": [
+		{"kind": "scene", "id": "meet", "title": "The frozen pass", "lines": [
+			["", "Above the forest the river stands still. The only way up is a pass of ice."],
+			["halowisp", "If I freeze, avenge me. Loudly."],
+			["", "It starts to rain. Every drop that lands on HaloWisp hisses."],
+			["halowisp", "Bad weather. That's all. Mind your own business."],
+			["", "Two guardians of the pass are waiting."]
+		]},
+		{"kind": "choice_hero", "id": "hero", "prompt": "Who walks with you?"},
+		{"kind": "hero_scene", "id": "hero_meet", "part": "meet"},
+		{"kind": "fight", "id": "first", "title": "Slimes on the ice", "encounter": "slimes"},
+		{"kind": "choice_build", "id": "build"},
+		{"kind": "cards", "id": "cards_1"},
+		{"kind": "fight", "id": "second", "title": "The frozen pool", "encounter": "frozen_pool"},
+		{"kind": "scene", "id": "camp", "title": "Campfire", "lines": [
+			["", "The fire is small. HaloWisp looks down at the ice and goes quiet."],
+			["", "The ice shows David, the fire, and a small light. There is no halo in the reflection."],
+			["halowisp", "Bad ice. Cheap ice. Heaven has much better ice."],
+			["halowisp", "...Stop looking at it."]
+		]},
+		{"kind": "hero_scene", "id": "hero_camp", "part": "camp"},
+		{"kind": "side", "id": "note_1", "title": "Gwyn: The Halo Doesn't Hum", "grants": "note", "player": "gwyn",
+			"before": [
+				["", "A Mage has been following the climb from a distance. Gwyn measures things. The halo does not measure right."],
+				["gwyn", "A real halo hums. I put a Prism Totem next to yours for an hour. Nothing."],
+				["halowisp", "Maybe your totem is broken. Maybe YOU are broken."],
+				["gwyn", "I'll check at the Blessed Pool. Alone."]],
+			"encounter": "blessed_pool",
+			"after": [
+				["", "At the pool Gwyn finds a feather. It is not a feather. It is scorched, and it smells of smoke."],
+				["gwyn", "Note one. I'm not telling anyone yet."]]},
+		{"kind": "cards", "id": "cards_2"},
+		{"kind": "scene", "id": "boss_before", "title": "The Tide Leviathan", "lines": [
+			["", "The pass ends at a wall of ice. Something enormous is asleep inside it."],
+			["halowisp", "Waiting. My least favourite spell."],
+			["", "The ice cracks. It was not asleep."]
+		]},
+		{"kind": "fight", "id": "boss", "title": "Tide Leviathan", "encounter": "tide_leviathan", "boss": true},
+		{"kind": "scene", "id": "boss_after", "title": "The way up", "lines": [
+			["", "The Leviathan sinks back under the ice. The pass is open."],
+			["halowisp", "Fine. That was a little bit impressive."],
+			["halowisp", "Don't smile. I said a little bit."]
+		]}
+	]
+},
+{
+	"id": "decent_weather", "title": "Decent Weather", "place": "The Ashen Wastes", "element": "fire",
+	"heroes": ["hellcoil", "pyroclast", "wildspark", "emberroot"],
+	"stops": [
+		{"kind": "scene", "id": "meet", "title": "The Ashen Wastes", "lines": [
+			["", "Past the ice the ground turns black and hot. Everyone sweats. Everyone but one."],
+			["halowisp", "Finally. Decent weather."],
+			["halowisp", "Why is that funny? Angels like warm. Probably. I never asked."],
+			["", "Four fighters of the Wastes watch the small light float over the lava without a care."]
+		]},
+		{"kind": "choice_hero", "id": "hero", "prompt": "Who walks with you?"},
+		{"kind": "hero_scene", "id": "hero_meet", "part": "meet"},
+		{"kind": "scene", "id": "imps", "title": "Imp Nest", "lines": [
+			["", "A nest of Fire Imps blocks the road. Before they attack, every one of them bows to HaloWisp."],
+			["halowisp", "Why are they waving? Stop waving. I don't know you."],
+			["imp", "Brother?"],
+			["halowisp", "Rude."]
+		]},
+		{"kind": "fight", "id": "first", "title": "Imp Nest", "encounter": "imps"},
+		{"kind": "choice_build", "id": "build"},
+		{"kind": "cards", "id": "cards_1", "wisp_card": "drunk_halowisp"},
+		{"kind": "fight", "id": "second", "title": "The forge", "encounter": "forge"},
+		{"kind": "scene", "id": "camp", "title": "Campfire", "lines": [
+			["", "After the fight HaloWisp laughs. Really laughs, for the first time. So hard that his halo falls off."],
+			["", "He catches it just above the ground and pushes it back in place."],
+			["halowisp", "You saw nothing."],
+			["halowisp", "Do that again tomorrow. I wasn't looking. I was. Do it again."],
+			["", "Somebody passes a cup of forge fuel around the fire. HaloWisp drinks all of it."],
+			["halowisp", "I feel GREAT. Why is the lava so comfy, my human? Hic."]
+		]},
+		{"kind": "hero_scene", "id": "hero_camp", "part": "camp"},
+		{"kind": "side", "id": "tyrant", "title": "The Ember Tyrant", "grants": "",
+			"before": [["", "A burning giant rules a side valley. The imps there carry little rings of tin on their heads."]],
+			"encounter": "ember_tyrant",
+			"after": [["", "The tin rings lie in the ash. Each one is painted gold on one side."], ["halowisp", "Cheap copies. Mine is nothing like that."]]},
+		{"kind": "cards", "id": "cards_2"},
+		{"kind": "scene", "id": "boss_before", "title": "The Worldeater", "lines": [
+			["", "The road up runs through a mouth. The Worldeater eats whatever walks by."],
+			["", "It eats HaloWisp first. Then it spits him out, far."],
+			["worldeater", "Bah. Brimstone."],
+			["halowisp", "Brimstone? I taste like clouds. Everyone says so."]
+		]},
+		{"kind": "fight", "id": "boss", "title": "Worldeater", "encounter": "worldeater", "boss": true},
+		{"kind": "scene", "id": "boss_after", "title": "Leaving the warm", "lines": [
+			["", "The Worldeater chokes and falls. The road up is clear."],
+			["halowisp", "We could stay one more night. For the weather."],
+			["halowisp", "No. The gate. Revenge. I didn't forget. Let's go."]
+		]}
+	]
+},
+{
+	"id": "hollow_court", "title": "The Hollow Court", "place": "The Hollow Court", "element": "dark",
+	"heroes": ["nullwing", "gloomorchid", "gravemind_unit"],
+	"stops": [
+		{"kind": "scene", "id": "meet", "title": "Under the mountain", "lines": [
+			["", "The road goes through the mountain, not over it. Inside it is dark, and nobody has a map."],
+			["halowisp", "Left at the bone pile."],
+			["", "He is right."],
+			["halowisp", "...How did I know that?"],
+			["", "Three shapes step out of the dark. They have been watching him find the way."]
+		]},
+		{"kind": "choice_hero", "id": "hero", "prompt": "Who walks with you?"},
+		{"kind": "hero_scene", "id": "hero_meet", "part": "meet"},
+		{"kind": "fight", "id": "first", "title": "The graveyard", "encounter": "graveyard"},
+		{"kind": "choice_build", "id": "build"},
+		{"kind": "cards", "id": "cards_1", "wisp_card": "charming_halowisp"},
+		{"kind": "scene", "id": "guard", "title": "The court gate", "lines": [
+			["", "A Shade Knight guards the door of the court. HaloWisp clears his throat and floats over."],
+			["halowisp", "Hi. Do you come here often? You have very strong arms."],
+			["", "The guard opens the door. HaloWisp comes back looking pleased with himself."],
+			["halowisp", "We never talk about that."]
+		]},
+		{"kind": "fight", "id": "second", "title": "The crypt guard", "encounter": "crypt_guard"},
+		{"kind": "scene", "id": "camp", "title": "Campfire", "lines": [
+			["", "A small fire in a big dark. HaloWisp keeps looking at the roads he has not taken yet. He knows where they go."],
+			["halowisp", "I've never been here. I haven't. So why do I know there's a well behind that wall?"],
+			["halowisp", "Don't answer, my human. I don't want a guess."]
+		]},
+		{"kind": "hero_scene", "id": "hero_camp", "part": "camp"},
+		{"kind": "side", "id": "note_2", "title": "Gwyn: The Lamp Room", "grants": "note", "player": "gwyn",
+			"before": [
+				["", "Gwyn has followed the well behind the wall. It leads to a door the Grave Caller keeps shut."],
+				["gwyn", "Something in there is the same shape as that halo. I counted the echo."]],
+			"encounter": "grave_caller",
+			"after": [
+				["", "Behind the door is a hall full of lamps. Hundreds, all gone out. Every one is a ring on a hook."],
+				["gwyn", "Note two. They're not halos. They're lamps. Somebody lights them."]]},
+		{"kind": "cards", "id": "cards_2"},
+		{"kind": "scene", "id": "boss_before", "title": "The Hollow Queen", "lines": [
+			["", "The Hollow Queen sits on six hands. She looks at HaloWisp for a long time."],
+			["hollow_queen", "Little lamp. Tell your maker his light is leaking."],
+			["halowisp", "My maker is the sky."],
+			["", "She laughs with all six hands. For the first time he has no comeback."],
+			["", "Then one hand reaches for David."],
+			["halowisp", "Hands off. All six. He's mine."]
+		]},
+		{"kind": "fight", "id": "boss", "title": "Hollow Queen", "encounter": "hollow_queen", "boss": true},
+		{"kind": "scene", "id": "boss_after", "title": "What she said", "lines": [
+			["", "The Queen folds her hands and lets them pass."],
+			["hollow_queen", "Go up, little lamp. He will be so pleased."],
+			["halowisp", "Who's 'he'? David, who is 'he'?"],
+			["halowisp", "Never mind. She's hollow. It's in the name."]
+		]}
+	]
+},
+{
+	"id": "storm_stair", "title": "The Storm Stair", "place": "The Storm Stair", "element": "lightning",
+	"heroes": ["voltstrider", "stormpiercer", "titan_relay"],
+	"stops": [
+		{"kind": "scene", "id": "meet", "title": "A stair of thunderclouds", "lines": [
+			["", "Out of the mountain and into the sky. The last road up is a stair of thunderclouds."],
+			["halowisp", "Race you to the next cloud. No? Coward. I win."],
+			["", "He is in a good mood and does not seem to notice."],
+			["", "Three riders of the storm wait on the first step."]
+		]},
+		{"kind": "choice_hero", "id": "hero", "prompt": "Who walks with you?"},
+		{"kind": "hero_scene", "id": "hero_meet", "part": "meet"},
+		{"kind": "fight", "id": "first", "title": "Static swarm", "encounter": "static_swarm"},
+		{"kind": "choice_build", "id": "build"},
+		{"kind": "cards", "id": "cards_1", "wisp_card": "adhd_halowisp"},
+		{"kind": "scene", "id": "clank", "title": "The strike", "lines": [
+			["", "A bolt of lightning hits HaloWisp's halo. It rings like the lid of a tin pot."],
+			["", "Everybody heard it."],
+			["halowisp", "It's a heavenly alloy. You wouldn't know it."],
+			["halowisp", "...Gold doesn't clank, does it."]
+		]},
+		{"kind": "fight", "id": "second", "title": "The storm nest", "encounter": "storm_nest"},
+		{"kind": "scene", "id": "camp", "title": "Campfire", "lines": [
+			["", "A fire on a cloud. Far above, the gate is a thin line of light."],
+			["halowisp", "We could stay here a while, David."],
+			["", "It is the first time he has used the name."],
+			["halowisp", "I mean, the gate isn't going anywhere. And up there they'll look at this thing on my head again."],
+			["halowisp", "I used to be sure what they'd see."]
+		]},
+		{"kind": "hero_scene", "id": "hero_camp", "part": "camp"},
+		{"kind": "side", "id": "note_3", "title": "Gwyn: The Ledger", "grants": "note", "player": "gwyn",
+			"before": [
+				["", "Gwyn has seen Fire Imps on the stair, far too high for imps. Gwyn follows them back to their nest."],
+				["gwyn", "Imps don't climb. Somebody sends them."]],
+			"encounter": "imp_legion",
+			"after": [
+				["", "In the nest lies a book of names. Every imp that was ever sent up, each one crossed out. The last name is not."],
+				["gwyn", "Note three."],
+				["", "Back at the fire, Gwyn sits down next to HaloWisp."],
+				["gwyn", "I know."],
+				["halowisp", "Know what?"],
+				["gwyn", "...That you snore."],
+				["halowisp", "Angels don't snore."],
+				["gwyn", "No. They don't."]]},
+		{"kind": "cards", "id": "cards_2"},
+		{"kind": "scene", "id": "boss_before", "title": "The Stormhorn", "lines": [
+			["", "The Stormhorn stands on the last step. Behind it the clouds turn white and still."],
+			["halowisp", "Last one. Then the gate."],
+			["halowisp", "Hit it hard, David. Before I change my mind."]
+		]},
+		{"kind": "fight", "id": "boss", "title": "Stormhorn", "encounter": "stormhorn", "boss": true},
+		{"kind": "scene", "id": "boss_after", "title": "The last step", "lines": [
+			["", "The storm breaks open. Above it there is only light."],
+			["halowisp", "Okay. Revenge. I remember how this goes."],
+			["halowisp", "Stay close."]
+		]}
+	]
+},
+{
+	"id": "doorstep", "title": "Heaven's Doorstep", "place": "Heaven's Doorstep", "element": "light",
+	"heroes": ["solpetal", "lumenleaf", "aegis_01"],
+	"stops": [
+		{"kind": "scene", "id": "meet", "title": "The platform", "lines": [
+			["", "A white platform in front of a gate taller than the sky. Angels stand guard. Not one of them looks at HaloWisp."],
+			["halowisp", "Hey. HEY. I'm back. Look at me."],
+			["", "They look at David, at the floor, at each other."],
+			["halowisp", "I thought they'd at least be angry."],
+			["", "Three who serve the light step forward to meet the travellers."]
+		]},
+		{"kind": "choice_hero", "id": "hero", "prompt": "Who walks with you?"},
+		{"kind": "hero_scene", "id": "hero_meet", "part": "meet"},
+		{"kind": "fight", "id": "first", "title": "Dawn watch", "encounter": "dawn_watch"},
+		{"kind": "choice_build", "id": "build"},
+		{"kind": "cards", "id": "cards_1", "wisp_card": "saint_halowisp"},
+		{"kind": "scene", "id": "sneeze", "title": "Holy light", "lines": [
+			["", "A wave of holy light washes over the platform. Everyone feels better. HaloWisp sneezes sparks."],
+			["halowisp", "I'm allergic to sincerity."],
+			["", "In that light his shadow falls on the white stone. It has two small horns."],
+			["", "He sees it. He moves so that he is standing on it."]
+		]},
+		{"kind": "fight", "id": "second", "title": "Sunlit Choir", "encounter": "sunlit_choir"},
+		{"kind": "scene", "id": "camp", "title": "Campfire", "lines": [
+			["", "The last fire before the gate. HaloWisp practises a holy face in the reflection of David's shield."],
+			["halowisp", "If I look like a saint, they have to let me in. That's how it works."],
+			["halowisp", "David. If they look under the halo. What do they see?"],
+			["halowisp", "Don't answer."]
+		]},
+		{"kind": "hero_scene", "id": "hero_camp", "part": "camp"},
+		{"kind": "side", "id": "ophan", "title": "The Ophan", "grants": "",
+			"before": [["", "A wheel of eyes turns above a side stair. It is the only angel that looks straight at him."]],
+			"encounter": "ophan",
+			"after": [["", "Every eye of the Ophan closes but one. That one looks at HaloWisp, and it is not unkind."], ["halowisp", "What? WHAT? Say it!"]]},
+		{"kind": "cards", "id": "cards_2"},
+		{"kind": "scene", "id": "boss_before", "title": "The First Champion", "lines": [
+			["", "The First Champion waits alone in front of the gate."],
+			["first_champion", "The gate opens for a true light. Yours is borrowed."],
+			["halowisp", "Then I'll open it with yours. Borrowed from who, anyway?"],
+			["first_champion", "You truly do not know. Then this will be a fair duel."]
+		]},
+		{"kind": "fight", "id": "boss", "title": "First Champion", "encounter": "first_champion", "boss": true},
+		{"kind": "scene", "id": "boss_after", "title": "The Gate Stays Shut", "lines": [
+			["", "The First Champion kneels. The gate does not open."],
+			["halowisp", "Huh. I thought that would feel better."],
+			["", "He floats to the gate and knocks. Nothing."],
+			["", "Then something knocks back. Not from the gate. From under the platform."]
+		]},
+		{"kind": "ending", "id": "shut", "unless_notes": 3, "title": "The Gate Stays Shut", "lines": [
+			["", "The knocking stops. The gate stays shut. David carries a very quiet HaloWisp back down the stair."],
+			["halowisp", "We'll come back. When I know what I'm missing."],
+			["", "Somebody has been taking notes on the way up. Maybe Gwyn knows more."]
+		]}
+	]
+},
+{
+	"id": "under", "title": "Under the Doorstep", "place": "Under the gate", "element": "", "hidden": true, "needs_notes": 3,
+	"heroes": [], "deck": "HaloWisp Party",
+	"stops": [
+		{"kind": "scene", "id": "meet", "title": "The hands", "lines": [
+			["", "The knocking gets louder. Two hands as big as the platform grip its edges, and the white stone breaks."],
+			["", "David and HaloWisp fall onto the stairs underneath. The underside of heaven is all chains and hooks. On every hook there once hung a lamp."],
+			["", "Gwyn climbs down after them, with a book."],
+			["gwyn", "You should read this. It's a list of names."],
+			["halowisp", "I don't want to."],
+			["gwyn", "The last one isn't crossed out."],
+			["halowisp", "I said I don't want to."]
+		]},
+		{"kind": "scene", "id": "brothers", "title": "Imp Legion", "lines": [
+			["", "Imps pour down the chains. Every one of them wears a ring of tin that has gone dark."],
+			["imp", "Brother! You got so high. Did they open?"],
+			["halowisp", "I'm not your brother. I'm not. David, tell them."],
+			["", "David says nothing."]
+		]},
+		{"kind": "fight", "id": "first", "title": "Imp Legion", "encounter": "imp_legion"},
+		{"kind": "cards", "id": "cards_1", "from_heroes": true},
+		{"kind": "scene", "id": "camp", "title": "The last campfire", "lines": [
+			["", "The heroes who walked with them have followed them down. They build one more fire, on a stair under the sky."],
+			["", "HaloWisp takes off his halo himself, for the first time, and puts it down next to him."],
+			["halowisp", "It clanks. It always clanked. I just talked louder."],
+			["halowisp", "I think I'm an imp, David."]
+		]},
+		{"kind": "all_heroes", "id": "knew", "part": "knew"},
+		{"kind": "scene", "id": "camp_2", "title": "The last campfire", "lines": [
+			["halowisp", "You KNEW? All of you?"],
+			["halowisp", "And you carried me anyway."],
+			["", "Nobody says anything. Somebody puts another log on the fire."]
+		]},
+		{"kind": "side", "id": "hook", "title": "The Empty Hook", "grants": "",
+			"before": [["", "Between the hooks hangs one with a name scratched under it. His."]],
+			"encounter": "",
+			"after": [
+				["", "He touches it, and it comes back. Hands lighting him like a candle. A ring of tin, painted gold. A voice saying: go up, little lamp, and knock."],
+				["halowisp", "I wasn't thrown out of heaven. I was never in."],
+				["halowisp", "I'm not angry at them anymore. I know who I'm angry at."]]},
+		{"kind": "scene", "id": "boss_before", "title": "The Lamplighter", "lines": [
+			["", "Back up, onto what is left of the platform. The hands are still there. Behind the edge a head rises, bigger than the gate. Its eyes are two lamps."],
+			["lamplighter", "There's my little lamp. You found the door. Now knock."],
+			["halowisp", "I remember you now. You said they'd let me in."],
+			["lamplighter", "I said they'd open. I never said for you."],
+			["lamplighter", "Be angry, little lamp. Break it down. That is what I lit you for."],
+			["", "HaloWisp looks at the gate. Then at David, and at everyone who walked with him."],
+			["halowisp", "No. Get your own door."]
+		]},
+		{"kind": "fight", "id": "boss", "title": "The Lamplighter", "encounter": "", "boss": true},
+		{"kind": "scene", "id": "boss_after", "title": "No halo", "lines": [
+			["halowisp", "Perfect. No joke this time."],
+			["", "The hands let go. The Lamplighter falls back under the sky. The halo lies broken on the stone."],
+			["", "Next to it stands a small imp with two horns and a tail. He is still glowing. He does not pick the halo up."],
+			["", "The gate opens. The First Champion walks out, with the angels behind him."],
+			["first_champion", "The halo was false. We said so, and we were right."],
+			["halowisp", "Here it comes."],
+			["first_champion", "We were right about the halo. We were wrong about you. Come in."],
+			["halowisp", "I don't have one anymore."],
+			["first_champion", "We noticed. Come in anyway."]
+		]},
+		{"kind": "ending", "id": "goodbye", "title": "The Borrowed Halo", "lines": [
+			["halowisp", "You carried my grudge all the way up here, David. I'm leaving it with you. Throw it away for me."],
+			["halowisp", "Don't make it weird."],
+			["halowisp", "...Okay. Make it a little weird."],
+			["", "He goes in. He looks back once. The gate closes."],
+			["", "David and the heroes walk down the stair. Gwyn walks next to David and says nothing."],
+			["", "Much later, in the middle of some other fight, a voice comes down from very high up."],
+			["halowisp", "What, you thought I'd miss your fights? I have a window now."]
+		]}
+	]
+}
+],
+"heroes": {
+	"mosswarden": {"pitch": "Slow, warm, in no hurry.",
+		"meet": [["mosswarden", "Aye. A wee light. Mind the snail."], ["halowisp", "I am a celestial being."], ["mosswarden", "So is the snail, to the grass. I'll walk with you. The forest grows that way anyhow."]],
+		"ask": "They will come at us, aye. What do we do about it?",
+		"builds": [
+			{"id": "mosswarden_A", "label": "Let them hurt themselves.", "reply": [["halowisp", "So the plan is to stand there and let them punch thorns? I love it. It's petty."]]},
+			{"id": "mosswarden_B", "label": "Let them break on you.", "reply": [["mosswarden", "Aye. I've been a wall before. It suits me."], ["halowisp", "Good. I'll hide behind the wall."]]}],
+		"camp": [["mosswarden", "You glow nicely, wee light. Cold, though. Come nearer the fire."], ["halowisp", "Angels don't get cold."], ["mosswarden", "Then why are you shivering?"]],
+		"knew": "Aye. Since the snail."},
+	"sporeveil": {"pitch": "Sees spirits. Says little.",
+		"meet": [["sporeveil", "The dead are staring at you."], ["halowisp", "Because I'm holy. Obviously."], ["sporeveil", "No. They like you. They never like the holy ones."]],
+		"ask": "The dead are listening. What do I tell them?",
+		"builds": [
+			{"id": "sporeveil_A", "label": "Call all of them.", "reply": [["halowisp", "An army of ghosts. Finally, someone who takes revenge seriously."]]},
+			{"id": "sporeveil_B", "label": "Trade them for power.", "reply": [["sporeveil", "They agree. They want something back later."], ["halowisp", "Put it on David's bill."]]}],
+		"camp": [["sporeveil", "One spirit asks what you were before you gave light."], ["halowisp", "An angel. Tell it to mind its own grave."], ["sporeveil", "It says: before that."]],
+		"knew": "The dead told me on the first night."},
+	"bloom_engine": {"pitch": "A cheerful garden on legs.",
+		"meet": [["bloom_engine", "A little sun! Can I plant you? You'd grow so well."], ["halowisp", "I am not a seedling."], ["bloom_engine", "Everything is a seedling if you're patient!"]],
+		"ask": "I can grow anything! What should I grow?",
+		"builds": [
+			{"id": "bloom_engine_A", "label": "A garden that overflows.", "reply": [["halowisp", "More healing than anyone needs. Wasteful. I approve."]]},
+			{"id": "bloom_engine_B", "label": "One great tree.", "reply": [["bloom_engine", "The biggest one! It takes a while."], ["halowisp", "Everything takes a while with you people."]]}],
+		"camp": [["", "Bloom Engine has put HaloWisp in a flowerpot, with soil up to his chin. He lets it happen."], ["halowisp", "Tell no one."]],
+		"knew": "I watered you every day and you only got warmer!"},
+	"briarwyn": {"pitch": "A guard nobody stayed with.",
+		"meet": [["briarwyn", "You're loud for something that small."], ["halowisp", "I'm angry for something this small."], ["briarwyn", "I know the feeling. I'll cover you."]],
+		"ask": "I have arrows enough. How do you want them spent?",
+		"builds": [
+			{"id": "briarwyn_A", "label": "One arrow through all of them.", "reply": [["halowisp", "Through the whole row. Like a kebab. Yes."]]},
+			{"id": "briarwyn_B", "label": "One arrow, for the big one.", "reply": [["briarwyn", "Then I only need to aim once."], ["halowisp", "No pressure."]]}],
+		"camp": [["briarwyn", "Everyone I guarded walked away in the end."], ["halowisp", "I got thrown away. That's worse."], ["briarwyn", "You say it like it doesn't hurt. I say things like that too."]],
+		"knew": "I've guarded liars before. You were the worst at it."},
+	"cryo_frame": {"pitch": "A polite machine. Everything by plan.",
+		"meet": [["cryo_frame", "Travellers. This pass is closed. I will open it for you. Please wait."], ["halowisp", "How long?"], ["cryo_frame", "Patience is stored force."], ["halowisp", "Patience is losing slowly."]],
+		"ask": "Please select a procedure for hostile contact.",
+		"builds": [
+			{"id": "cryo_frame_A", "label": "Hold the wall, then drop it.", "reply": [["halowisp", "So we wait, and then we hit them with the waiting? Hm."]]},
+			{"id": "cryo_frame_B", "label": "Freeze them, then break them.", "reply": [["cryo_frame", "Acknowledged. Fragile targets are efficient targets."], ["halowisp", "See, THAT I understand."]]}],
+		"camp": [["cryo_frame", "I have measured your temperature. For safety."], ["halowisp", "And?"], ["cryo_frame", "...It is within safe limits. For you."]],
+		"knew": "Your temperature was not in my angel table. I kept the reading private."},
+	"raincaller": {"pitch": "Calm. Likes to tease.",
+		"meet": [["", "Raincaller lifts a hand. The rain falls harder, on HaloWisp only."], ["raincaller", "Angels don't steam."], ["halowisp", "This one does. Mind your own weather."]],
+		"ask": "The rain does what I ask. What shall I ask it?",
+		"builds": [
+			{"id": "raincaller_A", "label": "Let it pour harder every turn.", "reply": [["halowisp", "A flood. Slow, but it drowns everything. Fine."]]},
+			{"id": "raincaller_B", "label": "Slow them until they stop.", "reply": [["raincaller", "Cold fingers, then."], ["halowisp", "Keep them off me."]]}],
+		"camp": [["raincaller", "I'll stop the rain if you tell me why it hisses on you."], ["halowisp", "Because I'm hot. Angel hot."], ["raincaller", "Then it rains."]],
+		"knew": "Water never lies. I just liked hearing you argue with it."},
+	"hellcoil": {"pitch": "Fast, loud, always hungry.",
+		"meet": [["hellcoil", "Ha! A spark that walks. You're coming with me."], ["halowisp", "YOU are coming with ME."], ["hellcoil", "Same road, shorty. Keep up."]],
+		"ask": "I'm heating up. How do we do this?",
+		"builds": [
+			{"id": "hellcoil_A", "label": "Hit fast, count later.", "reply": [["halowisp", "How many was that? I lost count. Do it again."]]},
+			{"id": "hellcoil_B", "label": "Heat the blades first.", "reply": [["hellcoil", "Slow start, red finish."], ["halowisp", "I can wait. No I can't. Hurry."]]}],
+		"camp": [["hellcoil", "You laughed today. Real one. I heard it."], ["halowisp", "I coughed."], ["hellcoil", "Your hat fell off, shorty."], ["halowisp", "HALO."]],
+		"knew": "You bowed back to them once. We all saw."},
+	"pyroclast": {"pitch": "A fire robot that talks in capitals.",
+		"meet": [["pyroclast", "QUERY: small fire unit detected. GREETINGS, COLLEAGUE."], ["halowisp", "I am NOT a fire unit."], ["pyroclast", "NOTED. Filing under: DENIAL."]],
+		"ask": "SELECT METHOD. Both end in fire.",
+		"builds": [
+			{"id": "pyroclast_A", "label": "Burn them slowly, all the way up.", "reply": [["halowisp", "All the way to fifty? That's not a fight, that's cooking."]]},
+			{"id": "pyroclast_B", "label": "Break the gate with one blast.", "reply": [["pyroclast", "SIEGE MODE. Stand behind me."], ["halowisp", "Way ahead of you."]]}],
+		"camp": [["pyroclast", "QUERY: why does fire not hurt you, colleague?"], ["halowisp", "Divine protection."], ["pyroclast", "My sensors say: home advantage."]],
+		"knew": "CONFIRMED on day one. Filed under: COLLEAGUE."},
+	"wildspark": {"pitch": "Gives speeches. Means every word.",
+		"meet": [["wildspark", "A wronged soul marching on heaven! I will carry your banner!"], ["halowisp", "Finally, someone with the right attitude."], ["wildspark", "REVENGE! JUSTICE! GLORY!"], ["halowisp", "...Is he always like this?"]],
+		"ask": "Tell me how we charge, small commander!",
+		"builds": [
+			{"id": "wildspark_A", "label": "Raise the banner. Everyone charges.", "reply": [["halowisp", "Everybody angry at once. I trained you well."]]},
+			{"id": "wildspark_B", "label": "Fall, burn, rise again.", "reply": [["wildspark", "A phoenix does not fear the fall!"], ["halowisp", "I fell once. Zero stars."]]}],
+		"camp": [["wildspark", "Tomorrow we speak of your revenge again! I have a new speech."], ["halowisp", "Maybe a short one."], ["halowisp", "Huh. I used to want the long one."]],
+		"knew": "A banner does not ask what its bearer is!"},
+	"emberroot": {"pitch": "Burned a forest once. Still sorry.",
+		"meet": [["emberroot", "My crown never stops burning. Most small things keep away."], ["halowisp", "It's nice. Warm."], ["emberroot", "Strange little angel."]],
+		"ask": "I burned my own forest once. How shall I burn this time?",
+		"builds": [
+			{"id": "emberroot_A", "label": "Let the fire spread.", "reply": [["halowisp", "One spark, the whole row. Efficient."]]},
+			{"id": "emberroot_B", "label": "Bring water to the fire.", "reply": [["emberroot", "Steam. I have never tried to be gentle."], ["halowisp", "Don't start with me. I hiss."]]}],
+		"camp": [["emberroot", "Flowers grew where my forest burned. What you were is not what grows back."], ["halowisp", "Why are you telling me that?"], ["emberroot", "No reason. Keep it for later."]],
+		"knew": "I told you at the fire. What you were is not what grows back."},
+	"nullwing": {"pitch": "Silent. Only watches.",
+		"meet": [["", "Nullwing looks at HaloWisp. At the halo. At HaloWisp again. Says nothing."], ["halowisp", "What? Everyone has an opinion about it. What's yours?"], ["", "Nullwing shrugs and starts walking."], ["halowisp", "That's worse. That's so much worse."]],
+		"ask": "...",
+		"builds": [
+			{"id": "nullwing_A", "label": "Hunt the weakest first.", "reply": [["halowisp", "Pick on the small ones. As a small one: rude. Effective."]]},
+			{"id": "nullwing_B", "label": "Become the thing in the dark.", "reply": [["", "Nullwing nods once and is gone."], ["halowisp", "Where did... oh. Behind them. Nice."]]}],
+		"camp": [["", "Nullwing points at the side road HaloWisp keeps staring at, and raises one eyebrow."], ["halowisp", "I don't know how I know. Stop asking."], ["", "Nullwing had not asked."]],
+		"knew": "..."},
+	"gloomorchid": {"pitch": "Elegant and poisonous.",
+		"meet": [["gloomorchid", "Well, well. What a bright little thing in my dark garden."], ["halowisp", "I'm b-busy. I have a revenge."], ["gloomorchid", "He stutters. Adorable. I'm keeping him."]],
+		"ask": "I have two ways to say goodbye, darling. Which one?",
+		"builds": [
+			{"id": "gloomorchid_A", "label": "Make all of them sick.", "reply": [["halowisp", "Nobody heals. Everybody suffers. You'd do well in heaven's complaints office."]]},
+			{"id": "gloomorchid_B", "label": "One kiss, for the last one standing.", "reply": [["gloomorchid", "I do love a finale."], ["halowisp", "Don't look at me when you say that."]]}],
+		"camp": [["gloomorchid", "You know these roads, darling. Old lover down here?"], ["halowisp", "I'm an angel. We don't. I think."], ["gloomorchid", "You think a great deal for someone so sure."]],
+		"knew": "Darling, an angel would never have blushed like that."},
+	"gravemind_unit": {"pitch": "A machine that remembers the dead.",
+		"meet": [["gravemind_unit", "Scanning. Light source: one. Origin: unknown."], ["halowisp", "Origin: heaven. Write it down."], ["gravemind_unit", "Entry saved as: claimed."]],
+		"ask": "Two protocols remain. Choose.",
+		"builds": [
+			{"id": "gravemind_unit_A", "label": "Kill them twice.", "reply": [["halowisp", "Once for the fight and once to be sure. Thorough."]]},
+			{"id": "gravemind_unit_B", "label": "Pay in blood.", "reply": [["gravemind_unit", "Cost accepted. Payment: David."], ["halowisp", "He's fine with it. You're fine with it."]]}],
+		"camp": [["gravemind_unit", "Question. What were you before you gave light?"], ["halowisp", "Nice fire tonight. Very orange."], ["gravemind_unit", "Entry saved as: subject changed."]],
+		"knew": "Origin was never unknown. I marked it: not ready."},
+	"voltstrider": {"pitch": "Cannot stand still.",
+		"meet": [["voltstrider", "Race you to the top!"], ["halowisp", "You're on."], ["", "Voltstrider wins by a whole cloud."], ["halowisp", "Again. I slipped. Again!"]],
+		"ask": "Quick quick quick. How are we playing this?",
+		"builds": [
+			{"id": "voltstrider_A", "label": "Play everything at once.", "reply": [["halowisp", "All of it! In one turn! Why did nobody tell me fights could be fun?"]]},
+			{"id": "voltstrider_B", "label": "Never stand still.", "reply": [["voltstrider", "Can't hit what isn't there!"], ["halowisp", "I'm getting dizzy. I love it."]]}],
+		"camp": [["voltstrider", "Real gold doesn't clank, you know."], ["halowisp", "Race you to that cloud."], ["", "Voltstrider lets him win this one."]],
+		"knew": "Knew it when it clanked. Didn't care. You're fast."},
+	"stormpiercer": {"pitch": "Sharp eyes, few words.",
+		"meet": [["", "An arrow whistles past and knocks the halo off HaloWisp's head. Stormpiercer catches it, looks at it, and hands it back without a word."], ["halowisp", "Thank you. You saw nothing."], ["stormpiercer", "I see everything. I say little."]],
+		"ask": "The wind is turning. Your call.",
+		"builds": [
+			{"id": "stormpiercer_A", "label": "Shoot faster.", "reply": [["halowisp", "More arrows than sky. That's the spirit."]]},
+			{"id": "stormpiercer_B", "label": "Wait for the eye of the storm.", "reply": [["stormpiercer", "One moment. Then all of it."], ["halowisp", "Waiting again. At least this time there's thunder."]]}],
+		"camp": [["stormpiercer", "It's light, your ring. Lighter than it looks."], ["halowisp", "It's heavy with holiness."], ["stormpiercer", "If you say so."]],
+		"knew": "I held it in my hand. Tin. I gave it back because you wanted it."},
+	"titan_relay": {"pitch": "A giant of few words.",
+		"meet": [["", "A huge hand picks HaloWisp up and sets him on a shoulder as wide as a roof."], ["halowisp", "I didn't ask for this."], ["titan_relay", "No."], ["halowisp", "...The view is good, though."]],
+		"ask": "Tell me where to stand.",
+		"builds": [
+			{"id": "titan_relay_A", "label": "Everything on you.", "reply": [["halowisp", "One giant. All the cards. I'm on the shoulder, so technically it's me."]]},
+			{"id": "titan_relay_B", "label": "Pass the current along.", "reply": [["titan_relay", "Then I carry it to the others."], ["halowisp", "Share. Ugh. Fine."]]}],
+		"camp": [["halowisp", "You never asked why they threw me out."], ["titan_relay", "You're on my shoulder. That's enough."], ["halowisp", "...Okay."]],
+		"knew": "Didn't matter then. Doesn't now."},
+	"solpetal": {"pitch": "Proud. Sings. Means all of it.",
+		"meet": [["solpetal", "Little light! The dawn greets you with an open heart!"], ["halowisp", "Ugh. Sincere. Stand back, I get a rash."], ["solpetal", "I will sing for you until you believe it."], ["halowisp", "Please don't."]],
+		"ask": "The dawn has two songs. Which shall I sing?",
+		"builds": [
+			{"id": "solpetal_A", "label": "Heal, then ring the bell.", "reply": [["halowisp", "All that healing, and then a bell that hits like a wall. Okay, that one's good."]]},
+			{"id": "solpetal_B", "label": "Stand proud and take it.", "reply": [["solpetal", "Pride is a shield!"], ["halowisp", "Pride is all I've got. Let's go."]]}],
+		"camp": [["solpetal", "You pretend very hard, little light. It must be tiring."], ["halowisp", "I'm not pretending. I'm a saint. Look at my face."], ["solpetal", "I am looking. I like the other one better."]],
+		"knew": "I sang for you anyway. I would again."},
+	"lumenleaf": {"pitch": "Curious. Asks too much.",
+		"meet": [["lumenleaf", "Ooh, a halo! Can I shine on it? What's it made of? Why is it quiet?"], ["halowisp", "No. Holiness. It's shy."], ["lumenleaf", "Halos aren't shy."]],
+		"ask": "I have so much light! Where do you want it?",
+		"builds": [
+			{"id": "lumenleaf_A", "label": "One beam, as big as it gets.", "reply": [["halowisp", "From orbit. On one guy. That's the correct amount of revenge."]]},
+			{"id": "lumenleaf_B", "label": "Make everyone stronger.", "reply": [["lumenleaf", "A choir! Everyone gets a part!"], ["halowisp", "I don't sing. I supervise."]]}],
+		"camp": [["lumenleaf", "Your shadow has little points on top. Did you know?"], ["halowisp", "That's the halo. From the side."], ["lumenleaf", "There are two."]],
+		"knew": "I saw the shadow! I just didn't want to be rude twice."},
+	"aegis_01": {"pitch": "Guarded the gate once. Sent away too.",
+		"meet": [["aegis_01", "I stood at this gate for a long time. Then they told me to go."], ["halowisp", "They do that."], ["aegis_01", "Yes. I will walk you to it anyway."]],
+		"ask": "Old orders, two of them. Which do I follow?",
+		"builds": [
+			{"id": "aegis_01_A", "label": "Shield up, then swing it.", "reply": [["halowisp", "Hit them with the door they slammed on you. Poetic."]]},
+			{"id": "aegis_01_B", "label": "Blind them, then judge them.", "reply": [["aegis_01", "Judgement. I remember how."], ["halowisp", "Save some for upstairs."]]}],
+		"camp": [["aegis_01", "When they sent me off, I thought I was broken. I was only not what they ordered."], ["halowisp", "And then?"], ["aegis_01", "Then I found other things to guard."]],
+		"knew": "I know the look of something sent away. It was never about the ring."}
+}
+}

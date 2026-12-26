@@ -297,6 +297,8 @@ func _initialize() -> void:
 	if _mine(): _group("save").test_card_locks()
 	if _mine(): _group("save").test_shelved_cards()
 	if _mine(): _group("save").test_missing_content()
+	if _mine(): load("res://tests/adventure_tests.gd").new(self).run() # adventure
+	if _mine(): await load("res://tests/adventure_ui_tests.gd").new(self).run() # adventure ui
 	if _mine(): _balance_report()
 	print("\n%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)

@@ -14,6 +14,7 @@ const SCREENS := {
 	"rewards": "res://scenes/screens/rewards.tscn",
 	"shop": "res://scenes/screens/shop.tscn",
 	"result": "res://scenes/screens/result.tscn",
+	"adventure": "res://scenes/screens/adventure.tscn",
 }
 
 var _current: Node
