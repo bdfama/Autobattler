@@ -183,6 +183,7 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/block_turns_tests.gd").new(self).run() # block_turns
 	if _mine(): load("res://tests/blow_limit_tests.gd").new(self).run() # blow_limit
 	if _mine(): await preload("res://tests/enemy_plan_tests.gd").new(self).run() # enemy_plans
+	if _mine(): preload("res://tests/back_row_tests.gd").new(self).run() # back_row
 	if _mine(): load("res://tests/cleric_enemy_tests.gd").new(self).run() # cleric: enemy heals and cleanses
 	if _mine(): load("res://tests/call_tests.gd").new(self).run() # call_tests: enemies that call more enemies
 	if _mine(): await load("res://tests/call_ui_tests.gd").new(self).run() # call_ui: their tokens in the battle

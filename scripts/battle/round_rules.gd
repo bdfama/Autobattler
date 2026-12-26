@@ -144,7 +144,9 @@ func _spawn(sim: BattleSim, encounter: EncounterData) -> Array[BattleUnit]:
 	for slot: EncounterSlot in slots:
 		var cell := slot.cell
 		if taken.has(cell) or not sim.layout.has_cell(cell):
-			cell = sim.layout.nearest_free(cell, reserved, 0, BattleSim.BOARD_HEIGHT - 1)
+			cell = sim.layout.nearest_free(slot.cell, reserved, 0, FightSetup.last_row(slot.unit))
+			if not sim.layout.has_cell(cell):
+				cell = sim.layout.nearest_free(slot.cell, reserved, 0, BattleSim.BOARD_HEIGHT - 1)
 			reserved[cell] = true
 		taken[cell] = true
 		var level := slot.level if encounter.rule == null else mini(slot.level, sim.world)
