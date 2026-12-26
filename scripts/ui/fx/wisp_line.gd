@@ -19,8 +19,6 @@ var line := ""
 var lasts := SECONDS
 var say_at := SAY
 var gone := GONE
-## While it says true he is not seen (a panel is open); the time runs on.
-var covered := Callable()
 var _figure: HaloWispFigure
 var _text: PixelLine
 var _line_rect := Rect2()
@@ -67,7 +65,6 @@ func advance(delta: float) -> void:
 	if time >= lasts:
 		queue_free()
 		return
-	visible = not (covered.is_valid() and covered.call())
 	_figure.advance(delta)
 	if time - delta < 0.8 and time >= 0.8:
 		_figure.cast()

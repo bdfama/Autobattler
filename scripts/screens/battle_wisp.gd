@@ -5,12 +5,9 @@ extends Node
 ## battle screen with its own real time; nothing in the fight waits for it.
 
 const WispCardFx := preload("res://scripts/ui/fx/wisp_card_fx.gd")
-const STAGE := "res://scripts/ui/wisp_stage.gd"
-const GROUP := &"wisp_show"
+const GROUP := WispStage.SHOW_GROUP
 ## A show that waited longer than this is not given.
 const MOST_WAIT := 6.0
-## Other things HaloWisp does on this screen.
-const OTHERS: Array[String] = ["PerfectFx*", "CheerFx*", "DetonateSayFx*", "WorldEndFx*"]
 
 var screen: BattleScreen
 ## The drunk one while turns are left (on the stage or small), else null.
@@ -96,14 +93,7 @@ func clear() -> void:
 func is_clear() -> bool:
 	if not _shows().is_empty():
 		return false
-	if ResourceLoader.exists(STAGE):
-		return load(STAGE).is_clear(screen)
-	if screen._info != null or screen._popup_open() or screen._team.selected != null or screen._brewing \
-			or (screen._ultimate != null and screen._ultimate.active()) or is_instance_valid(screen._recipe_fx) \
-			or screen.get_node_or_null("VictoryPanel") != null:
-		return false
-	return OTHERS.all(func(pattern: String) -> bool:
-		return screen.find_children(pattern, "", false, false).is_empty())
+	return WispStage.is_clear(screen)
 
 
 static func _live(fx: Variant) -> bool:

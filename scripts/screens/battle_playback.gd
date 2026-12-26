@@ -636,25 +636,19 @@ func _show_world_end(event: Dictionary, rest: Array[Dictionary]) -> void:
 	screen.add_child(halo)
 
 
-## HaloWisp says PERFECT!; a new one replaces the old one and nothing waits for it.
+## HaloWisp says PERFECT!, when WispStage lets him.
 func show_perfect(target: String) -> void:
-	var unit := screen.sim.find_unit(target)
-	for old in screen.find_children("PerfectFx*", "", false, false) + screen.find_children("CheerFx*", "", false, false):
-		old.free()
-	screen.add_child(PerfectFx.new(-1, "", unit != null and not unit.is_alive()))
-	_sound("recipe_perfect")
+	screen._wisp.request(WispStage.Kind.PERFECT, func() -> Node:
+		var unit := screen.sim.find_unit(target)
+		_sound("recipe_perfect")
+		return PerfectFx.new(-1, "", unit != null and not unit.is_alive()))
 
 
-## HaloWisp flies by with a kind word; not while he says PERFECT!.
+## HaloWisp flies by with a kind word, when WispStage lets him.
 func show_cheer() -> void:
-	if not screen.find_children("PerfectFx*", "", false, false).is_empty():
-		return
-	for old in screen.find_children("CheerFx*", "", false, false):
-		old.free()
-	var cheer := CheerFx.new(RunState.player_class != null and RunState.player_class.id == &"warrior")
-	cheer.covered = func() -> bool: return screen._info != null or screen._popup_open()
-	screen.add_child(cheer)
-	_sound("recipe_perfect", -6.0)
+	screen._wisp.request(WispStage.Kind.CHEER, func() -> Node:
+		_sound("recipe_perfect", -6.0)
+		return CheerFx.new(RunState.player_class != null and RunState.player_class.id == &"warrior"))
 
 
 ## An element broke loose: banner and a picture on every target; nothing waits for it.

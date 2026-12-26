@@ -13,14 +13,17 @@
   `scripts/dev/fx_list_cli.gd`. Effects that no content names (`other/`, `zone/`) are added by hand. A merge conflict in
   `docs/effects.md`: run the CLI again. Pictures of the effects, for before and after: `scripts/dev/fx_film.gd`.
 
+## When HaloWisp comes in a fight
+`ui/wisp_stage.gd` (`WispStage`): PERFECT, cheer and Detonate line wait for an empty screen, one per fight, he leaves when a popup, panel or show opens (group `wisp_show` for Legendary cards); Elite and boss fights only PERFECT; none in the tutorial; WISPHALO is not bound by it. Tests `tests/wisp_stage_tests.gd`.
+
 ## PERFECT
 `fx/perfect_fx.gd` (dummy, event `perfect`): HaloWisp says PERFECT!, one of seven looks (`perfect_looks.gd`, pixels in `perfect_letters.gd`) with a line from `ui/perfect_lines.gd`, never the same twice in a row; a dead target gets none that says it still stands (`PerfectLines.fitting`). Real time, holds nothing, none in skipped fights; tests `tests/perfect_fx_tests.gd`.
 
 ## Cheer
-`fx/cheer_fx.gd` (dummy, event `big_play`): HaloWisp flies by with a kind line (`ui/cheer_lines.gd`, David's own only for the warrior), never beside PERFECT, hidden under panels; the line leaves like one of PERFECT's (`fx/pixel_line.gd` draws both).
+`fx/cheer_fx.gd` (dummy, event `big_play`): HaloWisp flies by with a kind line (`ui/cheer_lines.gd`, David's own only for the warrior); the line leaves like one of PERFECT's (`fx/pixel_line.gd` draws both).
 Real time, holds nothing, none in skipped fights; after an ultimate it waits for the end; tests `tests/cheer_fx_tests.gd`.
-`fx/detonate_say_fx.gd` (dummy): HaloWisp says what a Detonate did (first 3 of a run in full, then a shout for the first of a fight or a new best), texts in `ui/detonate_lines.gd`, facts in `ui/detonate_facts.gd`; shares flight and line with the cheer (`fx/wisp_line.gd`).
-Heard from the sim events (`hear`), with Endless Fuse from its relic flash; silent beside PERFECT or a cheer, in ultimates, recipes and skipped fights; tests `tests/detonate_say_tests.gd`.
+`fx/detonate_say_fx.gd` (dummy): HaloWisp says what a Detonate did (in full until shown 3 times in a run, then a shout for the first of a fight or a new best), texts in `ui/detonate_lines.gd`, facts in `ui/detonate_facts.gd`; shares flight and line with the cheer (`fx/wisp_line.gd`).
+Heard from the sim events (`hear`), with Endless Fuse from its relic flash; silent in ultimates, recipes and skipped fights; tests `tests/detonate_say_tests.gd`.
 
 ## HaloWisp Legendary cards
 `fx/wisp_card_fx.gd` (dummy, event `halowisp`): the four shows; `screens/battle_wisp.gd` (`BattleWisp`) queues them until the stage is clear (`WispStage` when it exists), drops one that waited 6 s, keeps the small drunk one beside David while turns are left and puts the heart (`UnitToken.set_charmed`) on the charmed mob. Big shows are in group `wisp_show`; `wisp_speaks` waits for them. Nothing in the fight waits, none in skipped fights. Deck events `hand_costs` / `fill_bridges` go through `FightDeck.wisp_event`. Tests `tests/wisp_card_fx_tests.gd`.
