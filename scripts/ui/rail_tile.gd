@@ -198,10 +198,6 @@ func _set_gold(gold: bool) -> void:
 	queue_redraw()
 
 
-func is_gold() -> bool:
-	return _gold
-
-
 func _draw() -> void:
 	draw_style_box(UiKit.panel_style(UiKit.INSET, UiKit.TRIM, 2).picture("bar_gold" if _gold else "bar"),
 		Rect2(Vector2.ZERO, size))

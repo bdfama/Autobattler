@@ -313,21 +313,6 @@ static func kind_color(kind: CardData.Kind) -> Color:
 	return KIND_COLORS.get(kind, STONE)
 
 
-## Card frame: dark body in the type color, border in the type color itself.
-static func card_style(kind: CardData.Kind, border_width: int = 4) -> PixelFrame:
-	var color := kind_color(kind)
-	return panel_style(color.darkened(0.6), color, border_width)
-
-
-## Button styled in the relic color.
-static func relic_button(text: String, on_pressed: Callable, min_width: int = 260) -> Button:
-	var b := button(text, on_pressed, min_width)
-	b.add_theme_stylebox_override("normal", panel_style(RELIC_COLOR.darkened(0.55), RELIC_COLOR, 2))
-	b.add_theme_stylebox_override("hover", panel_style(RELIC_COLOR.darkened(0.35), RELIC_COLOR, 3))
-	b.add_theme_stylebox_override("disabled", panel_style(RELIC_COLOR.darkened(0.75), RELIC_COLOR.darkened(0.5), 1))
-	return b
-
-
 ## The relic's own picture, or its first letter if it has none.
 static func relic_icon(relic: RelicData, side: int = 32) -> Control:
 	if relic.art == null:
@@ -349,76 +334,12 @@ static func relic_icon(relic: RelicData, side: int = 32) -> Control:
 	return picture
 
 
-## Big button to take or buy a relic: icon, name and the full text of what it does.
-## `price` adds a coin with the price, `note` a word after the name.
-static func relic_card(relic: RelicData, on_pressed: Callable, note: String = "", width: int = 280, price: int = 0) -> Button:
-	var b := relic_button("", on_pressed, width)
-	var graded := has_rarity(relic)
-	var rarity := rarity_color(relic.rarity) if graded else GOLD
-	b.add_theme_stylebox_override("normal", panel_style(RELIC_COLOR.darkened(0.65), rarity, 3))
-	b.add_theme_stylebox_override("hover", panel_style(RELIC_COLOR.darkened(0.45), rarity, 4))
-	b.add_theme_stylebox_override("disabled", panel_style(RELIC_COLOR.darkened(0.8), rarity.darkened(0.45), 2))
-	var row := HBoxContainer.new()
-	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 16)
-	row.add_theme_constant_override("separation", 12)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.add_child(row)
-	var picture := VBoxContainer.new()
-	picture.alignment = BoxContainer.ALIGNMENT_CENTER
-	picture.add_theme_constant_override("separation", 1)
-	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(picture)
-	var icon_box := relic_icon(relic, 64)
-	picture.add_child(icon_box)
-	if graded: # Gem on the icon and the word below it, so the text column stays as it was.
-		var gem := rarity_gem(relic.rarity, 22)
-		gem.position = Vector2(-7, -7)
-		icon_box.add_child(gem)
-		var word := small_label(CardData.rarity_name(relic.rarity), 13, rarity)
-		word.name = "RarityName"
-		word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		word.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		fit_label(word, 64, 11)
-		picture.add_child(word)
-	var texts := VBoxContainer.new()
-	texts.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	texts.alignment = BoxContainer.ALIGNMENT_CENTER
-	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	texts.add_theme_constant_override("separation", 0)
-	row.add_child(texts)
-	var top := HBoxContainer.new()
-	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top.add_theme_constant_override("separation", 12)
-	texts.add_child(top)
-	top.add_child(heading(relic.display_name, 17, rarity))
-	if note != "":
-		top.add_child(label(note, 15, MUTED))
-	if price > 0:
-		top.add_child(stat("coin", str(price), 17, COIN_COLOR))
-	b.tooltip_text = relic.build_description()
-	texts.add_child(RulesText.create(relic.build_description(), CardData.Element.NEUTRAL, width - 108, 15))
-	# Buttons don't grow with their children, so follow the text's height.
-	var fit := func() -> void: b.custom_minimum_size.y = maxf(row.get_combined_minimum_size().y + 32, 96)
-	row.minimum_size_changed.connect(fit)
-	fit.call()
-	return b
-
-
 ## A whole number with thousands separators: 12,340.
 static func number(value: int) -> String:
 	var digits := str(absi(value))
 	for at in range(digits.length() - 3, 0, -3):
 		digits = digits.insert(at, ",")
 	return "-" + digits if value < 0 else digits
-
-
-static func combo_type_color(type: CardData.ComboType) -> Color:
-	match type:
-		CardData.ComboType.BRIDGE:
-			return Color("9fd8ff")
-		CardData.ComboType.DETONATE:
-			return Color("ff9a5c")
-	return Color("ffe38a")
 
 
 static func element_color(element: CardData.Element) -> Color:

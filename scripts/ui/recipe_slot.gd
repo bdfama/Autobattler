@@ -11,8 +11,6 @@ signal take_requested(index: int)
 ## A filled place was dragged onto another one.
 signal move_requested(from: int, to: int)
 signal brew_requested
-## The book was opened from the slot's "Recipes" button.
-signal book_opened(view: RecipeBookView)
 
 const SIZE := Vector2(340, 170)
 const CELL := Vector2(58, 58)
@@ -56,7 +54,6 @@ func setup(rules: RecipeRules, book: RecipeBook) -> RecipeSlot:
 	button.position = Vector2(232, 7)
 	button.custom_minimum_size = Vector2(96, 26)
 	button.size = button.custom_minimum_size
-	button.opened.connect(func(view: RecipeBookView) -> void: book_opened.emit(view))
 	add_child(button)
 	_brew_button = _make_brew_button()
 	add_child(_brew_button)
@@ -120,10 +117,6 @@ func cancel_drag() -> void:
 	if _ghost != null:
 		_ghost.queue_free()
 		_ghost = null
-
-
-func is_dragging_place() -> bool:
-	return _ghost != null
 
 
 func _input(event: InputEvent) -> void:

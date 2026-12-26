@@ -41,7 +41,6 @@ var look: CardLook
 var _k: float = 1.0
 var _frame: Texture2D
 var _glow: Control
-var _glow_color := Color.WHITE
 var _glow_strength: float = 0.0
 var _glow_spread: float = 1.0
 var _strip: PanelContainer
@@ -134,7 +133,6 @@ func show_strip(on: bool) -> void:
 ## A glow around the frame; strength 0 to 1, 0 = none. `spread` widens it.
 func set_glow(color: Color, strength: float, spread: float = 1.0) -> void:
 	_glow_spread = spread
-	_glow_color = color
 	_glow_strength = clampf(strength, 0.0, 1.0)
 	var shaded := _glow.material as ShaderMaterial
 	shaded.set_shader_parameter("tint", Color(color, 0.22 * _glow_strength))

@@ -1,7 +1,6 @@
 extends Node
 ## Meta progression that survives between runs: gems, unlocked cards, saved deck, stats.
 
-signal gems_changed(gems: int)
 signal locks_changed
 signal achievement_earned(id: StringName)
 
@@ -172,7 +171,6 @@ func try_unlock(card: CardData) -> bool:
 		return false
 	gems -= card.unlock_cost_gems
 	unlocked_cards.append(String(card.id))
-	gems_changed.emit(gems)
 	save_game()
 	return true
 
@@ -323,7 +321,6 @@ func set_card_look(class_id: StringName, look_id: StringName) -> void:
 
 func add_gems(amount: int) -> void:
 	gems += amount
-	gems_changed.emit(gems)
 	save_game()
 
 

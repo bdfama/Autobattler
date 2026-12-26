@@ -3,7 +3,6 @@ extends Control
 ## Full-screen overlay that shows the run deck. Used to view, remove or upgrade a card.
 
 signal picked(card: CardInstance)
-signal cancelled
 
 enum Mode { VIEW, REMOVE, UPGRADE }
 
@@ -56,7 +55,6 @@ func setup(p_mode: Mode, title_text: String) -> DeckPicker:
 
 
 func close_picker() -> void:
-	cancelled.emit()
 	queue_free()
 
 

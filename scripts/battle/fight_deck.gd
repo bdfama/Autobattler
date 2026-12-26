@@ -199,11 +199,6 @@ func _bury() -> void:
 				_buried.append(card)
 
 
-func throw_away(card: CardInstance) -> void:
-	if take(card):
-		put_away(card)
-
-
 func add_energy(amount: int) -> void:
 	energy = clampi(energy + amount, 0, rules.max_energy)
 

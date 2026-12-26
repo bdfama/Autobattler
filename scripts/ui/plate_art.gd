@@ -51,10 +51,6 @@ func hide_hand() -> void:
 	_hand.visible = false
 
 
-func hand_text() -> String:
-	return _hand.text
-
-
 func _draw() -> void:
 	draw_texture(ART, Vector2.ZERO)
 

@@ -3,8 +3,6 @@ extends Button
 ## "Recipes": only there once the book is open (something found or hinted), glows while it holds
 ## something new, and opens the RecipeBookView over `host` (else its parent's screen).
 
-signal opened(view: RecipeBookView)
-
 var host: Control
 var _time := 0.0
 
@@ -37,7 +35,6 @@ func open() -> RecipeBookView:
 	var over := host if host != null else get_parent() as Control
 	var view := RecipeBookView.open(over)
 	view.tree_exited.connect(queue_redraw)
-	opened.emit(view)
 	return view
 
 

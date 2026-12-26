@@ -961,10 +961,6 @@ func is_reacting() -> bool:
 	return _reacting
 
 
-func is_magic() -> bool:
-	return _magic
-
-
 ## Damage, healing, block and status amounts while a reaction resolves.
 func _scaled(amount: int) -> int:
 	if _repeat_factor != 1.0 and amount > 0:
