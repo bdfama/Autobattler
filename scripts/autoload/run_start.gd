@@ -54,9 +54,6 @@ static func start_run(run: Node, p_class: PlayerClassData, p_seed: int = 0, p_de
 	run.found_cards.clear()
 	run.world_unlocks.clear()
 	run.spare_finds.clear()
-	run.afflictions.clear()
-	run.blessings.clear()
-	run.last_curse_text = ""
 	run.pending_level_ups.clear()
 	run._acquired_heroes.clear()
 	run._granted.clear()

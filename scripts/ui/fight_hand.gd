@@ -87,10 +87,6 @@ func card_for_unit(unit: BattleUnit) -> HandCard:
 	return null
 
 
-func by_key(key: String) -> HandCard:
-	return _cards.get(key)
-
-
 ## True on a visible card.
 func covers(point: Vector2) -> bool:
 	if not is_visible_in_tree():

@@ -41,7 +41,6 @@ func run() -> void:
 	await _test_eternal_news()
 	await _test_eternal_off()
 	await _test_boss()
-	await _test_curses()
 	bus.screen_requested.disconnect(listen)
 	state.end_run(false)
 
@@ -485,15 +484,11 @@ func _test_eternal_off() -> void:
 		state.last_off = PackedStringArray()
 
 
-## The most on screen at once: a world's last boss of the Mage with 3 curses, and an elite with a fallen hero.
+## The most on screen at once: a world's last boss of the Mage, and an elite with a fallen hero.
 func _test_fullest() -> void:
 	var screen := await _win(MapNode.Type.BOSS, &"mage")
 	await _settle_all(screen, false)
 	screen = await _to_shop(screen)
-	var curses: Array = db.library.afflictions.values()
-	for i in 3:
-		state.afflictions.append(curses[i])
-	state.last_curse_text = "The Epic cursed your deck: Heavy Burden"
 	screen._message = "Healed: your HP 40 > 90"
 	screen._build()
 	await _frames()
@@ -557,22 +552,3 @@ func _test_boss() -> void:
 	leave.pressed.emit()
 	t.check(state.act == act + 1 and not state.pending_next_act and _went == ["map"], "shop ui: leaving starts the next world")
 	await _close(screen)
-
-
-func _test_curses() -> void:
-	_start()
-	var curses: Array = db.library.afflictions.values()
-	for i in 3:
-		state.afflictions.append(curses[i])
-	state.current_node = _node_of(MapNode.Type.BOSS)
-	state.pending_next_act = true
-	var screen := await _open(SHOP)
-	await t.process_frame
-	var last := 0.0
-	var bar: Array = ["Reroll", "Lock", "Cleanse_0", "Cleanse_1", "Cleanse_2", "Leave"]
-	for name: String in bar:
-		var rect := _button(screen, name).get_global_rect()
-		t.check(rect.position.x >= last and rect.end.x <= 1280.0 and rect.end.y <= 720.0, "shop ui: %s has room %s" % [name, rect])
-		last = rect.end.x
-	await _close(screen)
-	state.pending_next_act = false

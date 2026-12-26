@@ -349,8 +349,6 @@ const LATE_CONTENT_FLOOR := 2
 @export var remove_price: int = 40
 ## Shop service: swap a SKILL or PASSIVE of a hero for another (Retrain).
 @export var retrain_price: int = 20
-## Shop price to cleanse one affliction (curse from an elite).
-@export var cleanse_price: int = 60
 ## Shop price to upgrade one spell (all copies) from level 1, 2, 3; the last one goes for all later levels.
 @export var upgrade_spell_prices: Array[int] = [50, 70, 90]
 ## Price of a relic in the shop, per rarity.

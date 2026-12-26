@@ -4,6 +4,8 @@
 
 ## Classes that place no heroes or merge spells (the Mage; `PlayerClassData.places_heroes`, `merges_spells`)
 - `heroes()` = real heroes, `totems()`, `board_pieces()` = what may stand on the board, `bench()` = those not placed. Totems level by copies without a perk, have no origin and hold no gear.
+- A totem is a HERO card whose unit has `totem`, `totem_rule` and `totem_values` (+ `<key>_up` per level; rules in `TotemRules`): a copy levels it, placing it costs energy.
+- Merged spells (`CardData.merge_of`, one resource per pair, no file): both effects, the dearest cost, one level above the highest; halves of the same element deal more (`SAME_ELEMENT_MERGE_BONUS`), others set off their combo. Details: `run-merges.md`.
 - Heroes of such a class are `offstage`: no gear, wounds or merging. `companions()` (max `companion_limit()`, `set_companion`) lend their skills; new ones join while there is room, `start_next_act` fills up. `settle_class()` converts old saves.
 - Offers go through `_offer_pool()` / `_suits()`: class, `min_act`, and for such a class no `CardData.only_buffs_hero_attacks()`, relics for heroes. A hero offer is a totem at `totem_offer_share` (`RunOffers.hero_offers`; the shop has both kinds).
 - First three bosses: `totem_offer` / `take_totem_offer(index)`.

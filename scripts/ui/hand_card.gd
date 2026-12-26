@@ -18,7 +18,6 @@ const HOT_COLOR := Color("ffb627")
 const HOT_FACE := Color(1.22, 1.16, 1.04)
 const HOT_SECONDS := 1.1 ## One pulse.
 const CALM_GLOW := 0.45 ## A Detonate under HOT_MULT.
-const GAIN_COLOR := Color("ffd23c")
 const STRIP_BREAK := Color("b3301c")
 const STRIP_BRIDGE := Color("0f6b5d")
 const SHORT_COLOR := Color("ff3b30")

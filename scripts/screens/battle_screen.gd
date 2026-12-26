@@ -1259,13 +1259,6 @@ func _nothing_left() -> bool:
 	return sim.nothing_left_to_do(deck.all_cards())
 
 
-func _is_player_unit(unit_id: String) -> bool:
-	if unit_id == "player":
-		return true
-	var unit := sim.find_unit(unit_id) if sim != null else null
-	return unit != null and unit.team == BattleSim.Team.PLAYER
-
-
 # ---------------------------------------------------------------- spell effects
 
 
