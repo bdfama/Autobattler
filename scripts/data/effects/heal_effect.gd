@@ -46,10 +46,20 @@ func covers_player() -> bool:
 
 
 func describe(level: int) -> String:
-	return describe_in(level, false)
+	return _text(level, false)
 
 
+## Only cards use this: a heal for one hero can also go on David (DavidHeal).
 func describe_in(level: int, circle: bool) -> String:
+	var text := _text(level, circle)
+	if not DavidHeal.is_one_hero_heal(self):
+		return text
+	var who := PlayerClassData.you_name()
+	var suffix := circle_suffix() if circle else target_suffix()
+	return text.replace(suffix, "%s or %s" % [suffix, "you" if who == "You" else who])
+
+
+func _text(level: int, circle: bool) -> String:
 	var text := "Heal %d%s" % [shown(get_amount(level)), circle_suffix() if circle else target_suffix()]
 	if not circle and HealRules.reaches_you(self):
 		text += HealRules.and_you()

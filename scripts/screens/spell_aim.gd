@@ -174,7 +174,7 @@ func _click(pressed: bool) -> void:
 	if pressed and tile != null and tile != skill and not tile_valid(tile):
 		get_viewport().set_input_as_handled()
 		return
-	var usable := _focus_at(_point) != null if _wants_target() else _on_field(_point)
+	var usable := _focus_at(_point) != null if _wants_target() else _on_field(_point) or _on_david(_point)
 	if pressed:
 		if usable:
 			_armed = true
@@ -198,6 +198,10 @@ func _drop() -> void:
 		if focus == null:
 			cancel()
 			return
+	elif _on_david(_point):
+		cancel()
+		cast_requested.emit(dropped, sim.commander, BattleSim.NO_AIM)
+		return
 	elif not _on_field(_point):
 		cancel()
 		return
@@ -237,6 +241,8 @@ func aim_spot() -> Vector2:
 func focus() -> BattleUnit:
 	if not active():
 		return null
+	if _on_david(_point):
+		return sim.commander
 	return _focus_at(_point) if _wants_target() else _pointed()
 
 
@@ -248,6 +254,8 @@ func hint() -> String:
 		if under != null:
 			return "%s to cast %s on %s." % [verb, title, "You" if under.is_commander else under.display_name]
 		return "%s %s to cast %s (right click: cancel)." % ["Release on" if _dragging else "Click", _pick_words(), title]
+	if _on_david(_point):
+		return "%s to cast on You." % verb
 	if not _on_field(_point):
 		if _dragging:
 			return "Drag %s onto the field. Release here to cancel." % title
@@ -344,6 +352,12 @@ func _update() -> void:
 		var on_field := _on_field(_point)
 		_inside.clear()
 		_circle.cells = [] as Array[Vector2i]
+		if _on_david(_point): # No area: the whole heal is for You.
+			_circle.visible = false
+			_inside.append(sim.commander)
+			_mark(_inside)
+			changed.emit()
+			return
 		if _plants():
 			_show_planted(on_field)
 			changed.emit()
@@ -436,7 +450,8 @@ func _mark(units: Array[BattleUnit]) -> void:
 	var tint := UiKit.element_color(sim.next_cast(skill)["element"] if skill != null else card.data.element)
 	for id: String in _tokens:
 		(_tokens[id] as UnitToken).set_aimed(ids.has(id), tint)
-	_you_bar.set_highlight(ids.has(sim.commander.id) or _picks().has(sim.commander))
+	_you_bar.set_highlight(ids.has(sim.commander.id) or _picks().has(sim.commander)
+		or (card != null and DavidHeal.can(sim, card)))
 
 
 ## True if the card or skill goes on one unit instead of on the field.
@@ -464,6 +479,12 @@ func tile_valid(unit: BattleUnit) -> bool:
 func _tile_target(point: Vector2) -> BattleUnit:
 	var unit := rail.unit_at(point) if rail != null else null
 	return unit if unit != null and tile_valid(unit) else null
+
+
+## A heal for one hero with an area, held over your figure or plate: it can go on You (DavidHeal).
+## Click-picked heals have You among _picks() already.
+func _on_david(point: Vector2) -> bool:
+	return card != null and _aimed() and _you_bar.covers(point) and DavidHeal.can(sim, card)
 
 
 ## A body that sticks out over the edge of the board counts as the field too.

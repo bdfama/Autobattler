@@ -57,6 +57,7 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
 - Rules, one file each (`*_rules.gd`): `team_mult.gd`, recipe, ultimate, player_skill,
   relic (+`element_relics`, `relic_points`), bond (+`bond_more`), boss (+`boss_skills`), ban, trick, linger, totem, perk, mark, wisphalo,
   gold, shield (+`world_growth`: enemy Thorns/Burn/Poison damage and card Shield x`card_power`), bench (`set_bench`, only before the first End turn), hero (+`hero_moves`), fusion (+`fusion_set`, `fusion_nature`, `fusion_mech`).
+- `david_heal.gd` (one-hero heals that may go on David).
 - `skill_lines.gd` (element line of a damaging SKILL), `skill_cards.gd` (a SKILL counts as a card, first cast only), `live_damage.gd`,
   `element_surges.gd` (one big effect per element, once per fight, David only; thresholds are never shown).
 - `scripts/data/effects/` card and skill effects; `scripts/data/relics/` relic effects; `scripts/data/terms.gd` words.

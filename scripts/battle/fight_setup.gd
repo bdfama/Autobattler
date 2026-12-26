@@ -101,7 +101,7 @@ static func _apply_part(sim: BattleSim, unit: BattleUnit, part: UnitData, level:
 			unit.ability_name = part.ability_name
 
 
-## A merged hero of David: the higher of both for every stat.
+## A merged hero of David: the higher of both for every stat, but the attack range of the kept hero.
 static func _take_best(sim: BattleSim, unit: BattleUnit, part: UnitData, level: int) -> void:
 	var other := _make_unit(sim, part, level, BattleSim.Team.PLAYER, unit.cell)
 	unit.max_hp = maxi(unit.max_hp, other.max_hp)
@@ -111,7 +111,6 @@ static func _take_best(sim: BattleSim, unit: BattleUnit, part: UnitData, level: 
 	unit.skill_armor = maxi(unit.skill_armor, other.skill_armor)
 	unit.crit_chance = maxi(unit.crit_chance, other.crit_chance)
 	unit.attack_ticks = minf(unit.attack_ticks, other.attack_ticks)
-	unit.attack_range = maxi(unit.attack_range, other.attack_range)
 	unit.hp_regen = maxf(unit.hp_regen, other.hp_regen)
 
 
