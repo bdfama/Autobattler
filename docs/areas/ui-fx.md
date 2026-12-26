@@ -21,4 +21,4 @@
 Real time, holds nothing, none in skipped fights; after an ultimate it waits for the end; tests `tests/cheer_fx_tests.gd`.
 
 ## Element surges
-`fx/surge_fx.gd` (dummy): banner and one drawing per element on every target of the `surge` event; nothing waits for it. `ElementGlow` turns `sim.surges.closeness()` into the glow of live numbers and the pulse of Burn, Thorns and Block on the field. The threshold is never shown.
+`fx/surge_fx.gd` (dummy): banner and one drawing per element on every target of the `surge` event; nothing waits for it. `ElementGlow` turns `sim.surges.closeness()` into the glow of live numbers and the pulse of Burn, Thorns and Block on the field. The threshold is never shown; a deck with Lightning cards shows only the count, "Cards this turn: n" (`TurnControl.show_cards`).

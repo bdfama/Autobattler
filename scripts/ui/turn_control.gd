@@ -24,6 +24,8 @@ var _words := ""
 var _hero_mult: Label
 ## "Round 1/2", only in a fight of two rounds; who comes next is its tooltip.
 var _round: Label
+## Cards played this turn, for a deck that counts them.
+var _cards: Label
 var _glow := false
 var _time := 0.0
 
@@ -53,6 +55,16 @@ func _init() -> void:
 	_round.mouse_filter = Control.MOUSE_FILTER_PASS
 	_round.visible = false
 	add_child(_round)
+	_cards = UiKit.heading("", 15, GLOW)
+	_cards.name = "CardsPlayed"
+	_cards.position = Vector2(0, -4) # Between "Round" and "Turn n".
+	_cards.size = Vector2(SIZE.x, 18)
+	_cards.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_cards.add_theme_color_override("font_outline_color", UiKit.OUTLINE)
+	_cards.add_theme_constant_override("outline_size", 5)
+	_cards.mouse_filter = Control.MOUSE_FILTER_PASS
+	_cards.tooltip_text = "Everything you play this turn counts: free cards, hero SKILLs and your own skills too."
+	add_child(_cards)
 	button = UiKit.primary_button("End turn", func() -> void: pressed.emit(), int(SIZE.x))
 	button.name = "EndTurn"
 	button.position = Vector2(0, 40)
@@ -103,7 +115,14 @@ func show_round(current: int, rounds: int, tip: String) -> void:
 	_round.text = "Round %d/%d" % [current, rounds]
 	_round.tooltip_text = tip
 	# Above "Turn n"; higher when the WISPHALO lines take that room.
-	_round.position = Vector2(0, -12 if _words == "" else WORDS.position.y - 18)
+	_round.position = Vector2(0, -19 if _words == "" else WORDS.position.y - 18)
+
+
+## Cards played this turn, for a Lightning deck; below 0 = hidden. `power` 0..1 lights it up (ElementGlow).
+func show_cards(count: int, power: float) -> void:
+	_cards.visible = count >= 0 and not _words.begins_with("WISPHALO:") # Those lines need the room.
+	_cards.text = "Cards this turn: %d" % count
+	_cards.modulate = Color.WHITE * (1.0 + power)
 
 
 ## The Mult your heroes will hit with after End turn; 0 = nothing to say (no heroes, or the turn runs).

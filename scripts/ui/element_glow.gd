@@ -1,7 +1,7 @@
 class_name ElementGlow
 extends RefCounted
 ## How close an element is to breaking loose (ElementSurges), shown only as light: the live number of
-## the cards that count the same thing, and the status chips of it on the field. Never a number or words.
+## the cards that count the same thing, and the status chips of it on the field. Never the threshold.
 
 const ELEMENTS := {
 	FightCounts.Kind.BURN: CardData.Element.FIRE,
@@ -38,6 +38,13 @@ static func of_element(sim: BattleSim, element: int) -> float:
 
 static func of_card(sim: BattleSim, card: CardData) -> float:
 	return of_element(sim, element_of(card))
+
+
+## Cards played this turn for a deck with Lightning cards; -1 = not a deck that counts them.
+static func cards_played(sim: BattleSim, deck: FightDeck) -> int:
+	var lightning := sim.surges.active and deck.all_cards().any(func(c: CardInstance) -> bool:
+		return c.data.element == CardData.Element.LIGHTNING)
+	return sim.counts.cards_this_turn if lightning else -1
 
 
 ## Lets the chips pulse: Burn on the enemy with the most, Thorns and Block on your units.
