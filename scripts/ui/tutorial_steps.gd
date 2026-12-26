@@ -85,7 +85,7 @@ static func _prepare() -> Array[Dictionary]:
 				if summary.is_visible_in_tree():
 					return [summary]
 				var cell := RunState.hero_cell(_on_field()[0])
-				return [Rect2(BoardView.cell_center(cell) - Vector2(36, 76), Vector2(72, 92))]},
+				return [Rect2(BoardView.cell_center(cell) - Vector2(36, 76) * BoardView.CAMERA, Vector2(72, 92) * BoardView.CAMERA)]},
 		{"id": &"b_item", "on": ["battle"], "title": "Items", "do": true,
 			"text": func(s: Node) -> String: return ("Drag your item into a slot of your hero." if _equipping(s)
 				else "Press Equip and put your item in a slot.") + " A hero has as many slots as its level.",
