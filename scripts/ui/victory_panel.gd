@@ -192,11 +192,24 @@ func show_fast_win(turns: int, bonus: int, within: int) -> void:
 	_button.text = "  +%d      OK  " % (_gold + _interest + _fast)
 
 
+## Beside the fast win line: the items stolen in the fight (Sticky Fingers), already in your bag.
+func show_stolen(items: Array[CardData]) -> void:
+	var line := find_child("FastWin", true, false) as HBoxContainer
+	if items.is_empty() or line == null:
+		return
+	var names := items.map(func(item: CardData) -> String: return item.display_name)
+	var words := UiKit.heading("   Stolen: %s" % ", ".join(names), 17, UiKit.GOLD)
+	words.name = "Stolen"
+	words.add_theme_color_override("font_outline_color", UiKit.OUTLINE)
+	words.add_theme_constant_override("outline_size", 5)
+	line.add_child(words)
+
+
 ## The tooltip of the gold result: what the won gold is made of. `rows` = BattleSim.gold_rows().
 func show_gold_parts(rows: Array[Dictionary]) -> void:
 	var earned := 0
 	var heroes: PackedStringArray = []
-	var shared := {GoldRules.RECIPE: 0, GoldRules.CARD: 0}
+	var shared := {GoldRules.RECIPE: 0, GoldRules.CARD: 0, GoldRules.RELIC: 0}
 	for row in rows:
 		var kind: StringName = row["kind"]
 		var amount: int = row["amount"]
@@ -209,7 +222,7 @@ func show_gold_parts(rows: Array[Dictionary]) -> void:
 			heroes.append("%s (%s): %d" % ["Bounty" if kind == GoldRules.KILL else "Plunder", _hero_name(row["unit"]), amount])
 	var lines: PackedStringArray = [String(RESULTS[2][2]), "Fight reward: %d" % (_gold - earned)]
 	lines.append_array(heroes)
-	for part: Array in [[GoldRules.RECIPE, "Recipes"], [GoldRules.CARD, "Cards"]]:
+	for part: Array in [[GoldRules.RECIPE, "Recipes"], [GoldRules.CARD, "Cards"], [GoldRules.RELIC, "Relics"]]:
 		if shared[part[0]] > 0:
 			lines.append("%s: %d" % [part[1], shared[part[0]]])
 	if _interest > 0:

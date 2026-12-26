@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e_base"]
+[ext_resource type="Script" path="res://scripts/data/effects/shield_per_count_effect.gd" id="x0"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="card"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/static_jammer.png" id="art"]
+
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("x0")
+amount = 14.0
+per_level = 6.0
+count = 12
+target = 11
+
+[resource]
+script = ExtResource("card")
+id = &"lone_guard"
+display_name = "Lone Guard"
+flavor_text = "Nobody there, so I stand there."
+for_class = &"warrior"
+element = 6
+combo_type = 0
+rarity = 2
+cost = 1
+art = ExtResource("art")
+spell_group = 0
+effects = Array[ExtResource("e_base")]([SubResource("E0")])

@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e_base"]
+[ext_resource type="Script" path="res://scripts/data/effects/spirit_effect.gd" id="x0"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="card"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/warmth.png" id="art"]
+
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("x0")
+hp = 60.0
+hp_per_level = 27.0
+attack = 15.0
+attack_per_level = 7.0
+turns = 2
+target = 11
+
+[resource]
+script = ExtResource("card")
+id = &"ghost_light"
+display_name = "Ghost Light"
+flavor_text = "Someone left it on for them."
+for_class = &"warrior"
+element = 2
+combo_type = 0
+rarity = 2
+cost = 1
+art = ExtResource("art")
+spell_group = 0
+effects = Array[ExtResource("e_base")]([SubResource("E0")])

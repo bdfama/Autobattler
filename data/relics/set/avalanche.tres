@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
+[ext_resource type="Texture2D" path="res://art/relics/frost_bell.png" id="art"]
+
+[sub_resource type="Resource" id="rule"]
+script = ExtResource("2")
+rule = &"avalanche"
+values = {"damage": 15.0}
+per_world = Array[String](["damage"])
+mods = Array[Dictionary]([])
+text = "When a Slowed enemy dies, all other Slowed enemies take {damage} damage per world. A death by Avalanche sets it off again."
+growth = 0
+max_stacks = 0
+needs = ""
+on_dice = true
+
+[resource]
+script = ExtResource("3")
+id = &"avalanche"
+display_name = "Avalanche"
+art = ExtResource("art")
+rarity = 2
+needs_heroes = false
+element = 0
+effects = Array[ExtResource("1")]([SubResource("rule")])

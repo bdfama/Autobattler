@@ -434,7 +434,7 @@ const FLAT_EFFECTS := {
 	"HealEffect": ["amount", "per_level"], "ReviveEffect": ["fallback_heal", "fallback_per_level"],
 }
 const FLAT_VALUES := {
-	"reactive_nanobloom": ["block"], "shifting_sands_module": ["block"], "static_overgrowth": ["damage"],
+	"reactive_nanobloom": ["block"], "shifting_sands_module": ["block"],
 	"bomb_totem": ["damage", "damage_up"], "thorn_totem": ["damage", "damage_up"],
 }
 

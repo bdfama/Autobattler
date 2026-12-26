@@ -63,8 +63,6 @@ var spare_finds: Dictionary = {}
 var final_boss_id: StringName = &""
 ## Encounter ids of the bosses of the worlds before the last one, in order.
 var boss_ids: Array[StringName] = []
-## Heroes and skills of the previous fight ("" = no fight yet), see RunRewards.fingerprint().
-var _team_fingerprint: String = ""
 ## Negative lasting effects from elites. Removed at the shop (gold).
 var afflictions: Array[RelicData] = []
 ## Temporary buffs: [{"relic": RelicData, "fights": int}], counted down per fight.
@@ -122,6 +120,8 @@ var shop_kept: Dictionary = {}
 var pack_state := PackRules.new()
 ## The one shop level per world of David's hero.
 var starter_levels := StarterLevels.new()
+## Items stolen in the last fight that paid out.
+var theft := RunSteal.new()
 ## Fair rarity: what the free draws have offered.
 var quota := RarityQuota.new()
 var _rolled_gold: int = -1
@@ -499,6 +499,11 @@ func first_encounter() -> EncounterData:
 ## `earned`: what heroes and cards earned during the fight (BattleSim.gold_earned), counted by the first call.
 func roll_battle_gold(earned: int = 0) -> int:
 	return RunRewards.roll_battle_gold(self, earned)
+
+
+## Call for a won fight: the items it stole go to the bag, once per fight.
+func steal_items(count: int) -> Array[CardData]:
+	return theft.take(self, count)
 
 
 ## Call once per fight, before finish_battle(); `gold` as the victory screen shows it.

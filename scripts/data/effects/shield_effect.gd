@@ -21,11 +21,17 @@ func exact_amount(level: int) -> float:
 	return amount + per_level * level
 
 
+## The amount a cast gives in this fight, before the world factor.
+func amount_in(_sim: BattleSim, level: int) -> float:
+	return exact_amount(level)
+
+
 func apply(sim: BattleSim, source: BattleUnit, level: int, focus: BattleUnit = null) -> void:
 	var growth := HealRules.growth(self, source)
 	var card := HealRules.from_card(sim, source)
 	for t in sim.effect_targets(source, self, focus):
-		var amount_now := roundi(exact_amount(level) * growth) if growth != 1.0 else WorldGrowth.shield(sim, exact_amount(level))
+		var raw := amount_in(sim, level)
+		var amount_now := roundi(raw * growth) if growth != 1.0 else WorldGrowth.shield(sim, raw)
 		ShieldRules.give(sim, t, HealRules.in_points(self, t, amount_now) if card and target != Target.SELF else amount_now)
 
 

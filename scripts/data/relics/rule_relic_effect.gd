@@ -11,7 +11,6 @@ enum Growth {
 	FLAWLESS, ## +1 per win without a fallen hero, else half of the stacks are lost.
 	HARD_WIN, ## +1 per win in which a hero fell.
 	FAST_WIN, ## +1 per win within values.fast seconds (and gold), -1 after values.slow.
-	CHANGED, ## +1 per win when the team or its skills changed since the last fight.
 }
 
 @export var rule: StringName = &""

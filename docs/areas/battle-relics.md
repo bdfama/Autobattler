@@ -33,3 +33,6 @@
 - Relics for builds that miss something (`BuildRelics`, static, state in `RelicRules.build_state`): Shield made while a turn ends waits until
   the old Shield is gone; Cold Iron's Slow counts one turn more because statuses count down at the turn end. Thin Ice and Grave Dust are in
   `RelicPoints.hit`. Blank Page: `RecipeRules.elements()` gives `RecipeData.ANY` for `strike`; `recipe_of()` picks the recipe (a known one first).
+- Also in `BuildRelics`: Encore (points in `RelicPoints.hit`), Avalanche (noted at a death, `flush()` later), Frozen Assets and Sticky Fingers
+  (gold through `GoldRules.pay_relic`, own cap; a stolen item is only counted, `RunSteal` gives it after a won fight), Wellspring.
+- Cards that make a Spirit use `SpiritEffect` (`WispCards.ensure_summons`); per-turn counts of cards are in `FightCounts.on_turn_start()`.

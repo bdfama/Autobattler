@@ -2,7 +2,7 @@ class_name BuildRelics
 extends RefCounted
 ## Relics for builds that miss something; RelicRules and the rules around the sim call these.
 ## State of the fight is in RelicRules.build_state. No rng. Thin Ice and Grave Dust are flat
-## points (RelicPoints), Blank Page is in RecipeRules.
+## points (RelicPoints), Blank Page is in RecipeRules. Sticky Fingers is the one that rolls sim.rng.
 
 const SPIRIT_CALL := "res://data/hero_moves/spirit_call.tres"
 
@@ -56,10 +56,16 @@ static func on_burn(sim: BattleSim, target: BattleUnit) -> void:
 	_you_shield(sim, relics, &"smoke_screen")
 
 
-## Rain Gauge: every SKILL of a hero.
+## Rain Gauge and Encore: every SKILL of a hero.
 static func on_cast(sim: BattleSim, relics: RelicRules, unit: BattleUnit) -> void:
-	if relics.has(&"rain_gauge") and not unit.is_commander:
+	if unit.is_commander:
+		return
+	if relics.has(&"rain_gauge"):
 		_you_shield(sim, relics, &"rain_gauge")
+	if relics.has(&"encore"):
+		relics.build_state["encore"] = minf(relics.build_state.get("encore", 0.0) + relics.val(&"encore", "damage"),
+			relics.val(&"encore", "max"))
+		relics.flash(sim, &"encore")
 
 
 ## Static Cloak: after a card was counted in FightCounts.cards_this_turn.
@@ -139,6 +145,86 @@ static func on_hp_cost(sim: BattleSim) -> void:
 		relics.add_timed(sim, unit, "str", relics.val(&"red_ledger", "strength"), -1.0)
 	sim.restore_source(previous)
 	relics.flash(sim, &"red_ledger")
+
+
+## An enemy died, its statuses still on it: Frozen Assets pays, Avalanche is only noted (flush()).
+static func on_died(sim: BattleSim, unit: BattleUnit) -> void:
+	var relics := sim.relic_rules
+	if relics == null or unit.team != BattleSim.Team.ENEMY or unit.get_status(BattleUnit.Status.SLOW) <= 0:
+		return
+	if relics.has(&"avalanche"):
+		relics.build_state["avalanche"] = int(relics.build_state.get("avalanche", 0)) + 1
+	if relics.has(&"frozen_assets") and GoldRules.pays(unit):
+		_steal(sim, relics, &"frozen_assets", unit)
+
+
+## The Avalanches that wait, one per death; never inside the handling of a death. A death by one
+## waits its turn in the same loop, which ends because every round needs a new death.
+static func flush(sim: BattleSim) -> void:
+	var relics := sim.relic_rules
+	if relics == null or int(relics.build_state.get("avalanche", 0)) <= 0 or relics.build_state.has("sliding"):
+		return
+	relics.build_state["sliding"] = true
+	var previous := sim.use_relic(relics.relic_of(&"avalanche"))
+	var caster := sim._caster
+	sim._caster = sim.commander
+	sim.blows.open(sim)
+	while int(relics.build_state["avalanche"]) > 0 and not sim.finished:
+		relics.build_state["avalanche"] -= 1
+		var slowed := sim.living(BattleSim.Team.ENEMY).filter(
+			func(u: BattleUnit) -> bool: return u.get_status(BattleUnit.Status.SLOW) > 0)
+		if not slowed.is_empty():
+			relics.flash(sim, &"avalanche")
+		for foe: BattleUnit in slowed:
+			sim.relic_damage(sim.commander, foe, roundi(relics.val(&"avalanche", "damage")), CardData.Element.NEUTRAL)
+	sim.blows.close(sim)
+	sim._caster = caster
+	sim.restore_source(previous)
+	relics.build_state.erase("sliding")
+
+
+## Sticky Fingers: a hit of your side that took HP or was stopped by Shield.
+static func on_foe_hit(sim: BattleSim, source: BattleUnit, target: BattleUnit) -> void:
+	var relics := sim.relic_rules
+	if relics == null or not relics.has(&"sticky_fingers") or source.team != BattleSim.Team.PLAYER \
+			or target.get_status(BattleUnit.Status.BLIND) <= 0 or not GoldRules.pays(target):
+		return
+	if not _steal(sim, relics, &"sticky_fingers", target):
+		return
+	if sim.rng.randi_range(1, 100) <= int(relics.val(&"sticky_fingers", "chance")):
+		sim.counts.stolen_items += 1
+		sim._emit("stolen_item", {"unit": target.id})
+
+
+## Gold of `rule` from `unit`, up to its "max" per fight; false when that is reached.
+static func _steal(sim: BattleSim, relics: RelicRules, rule: StringName, unit: BattleUnit) -> bool:
+	var taken: int = relics.build_state.get(rule, 0)
+	var amount := mini(int(relics.val(rule, "gold")), int(relics.val(rule, "max")) - taken)
+	if amount <= 0:
+		return false
+	relics.build_state[rule] = taken + amount
+	var previous := sim.use_relic(relics.relic_of(rule))
+	sim.gold_rules.pay_relic(unit.id, amount)
+	sim.restore_source(previous)
+	relics.flash(sim, rule)
+	return true
+
+
+## Wellspring: a Water card gave a hero HP, once per hero per card.
+static func on_healed(sim: BattleSim, target: BattleUnit, gained: int) -> void:
+	var relics := sim.relic_rules
+	if relics == null or not relics.has(&"wellspring") or gained <= 0 or sim._spell.is_empty() \
+			or sim._current_element != CardData.Element.WATER or sim._source.get("kind", &"") != &"spell" \
+			or not _is_hero(target):
+		return
+	var done: Array = sim._spell.get_or_add("welled", [])
+	if done.has(target):
+		return
+	done.append(target)
+	var previous := sim.use_relic(relics.relic_of(&"wellspring"))
+	sim.add_status(target, BattleUnit.Status.REGEN, int(relics.val(&"wellspring", "regen")))
+	sim.restore_source(previous)
+	relics.flash(sim, &"wellspring")
 
 
 ## The turn ends: Shield made from here on waits until the old Shield is gone.

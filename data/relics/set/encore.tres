@@ -3,24 +3,26 @@
 [ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
 [ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
-[ext_resource type="Texture2D" path="res://art/relics/set/steam_engine_core.png" id="art"]
+[ext_resource type="Texture2D" path="res://art/relics/set/war_drummer.png" id="art"]
 
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
-rule = &"steam_engine"
-values = {"mana": 100.0, "taken": 3.0, "turns": 1.0, "cost_steam": 50.0}
-per_world = Array[String](["taken"])
+rule = &"encore"
+values = {"damage": 1.0, "max": 10.0}
+per_world = Array[String](["damage", "max"])
 mods = Array[Dictionary]([])
-text = "Steam Blast (Fire + Water) gives heroes skills that are ready {mana}% faster and every hit on them deals {taken} less damage per world for 1 turn, but deals half its damage."
+text = "Each SKILL a hero uses: every hit on your side deals +{damage} damage per world for the rest of the fight, at most +{max} per world."
 growth = 0
 max_stacks = 0
-needs = "element:3|element:1"
+needs = ""
 on_dice = true
 
 [resource]
 script = ExtResource("3")
-id = &"steam_engine_core"
-display_name = "Steam Engine Core"
+id = &"encore"
+display_name = "Encore"
 art = ExtResource("art")
-rarity = 4
+rarity = 2
+needs_heroes = true
+element = 0
 effects = Array[ExtResource("1")]([SubResource("rule")])

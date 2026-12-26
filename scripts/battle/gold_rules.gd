@@ -10,6 +10,7 @@ const ATTACKS := &"attacks"
 const RECIPE := &"recipe"
 const CARD := &"card"
 const BENCH := &"bench" ## MoneyRules; the row also has the "name" of the benched hero.
+const RELIC := &"relic" ## Frozen Assets and Sticky Fingers, one row on You.
 
 ## False: nobody earns anything (to compare fights).
 var enabled: bool = true
@@ -56,8 +57,7 @@ func rows() -> Array[Dictionary]:
 
 
 func on_died(unit: BattleUnit, killer: BattleUnit) -> void:
-	if unit.team != BattleSim.Team.ENEMY or unit.summoned or unit.flags.has(TrickRules.BOMB) \
-			or unit.flags.has(CallRules.CALLED):
+	if not pays(unit):
 		return
 	_dead += 1
 	var sim := _sim()
@@ -75,6 +75,17 @@ func on_died(unit: BattleUnit, killer: BattleUnit) -> void:
 	if unit.is_boss or (_champion != null and unit.data == _champion):
 		amount *= sim.rules.gold_boss_factor
 	_pay(KILL, killer.id, unit.id, amount)
+
+
+## Whether gold can be got from `unit`: an enemy that is not summoned, called or a bomb.
+static func pays(unit: BattleUnit) -> bool:
+	return unit.team == BattleSim.Team.ENEMY and not unit.summoned and not unit.flags.has(TrickRules.BOMB) \
+			and not unit.flags.has(CallRules.CALLED)
+
+
+## Gold a relic takes from the enemy `at`; its cap is the relic's.
+func pay_relic(at: String, amount: int) -> void:
+	_pay(RELIC, _sim().commander.id, at, amount)
 
 
 func dead_enemies() -> int:

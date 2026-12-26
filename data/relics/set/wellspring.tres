@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
+[ext_resource type="Texture2D" path="res://art/relics/tidal_pearl.png" id="art"]
+
+[sub_resource type="Resource" id="rule"]
+script = ExtResource("2")
+rule = &"wellspring"
+values = {"regen": 3.0}
+per_world = Array[String]([])
+mods = Array[Dictionary]([])
+text = "When a Water card heals a hero, that hero also gains {regen} Regen."
+growth = 0
+max_stacks = 0
+needs = ""
+on_dice = true
+
+[resource]
+script = ExtResource("3")
+id = &"wellspring"
+display_name = "Wellspring"
+art = ExtResource("art")
+rarity = 2
+needs_heroes = true
+element = 1
+effects = Array[ExtResource("1")]([SubResource("rule")])

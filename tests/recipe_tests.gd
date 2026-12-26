@@ -499,4 +499,4 @@ func _test_every_recipe() -> void:
 		_fill(sim, recipe.order)
 		if sim.recipes.seal() and sim.recipes.pending().get("recipe") == recipe and sim.recipes.brew() and sim.recipes.slot.is_empty():
 			count += 1
-	t.check(count == 50, "all 50 recipes brew: %d" % count)
+	t.check(count == 55, "all 55 recipes brew: %d" % count)

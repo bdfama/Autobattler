@@ -35,6 +35,7 @@ static func start_run(run: Node, p_class: PlayerClassData, p_seed: int = 0, p_de
 	run.shop_kept = {}
 	run.pack_state = PackRules.new()
 	run.starter_levels = StarterLevels.new()
+	run.theft = RunSteal.new()
 	run.quota = RarityQuota.new()
 	run.quota.begun = true
 	run.board.clear()
@@ -50,7 +51,6 @@ static func start_run(run: Node, p_class: PlayerClassData, p_seed: int = 0, p_de
 	run.found_cards.clear()
 	run.world_unlocks.clear()
 	run.spare_finds.clear()
-	run._team_fingerprint = ""
 	run.afflictions.clear()
 	run.blessings.clear()
 	run.last_curse_text = ""
