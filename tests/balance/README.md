@@ -5,6 +5,7 @@
   each class (c), element (e) and hero (h) adds to the margin. `pair` does the same for merged heroes.
 - Try a rule without editing files: `SET=enemy_hp_factor=1.2 bash ...` or as the last argument of `teams.py`.
 - `python3 tests/balance/builds.py [N] [seed] [SET]`: whole runs per build style (`BUILD=<style>` in `runs.gd`, choices in `build_plan.gd`),
+  (`burn`: Fire, keeps its Burn payoff for a kill or high Burn; `PAYOFF_LEVEL=4` gives it that level in the final boss fight),
   good and weak bot, with win share, HP at the final boss, where runs die and what they end with (48 runs per style and bot, ~3 min).
 - Targets: runs with heroes about 40%, the mage alone 15-20% (high risk, high reward; the warrior is not meant to win without heroes, Davy 2026-12-23); classes within 0.05 margin.
 - `python3 tests/balance/relics.py 150 [relic,relic] [solo]`: every relic in the same fights with and without it, with a team
