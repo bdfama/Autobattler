@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cn2a8qme2mubw"
-path="res://.godot/imported/sexy.png-cf4993ce05831640c8649f0ba9293bad.ctex"
+uid="uid://bxa6lx0lyd5di"
+path="res://.godot/imported/beach.png-8986d093d465b9613d6419413adbe5b0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/units/halowisp/looks/sexy.png"
-dest_files=["res://.godot/imported/sexy.png-cf4993ce05831640c8649f0ba9293bad.ctex"]
+source_file="res://art/units/halowisp/looks/beach.png"
+dest_files=["res://.godot/imported/beach.png-8986d093d465b9613d6419413adbe5b0.ctex"]
 
 [params]
 

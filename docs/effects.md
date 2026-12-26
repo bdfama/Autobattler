@@ -196,7 +196,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `other/merge` | Merge animation | plain | code | 14 | energy shell, clash and burst around the two heroes |
 | `other/perfect` | PERFECT | plain | code | 8 | HaloWisp comes into view and says PERFECT! in big pixel letters that fade, a sassy line under it; seven entrances |
 | `other/round_start` | Round 2 | plain | code | 6 | ROUND 2 banner that slams in over the field, the new enemies drop in with a dust burst |
-| `other/wisp_cards` | HaloWisp Legendaries | plain | code | 16 | HaloWisp in four looks: drunk with a mug, hyper with coffee and afterimages, saint with cape and staff, bikini model joke on a catwalk throwing hearts |
+| `other/wisp_cards` | HaloWisp Legendaries | plain | code | 16 | HaloWisp in four looks: drunk with a mug, hyper with coffee and afterimages, saint with cape and staff, the fourth puffs into a woman in beachwear (halo and wings kept), blows a heart at the mob and puffs back into his grumpy self |
 | `other/world_end` | WISPHALO | plain | code | 8 | HaloWisp flies in, casts, and a gold halo off his head grows over the whole field, stronger each turn; a mending look when it heals |
 | `player_skill/arcane_barrier` | Mirror Moon | plain | code | 8 | silver moon of water that hangs over your side, then flares and throws the skill back at its caster |
 | `player_skill/eclipse_form` | Eclipse Form | plain | code | 8 | sun and moon side by side to choose from; the chosen one fills the screen |
