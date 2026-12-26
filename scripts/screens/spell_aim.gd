@@ -101,12 +101,12 @@ func take_skill(unit: BattleUnit, press_at: Vector2 = Vector2.INF) -> bool:
 	return true
 
 
-## A second click on the held card or skill, or its key again: plays it at the best aim. One
-## that needs a chosen unit stays held.
+## A second click on the held card or skill, or its key again: plays it at the best aim. A skill
+## that goes on one unit picks it itself; a card that needs a chosen unit stays held.
 func play() -> bool:
 	if not active():
 		return false
-	if _wants_target():
+	if _wants_target() and not _picks_itself():
 		changed.emit()
 		return true
 	var dropped := card
@@ -117,6 +117,10 @@ func play() -> bool:
 	else:
 		cast_requested.emit(dropped, null, BattleSim.NO_AIM)
 	return true
+
+
+func _picks_itself() -> bool:
+	return skill != null or sim.is_own_skill(card)
 
 
 ## `press_at` is where the mouse button went down on the skill card, INF for a number key.
@@ -308,7 +312,8 @@ func hint() -> String:
 		var under := _focus_at(_point)
 		if under != null:
 			return "%s to cast %s on %s." % [verb, title, "You" if under.is_commander else under.display_name]
-		return "%s %s to cast %s (right click: cancel)." % ["Release on" if _dragging else "Click", _pick_words(), title]
+		return "%s %s to cast %s (%sright click: cancel)." % ["Release on" if _dragging else "Click", _pick_words(), title,
+			"again: it picks one, " if _picks_itself() and not _dragging else ""]
 	if _on_david(_point):
 		return "%s to cast on You." % verb
 	if not _on_field(_point) and not _plain_on_you(_point):
