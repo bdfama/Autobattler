@@ -14,8 +14,8 @@ only = Array[int]([0])
 
 [sub_resource type="Resource" id="E1"]
 script = ExtResource("heal_effect")
-amount = 40
-per_level = 14
+amount = 28
+per_level = 10
 target = 10
 
 [resource]

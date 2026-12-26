@@ -1,7 +1,6 @@
 class_name Diamond
 extends Button
-## A square button standing on its corner: a skill on the Heroes tab, a charm on the Relics
-## tab, an element on the Elements tab. Set the fields, then it draws itself.
+## A square button standing on its corner: a skill on the Heroes tab, an element on the Elements tab. Set the fields, then it draws itself.
 
 const RIM := Color("b98d52")
 const HOT := Color("ffe09a")

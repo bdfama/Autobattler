@@ -6,16 +6,16 @@ extends SceneTree
 ## The UI scripts are loaded at run time and left untyped, they need the autoloads.
 ## ONLY = the start of the ids in data/effects.json (several with a comma); empty = all it can play.
 
-const PLAYABLE: Array[String] = ["spell/", "player_skill/", "skill/", "recipe/", "fusion/", "bond/", "ability/"]
+const PLAYABLE: Array[String] = ["spell/", "player_skill/", "skill/", "recipe/", "fusion/", "ability/"]
 const MOMENTS: Array[int] = [5, 11, 18, 27] ## Frames after the start.
 const RECIPE_MOMENTS: Array[int] = [14, 21, 28, 36] ## A recipe builds up first.
 const FRAMES := 60 ## Until the next effect starts.
 const PART := Rect2i(330, 60, 800, 560)
 const SHOWN := Vector2i(400, 280)
-const FRIENDS: Array[String] = ["bloom_engine", "tidebloom", "lumenleaf", "mosswarden", "pyroclast", "nullwing", "solpetal", "aegis_01"]
+const FRIENDS: Array[String] = ["bloom_engine", "lumenleaf", "mosswarden", "pyroclast", "nullwing", "solpetal", "aegis_01"]
 ## The steps of a fusion skill after its cast, for the ones that show most of it there.
 const STEPS := {
-	"tidebloom": ["wave"], "nightivy": ["arrow"], "gloomorchid": ["bloom"], "lumenleaf": ["split"],
+	"gloomorchid": ["bloom"], "lumenleaf": ["split"],
 	"stormpiercer": ["pull"], "titan_relay": ["launch", "land"], "sporeveil": ["sprout"],
 	"hellcoil": ["refuel"], "gravemind_unit": ["takeover"], "voltstrider": ["blink"], "bloom_engine": ["overheal"],
 }
@@ -57,7 +57,7 @@ func _open_fight() -> void:
 			break
 	run.board.clear()
 	var cells: Array[Vector2i] = [Vector2i(3, 6), Vector2i(1, 7), Vector2i(5, 7)]
-	var heroes: Array[StringName] = [&"aegis_01", &"tidebloom", &"stormpiercer"]
+	var heroes: Array[StringName] = [&"aegis_01", &"bloom_engine", &"stormpiercer"]
 	for i in heroes.size():
 		var card := CardInstance.new(db.get_card(heroes[i]))
 		run.deck.append(card)
@@ -78,7 +78,6 @@ func _film(id: String, out: String) -> void:
 	_play(id.get_slice("/", 0), id.get_slice("/", 1))
 	for frame in FRAMES:
 		_screen._fusion.advance(1.0 / 24.0)
-		_screen._bond_fx.advance(1.0 / 24.0)
 		await process_frame
 		if frame == 8:
 			_steps(id.get_slice("/", 0), id.get_slice("/", 1))
@@ -91,13 +90,12 @@ func _film(id: String, out: String) -> void:
 			strip.blit_rect(picture, Rect2i(Vector2i.ZERO, SHOWN), Vector2i(at * SHOWN.x, 0))
 	strip.save_png("%s/%s.png" % [out, id.replace("/", "_")])
 	_screen._fusion.clear()
-	_screen._bond_fx.clear()
 
 
 func _points(ids: Array[String]) -> Array[Vector2]:
 	var points: Array[Vector2] = []
 	for id in ids:
-		points.append(_screen._token_center(id))
+		points.append(_screen._stage._token_center(id))
 	return points
 
 
@@ -117,10 +115,10 @@ func _play(group: String, id: String) -> void:
 		"player_skill":
 			_play_card(lib.player_skills[StringName(id)])
 		"ability":
-			_screen._apply_events([{"type": "ability", "unit": _foes[0], "name": lib.units[StringName(id)].ability_name}] as Array[Dictionary])
+			_screen._play._apply_events([{"type": "ability", "unit": _foes[0], "name": lib.units[StringName(id)].ability_name}] as Array[Dictionary])
 		"skill":
 			var on := _points(_mine) if id in ["earth", "light"] else foes
-			fx.skill(id, _screen._token_center(hero), on, id in SkillComboData.Fx.keys().map(func(k: String) -> String: return k.to_lower()))
+			fx.skill(id, _screen._stage._token_center(hero), on, id in SkillComboData.Fx.keys().map(func(k: String) -> String: return k.to_lower()))
 		"recipe":
 			for recipe: RecipeData in lib.recipes.values():
 				if String(recipe.fx) == id or (recipe.combo != null and recipe.dummy and String(recipe.combo.id) == id):
@@ -132,16 +130,11 @@ func _play(group: String, id: String) -> void:
 			_screen._fusion.handle({"type": "fusion", "unit": hero, "id": id, "name": id.capitalize(),
 				"element": CardData.Element.FIRE, "part_element": CardData.Element.WATER, "targets": targets,
 				"cells": [cell, cell + Vector2i(0, 1), cell + Vector2i(0, 2)], "seconds": 6.0})
-		"bond":
-			_screen._bond_fx.handle({"type": "bond", "unit": hero, "id": id, "name": id.capitalize(),
-				"element": CardData.Element.FIRE, "targets": targets, "cells": [cell], "seconds": 6.0})
 
 
 func _steps(group: String, id: String) -> void:
 	var cell: Vector2i = _screen._tokens[_foes[0]].cell
-	if group == "bond":
-		_screen._bond_fx.handle({"type": "bond_hit", "unit": _mine[0], "id": id, "targets": _foes, "cells": [cell]})
-	elif group == "fusion":
+	if group == "fusion":
 		for step: String in STEPS.get(id, []):
 			_screen._fusion.handle({"type": "fusion_step", "unit": _mine[0], "id": id, "step": step,
 				"targets": [_mine[0]] if step in ["launch", "split"] else _foes, "cells": [cell, cell + Vector2i(0, 1)]})
@@ -156,4 +149,4 @@ func _play_card(card: CardData) -> void:
 	for id in _mine if friendly else _foes:
 		events.append({"type": "buff", "target": id, "text": "+1"} if friendly else
 			{"type": "damage", "source": "player", "target": id, "amount": 1, "blocked": 0, "hp": _screen.sim.find_unit(id).hp})
-	_screen._apply_events(events)
+	_screen._play._apply_events(events)

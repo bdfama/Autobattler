@@ -1,7 +1,7 @@
 extends SceneTree
 ## The content of the game as JSON, and back. Run from the project folder:
 ##   godot --headless --path . -s scripts/dev/content_json_cli.gd -- export <folder>
-##     writes wisphalo_content.json (all cards, skills, charms...) and wisphalo_guide.json (the rules and fields).
+##     writes wisphalo_content.json (all cards, skills, relics...) and wisphalo_guide.json (the rules and fields).
 ##   godot --headless --path . -s scripts/dev/content_json_cli.gd -- import <edited.json> [--base=<original.json>] [--apply]
 ##     shows what an edited content file changes; --apply writes it to data/. With --base only the edits
 ##     count, so newer changes in the game stay. Without it the game as it is now is the base.
@@ -32,7 +32,6 @@ func _export(content: ContentJson, folder: String) -> int:
 	for section: String in tree:
 		if tree[section] is Array:
 			counts[section] = tree[section].size()
-	counts["heroes switched off (shelved)"] = tree["heroes"].filter(func(h: Dictionary) -> bool: return h["shelved"]).size()
 	var file := {"_about": {
 		"game": "WispHalo", "what": "All content of the game. How to read and edit it: %s." % GUIDE_FILE,
 		"format": ContentJson.FORMAT, "commit": _commit(), "counts": counts,

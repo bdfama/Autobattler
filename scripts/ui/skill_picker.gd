@@ -52,7 +52,7 @@ func _build() -> void:
 	halves.add_child(_half(false))
 	if merged:
 		halves.add_child(_half(true))
-	if hero.level < CardDB.rules.max_level:
+	if hero.level < RunState.max_level_of(hero.data):
 		var next := HBoxContainer.new()
 		next.name = "Next"
 		next.alignment = BoxContainer.ALIGNMENT_CENTER

@@ -5,7 +5,7 @@ extends RefCounted
 
 const BOSSES: Array[String] = ["first_champion", "worldeater", "hollow_queen", "moth_empress"]
 const CELLS: Array[Vector2i] = [Vector2i(1, 6), Vector2i(3, 6), Vector2i(4, 8)]
-const HEROES: Array[String] = ["aegis_01", "cinderbark", "mosswarden"]
+const HEROES: Array[String] = ["aegis_01", "pyroclast", "mosswarden"]
 
 var t ## The test run.
 var _screen: Control
@@ -96,7 +96,7 @@ func _seen() -> Array[String]:
 func _test_order(id: String) -> void:
 	await _open(id)
 	var fx = _screen._boss_fx
-	_screen._apply_events([_marker("A"), _cast(), _marker("B"), _cast(), _marker("C")] as Array[Dictionary])
+	_screen._play._apply_events([_marker("A"), _cast(), _marker("B"), _cast(), _marker("C")] as Array[Dictionary])
 	t.check(fx.holding() and _screen._busy() and _seen() == ["A"], "%s holds what follows its skill: %s" % [id, _seen()])
 	t.check(not _screen.end_turn(), "%s: no new turn during the skill" % id)
 	_frames(30)
@@ -119,16 +119,16 @@ func _test_order(id: String) -> void:
 	_screen._tokens[hero.id].set_hp(hero.max_hp, hero.max_hp)
 	var full: float = bar.size.x
 	hero.hp = 60000
-	_screen._apply_events([_cast(), {"type": "damage", "source": _boss.id, "target": hero.id, "amount": 40000, "blocked": 0, "hp": 60000}] as Array[Dictionary])
+	_screen._play._apply_events([_cast(), {"type": "damage", "source": _boss.id, "target": hero.id, "amount": 40000, "blocked": 0, "hp": 60000}] as Array[Dictionary])
 	t.check(bar.size.x == full, "%s: the damage waits" % id)
-	_screen.show_enemy(_boss.id)
+	_screen._look.show_enemy(_boss.id)
 	t.check(_screen._info == null, "%s: no panel opens over the skill" % id)
 	_frames(80)
 	_screen.sim.take_events()
 	_screen.sim.cast_all(_boss)
 	_frames(60)
 	t.check(bar.size.x < full and not fx.holding(), "%s: and lands with the impact" % id)
-	_screen._apply_events(_screen.sim.take_events())
+	_screen._play._apply_events(_screen.sim.take_events())
 	_frames(80)
 	t.check(not fx.holding() and not fx.playing(), "%s: a real cast ends too" % id)
 	_close()
@@ -138,7 +138,7 @@ func _test_no_heroes(id: String) -> void:
 	await _open(id, false)
 	var fx = _screen._boss_fx
 	t.check(fx.hero_ids() == ["player"], "%s aims at you without heroes" % id)
-	_screen._apply_events([_cast(), _marker("A")] as Array[Dictionary])
+	_screen._play._apply_events([_cast(), _marker("A")] as Array[Dictionary])
 	_boss.hp = 0 # And a boss that is gone does not matter.
 	_screen._tokens[_boss.id].modulate.a = 0.0
 	_frames(80)
@@ -149,11 +149,11 @@ func _test_no_heroes(id: String) -> void:
 func _test_skipping() -> void:
 	await _open("worldeater")
 	var fx = _screen._boss_fx
-	_screen._apply_events([_cast(), _marker("A")] as Array[Dictionary], false)
+	_screen._play._apply_events([_cast(), _marker("A")] as Array[Dictionary], false)
 	t.check(_seen() == ["A"] and not fx.playing(), "a skipped fight shows no skill and holds nothing")
 	# The fight ends with the blow of the skill: the Victory screen waits for the picture.
 	var run: Node = t.root.get_node("RunState")
-	_screen._apply_events([_cast(), {"type": "battle_end", "winner": "player", "player_hp": run.hp, "seconds": 3.0}] as Array[Dictionary])
+	_screen._play._apply_events([_cast(), {"type": "battle_end", "winner": "player", "player_hp": run.hp, "seconds": 3.0}] as Array[Dictionary])
 	_frames(39)
 	t.check(_screen.get_node_or_null("VictoryPanel") == null and fx.playing(), "the end waits for the impact")
 	_frames(160)
@@ -166,13 +166,13 @@ func _test_small_effects() -> void:
 		await _open(id)
 		var fx = _screen._boss_fx
 		var hero: BattleUnit = _screen.sim.living(BattleSim.Team.PLAYER)[0]
-		_screen._apply_events([{"type": "attack", "unit": _boss.id, "target": hero.id}, _marker("A")] as Array[Dictionary])
+		_screen._play._apply_events([{"type": "attack", "unit": _boss.id, "target": hero.id}, _marker("A")] as Array[Dictionary])
 		t.check(not fx.holding() and _seen() == ["A"], "%s: a basic attack holds nothing" % id)
 		if not _screen._shots.is_empty():
 			_screen._fx.get_children().filter(func(n: Node) -> bool: return n.has_method("time_left"))[0].advance(5.0)
 		t.check(fx.playing(), "%s: its hit shows" % id)
 		for step: String in ["bite", "choke", "hand_open", "hand_close", "strike", "dizzy"]:
-			_screen._apply_events([{"type": "boss_rule", "step": StringName(step), "unit": _boss.id, "id": &"",
+			_screen._play._apply_events([{"type": "boss_rule", "step": StringName(step), "unit": _boss.id, "id": &"",
 				"element": CardData.Element.NEUTRAL, "healed": 1, "eaten": 0.1}, _marker(step)] as Array[Dictionary])
 			t.check(not fx.holding() and _seen().back() == step, "%s: %s holds nothing" % [id, step])
 			_frames(3)
@@ -184,7 +184,7 @@ func _test_small_effects() -> void:
 func _test_shot_in_flight() -> void:
 	await _open("hollow_queen")
 	var hero: BattleUnit = _screen.sim.living(BattleSim.Team.PLAYER)[0]
-	_screen._apply_events([{"type": "attack", "unit": _boss.id, "target": hero.id}, {"type": "buff", "target": hero.id, "text": "+1"},
+	_screen._play._apply_events([{"type": "attack", "unit": _boss.id, "target": hero.id}, {"type": "buff", "target": hero.id, "text": "+1"},
 		{"type": "lose_hp", "target": hero.id, "amount": 1, "hp": 99999}, {"type": "died", "unit": hero.id}, _cast(), _marker("A")] as Array[Dictionary])
 	t.check(_screen._shots.is_empty() and _screen._boss_fx.holding(), "what flies lands before the skill begins")
 	var token: Control = _screen._tokens[hero.id]
@@ -199,7 +199,7 @@ func _test_shot_in_flight() -> void:
 func _test_screen_closes() -> void:
 	await _open("moth_empress")
 	var fx = _screen._boss_fx
-	_screen._apply_events([_cast(), _marker("A")] as Array[Dictionary])
+	_screen._play._apply_events([_cast(), _marker("A")] as Array[Dictionary])
 	_frames(10)
 	_screen.remove_child(fx)
 	t.check(not fx.holding() and not fx.playing(), "leaving the screen lets go of the hold")
@@ -223,7 +223,7 @@ func _test_extra_skills(boss_id: String, with_heroes: bool) -> void:
 		for result: StringName in [&"", &"stumble" if skill.id == &"shatter_chain" else &"none"]:
 			save.seen_boss_skills.erase(skill.id)
 			_screen._log.clear()
-			_screen._apply_events([_marker("A"), _skill_event(skill, result), _marker("B"),
+			_screen._play._apply_events([_marker("A"), _skill_event(skill, result), _marker("B"),
 				{"type": "boss_skill_end", "unit": _boss.id}, _marker("C")] as Array[Dictionary])
 			t.check(fx.holding() and _screen._busy() and _seen() == ["A"], "%s holds what follows: %s" % [skill.id, _seen()])
 			t.check(save.has_seen_boss_skill(skill.id), "%s is marked as seen" % skill.id)
@@ -237,7 +237,7 @@ func _test_extra_skills(boss_id: String, with_heroes: bool) -> void:
 	_screen.sim.take_events()
 	for skill: BossSkillData in _screen.sim.boss_skills.list():
 		_screen.sim.boss_skills._cast(_screen.sim, skill)
-		_screen._apply_events(_screen.sim.take_events())
+		_screen._play._apply_events(_screen.sim.take_events())
 		_frames(60)
 		t.check(not fx.holding() and not fx.playing(), "%s: a real one ends too" % skill.id)
 	_close()
@@ -246,7 +246,7 @@ func _test_extra_skills(boss_id: String, with_heroes: bool) -> void:
 func _test_extra_skipped() -> void:
 	await _open("first_champion", true, 3)
 	var skill := BossSkills.of(&"first_champion", 3)[0]
-	_screen._apply_events([_skill_event(skill), _marker("A")] as Array[Dictionary], false)
+	_screen._play._apply_events([_skill_event(skill), _marker("A")] as Array[Dictionary], false)
 	t.check(_seen() == ["A"] and not _screen._boss_fx.playing(), "a skipped fight shows no extra skill and holds nothing")
 	_close()
 
@@ -257,7 +257,7 @@ func _test_seen_texts() -> void:
 	await _open("first_champion", true, 3)
 	var skills := BossSkills.of(&"first_champion", 3)
 	save.mark_boss_skill_seen(skills[0].id)
-	_screen.show_enemy(_boss.id)
+	_screen._look.show_enemy(_boss.id)
 	await t.process_frame
 	await t.process_frame
 	var info: Control = _screen._info
@@ -270,16 +270,16 @@ func _test_seen_texts() -> void:
 	t.check(box.call(skills[1].id) == "?|Not seen yet", "an unseen one is a ?: %s" % box.call(skills[1].id))
 	t.check(box.call(&"first_champion_signature").begins_with("?|Not seen yet"), "so is an unseen signature")
 	t.check(info.get_global_rect().end.y <= 720.0, "the panel fits: %s" % info.get_global_rect())
-	_screen.close_enemy()
+	_screen._look.close_enemy()
 	# Everything seen: still on the screen.
 	for skill in skills:
 		save.mark_boss_skill_seen(skill.id)
 	save.mark_boss_skill_seen(&"first_champion_signature")
-	_screen.show_enemy(_boss.id)
+	_screen._look.show_enemy(_boss.id)
 	await t.process_frame
 	await t.process_frame
 	t.check(_screen._info.get_global_rect().end.y <= 720.0, "the full panel fits: %s" % _screen._info.get_global_rect())
-	_screen.close_enemy()
+	_screen._look.close_enemy()
 
 	# The line in the planning.
 	var panel: Control = _screen._boss_rule
@@ -318,7 +318,7 @@ func _test_seal_and_recipes() -> void:
 	t.check(view.find_child("Eaten", true, false) != null, "an eaten recipe is crossed out")
 	view.free()
 	t.paused = false
-	_screen._apply_events([{"type": "recipes_back", "names": [recipe.display_name]}] as Array[Dictionary])
+	_screen._play._apply_events([{"type": "recipes_back", "names": [recipe.display_name]}] as Array[Dictionary])
 	t.check(_screen._log.get_parsed_text().contains("spits out %s" % recipe.display_name), "he spits it back")
 	_close()
 	# The next tests start with an empty book.

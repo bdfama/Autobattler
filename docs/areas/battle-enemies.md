@@ -10,7 +10,7 @@
 
 ## Boss rules
 - `BossRules` (`sim.boss_rules`, null without `EncounterData.rule`): one rule per boss, in the form of the act (`hp_factors`, `attack_factors`, `skill_factors` for the flat skill damage). No rng. Hooks: `on_tick` (bite, strike), `on_card` (from `_count_card`, before the card's effects), `on_cast`, `damage_factor` (his damage; also scales the flat damage of his skill), `incoming` (damage to the boss). `status(sim)` is for the screen, event `boss_rule` {id, step, unit}.
-- The Mult side is in `TeamMult`: `chain_limit`, `break_keeps`, `broke`, `order_gain()` (Mult of the card order only, not of charms) and `eat()`.
+- The Mult side is in `TeamMult`: `chain_limit`, `break_keeps`, `broke`, `order_gain()` (Mult of the card order only) and `eat()`.
 - Such a boss takes no harm from floor spots (`spot_of`); its company has at most the level of the world.
 
 ## Boss skills (`BossSkills` = `sim.boss_skills`, null without a boss with skills; data `data/boss_skills/`, spec `docs/boss-skills.md`)

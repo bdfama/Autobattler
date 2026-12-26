@@ -48,37 +48,8 @@
   seconds. With the new shop and merge skills, 200 runs, before -> after: alone mage 11 -> 14%, warrior 20 -> 16%.
 - 2026-12-23, Mult together with the walking enemies: alone with 0.5 only warrior 3%, mage 21% (60 runs), so `solo_damage_factor` is back
   to 0.3: warrior 14%, mage 25% (48 runs, `SOLO=1`).
-- `for p in 0 1 2; do LOVE=1 N=300 PART=$p PARTS=3 godot --headless --path . -s tests/balance/bonds.gd & done; wait` (~1 min): what each
-  love skill adds (without `LOVE=1` also Trust and Close). `TALK=70` in `runs.gd` lets the bot talk at campfires (% fitting answers).
-  2026-12-23: love skills +0.04 (Climb On, 3 hits for 8 s, tuned after the whole runs) to +0.07, median +0.047; Trust +0.01 or less, Close catches a hit in ~5% of fights.
-  201 runs per class with heroes, TALK=0 -> 70: warrior 44 -> 48%, mage 63 -> 67%; love in 63 / 70% of runs, mostly in act 2.
-- 2026-12-23, talking together with Mult, charms and walking enemies (60 runs, `TALK=70`): warrior 56%, mage 68% (Mult alone: 42 / 67%).
-- 2026-12-23, a wrong element breaks the combo; same +0.2, Shadow/Light +0.4, opposite +0.5; `mult_hp_per_act` 1.6 / 3.8 / 13 (60 runs,
-  `TALK=70`): perfect order (`ORDER=1`) warrior 45%, mage 46%; half right (`ORDER=0.5`) 20 / 35%; everything played at once without
-  looking (`ORDER=0.001`) 13 / 35%. Before the break rule all three were the same (48-50 / 60-70%). `PARTS=1` prints what built the Mult.
-  Alone (24 runs): 8 / 16%, as good as unchanged by `solo_damage_factor` 0.25.
-- 2026-12-23, all 21 heroes talk, combo break in: love skills +0.03 (Sunrise Vow, Catch!, Climb On) to +0.08 (Spare Parts, Last Waltz), median +0.056;
-  the test plays no hand, so Catch! counts too low. 80 runs, TALK=0 -> 70: warrior 30 -> 40%, mage 51 -> 48% (about 5 points of noise each).
-- Final bosses: `ORDER=0.5 N=64 NSOLO=48 bash tests/balance/final_boss.sh snap /tmp/fb <seed>` saves every team that reaches the
-  last boss (~2 min; repeat with seeds 100 apart), `REPS=2 bash tests/balance/final_boss.sh play /tmp/fb` plays them against the
-  four final and three old act 3 bosses (~3 min; `VS=worldeater` for one). Aim: final bosses within ~6 points, 5-12 under the old ones.
-  2026-12-23, tuned on seeds 0-400, checked on 5000-5400 (~80 teams per class, 49 alone), warrior/mage/alone, before -> after:
-  queen 94/99/100 -> 89/91/95, worldeater 99/100/100 -> 94/89/88, champion 97/97/95 -> 94/91/91, moth 99/98/100 -> 90/89/90;
-  old bosses 99/100/100. Median fight 25 -> 35 s (alone 14 -> 26 s), overtime 1 -> 6%. `ORDER=1` (seeds 6000-6200): 92-98 / 86-98 / 85-98.
-- 2026-12-23, slower fights for Davy (enemy HP up, attack down, `skill_card_seconds` 10, overtime 100 / max 300 s; 100 runs per class,
-  `TALK=70 REF=1`, seeds 60000-90000, before -> after): median normal fight mage 5/12/17 -> 12/21/28 s per act, warrior 13/16/21 -> 28/24/28 s;
-  bosses 6-23 -> 23-39 (mage), 11-26 -> 25-39 s (warrior); full clears mage 51 -> 51%, warrior 38 -> 39%; alone mage 23 -> 20%, warrior 6 -> 5%.
-- 2026-12-23, after that: act 1 of `mult_hp_per_act` 2.8 -> 1.8 (2.8 killed 30% of warrior runs on floors 1-4, now 11%, before the slower fights
-  7%) and fury (`fury_seconds` 45, +4% damage per second for both sides). 70 runs per class, seeds 100000 and 110000: median normal fight
-  mage 8/18/22 s, warrior 19/25/28 s (p90 12-55); bosses 16-35 and 19-39 s; full clears mage 54%, warrior 44%.
 - 2026-12-23, Chain / Bridge / Detonate: Dark and Light no longer fit everything, so the Mult grows slower (best per fight, median 2.6 / 4 / 8) and
   `mult_hp_per_act` went 1.8 / 4.4 / 13 -> 1.8 / 2.8 / 7. The bot plays a Bridge when nothing fits and a Detonate from x2.5 (`BattleBot.worth`).
-- `python3 tests/balance/charms.py [FIGHTS] [charm,charm] [long]`: every timed charm in the same bot fights (with cards) with and
-  without it, acts 1-3, next to two plain +0.2 charms (~1.5 min at 8 fights; tune with 40, ~8 min). `long` = first fight about 40 s
-  (enemy HP x2.6, lower attack). `runs.gd` takes `CHARMS=0` (no charms) and `CHARM=<id>` (starts with it).
-- 2026-12-23, timed charms evened out (40 fights per act, +/-0.015), long fights C/U/R/E/L +0.01/+0.03/+0.02/+0.05/+0.01, current
-  fights +0.04/+0.06/+0.04/+0.08/+0.02. Low for the bot: echo, prism, fuse (it waits for no window), jolt (the 15 s lap eats the hurry),
-  firecracker. Whole runs (60 each, current rules), all clears no charms / before / after (target 40%): warrior 3 / 6 / 11%, mage 6 / 6 / 13%.
 - 2026-12-23, longer fights with big numbers: all flat numbers x10, `mult_hp_per_act` 3.4 / 3.8 / 10, enemy attack factors 0.33 / 0.35 / 0.3, fury from
   75 s, overtime from 140 s, the player's own skills in. Damage spells do 22% less at level 1, the same at level 2 and more after that (the mage won act 1 too fast).
   28 runs per class on seeds that were not tuned on (from 700000): warrior 46%, mage 46% clear. First fight, median: warrior 43 s, mage 20 s
@@ -191,3 +162,6 @@ Davy lets several AI models test the balance. They get one spreadsheet and `docs
   dark 8 -> 40, light 33 -> 77, lightning 21 -> 44, duo 23 -> 58, mixed 35 -> 63, heroes 23 -> 44, spells 19 -> 23, gold 13 -> 38, merge 15 -> 38% (about 14 points of noise per
   cell). Causes: First Champion sent all 6 random hits to David, and Tidal Guard was the only common Block for him (same deck 25% without, 60% with it). Winners of the final keep
   about 35-90 HP, not the 25 Davy wants: more boss attack costs the weak builds first. The bot picks cards by Mult, so it can't judge buff cards.
+- 2026-12-26, second round (192 good runs per style, seeds from 21000, before -> after): light 73 -> 55, water 69 -> 66, fire 28 -> 32, spells 25 -> 19, merge 41 -> 37, gold 40 -> 36%;
+  noise about 7 points, so only Light really moved. It had Block for David on a common of a pool of only 5 (often 2 copies); that Block is now on the Rare Shielded Patch. Damage of cards
+  (+20 to 30%) and `card_power_per_act` (+13%) did not move Fire or the one-hero spell build; Block and healing for David do.

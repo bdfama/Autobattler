@@ -85,7 +85,6 @@ func _initialize() -> void:
 	if _mine(): _test_merge_takes_board_spot()
 	if _mine(): await _with_templates(func() -> void: _test_merge_part_pick())
 	if _mine(): _with_hero_pairs(_test_skill_fusing)
-	if _mine(): _test_campfire_rotation()
 	if _mine(): _test_every_encounter_ends()
 	if _mine(): _test_board_layouts()
 	if _mine(): _test_floor_spots()
@@ -113,7 +112,6 @@ func _initialize() -> void:
 	if _mine(): _test_relic_offers()
 	if _mine(): _test_spell_offers()
 	if _mine(): _test_shop_services()
-	if _mine(): _test_run_charms()
 	if _mine(): await _test_relic_screen()
 	if _mine(): await _test_run_header()
 	if _mine(): await _with_templates(func() -> void: _with_hero_pairs(_test_merge_popup))
@@ -131,7 +129,6 @@ func _initialize() -> void:
 	if _mine(): await _test_battle_speed()
 	if _mine(): await _test_hero_row()
 	if _mine(): await _with_templates(func() -> void: _test_skill_popups())
-	if _mine(): await _test_health_at_places()
 	if _mine(): await _with_templates(func() -> void: _test_class_heroes())
 	if _mine(): await _with_templates(func() -> void: _test_aimed_skills())
 	if _mine(): _test_light_root_shock()
@@ -187,7 +184,6 @@ func _initialize() -> void:
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/mark_tests.gd").new(self).run()) # mark: enemies that go for You
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/ultimate_tests.gd").new(self).run()) # ultimate: meter, ultimates, signatures
 	if _mine(): await _with_templates(func() -> void: await preload("res://tests/ultimate_ui_tests.gd").new(self).run()) # ultimate_ui: meter, show, choices, setup, popup
-	if _mine(): preload("res://tests/bond_run_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/mage_run_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/run_structure_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/ban_run_tests.gd").new(self).run() # bans and tricks
@@ -210,17 +206,13 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/final_boss_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/boss_rule_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/boss_skill_tests.gd").new(self).run()
-	if _mine(): await _with_templates(func() -> void: preload("res://tests/bond_tests.gd").new(self).run())
 	if _mine(): preload("res://tests/content_json_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/fx_list_tests.gd").new(self).run()
-	if _mine(): preload("res://tests/charm_sequence_tests.gd").new(self).run()
-	if _mine(): preload("res://tests/charm_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/recipe_run_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/recipe_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/terms_tests.gd").new(self).run() # terms
 	if _mine(): preload("res://tests/gold_tests.gd").new(self).run() # gold
 	if _mine(): preload("res://tests/unlock_facts_tests.gd").new(self).run() # unlockfacts
-	if _mine(): await preload("res://tests/bond_ui_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/boss_sprite_tests.gd").new(self).run()
 	if _mine(): await preload("res://tests/boss_fx_tests.gd").new(self).run() # boss fx
 	if _mine(): await load("res://tests/run_end_tests.gd").new(self).run()
@@ -238,8 +230,6 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/guide_size_tests.gd").new().run(self) # guides
 	if _mine(): await _test_mult_view()
 	if _mine(): await _with_templates(func() -> void: await _test_skill_aiming())
-	if _mine(): await _test_charm_ui()
-	if _mine(): await preload("res://tests/charm_ui_tests.gd").new(self).run()
 	if _mine(): await load("res://tests/notes25dec_ui_tests.gd").new(self).run() # notes25dec_ui
 	if _mine(): load("res://tests/strong_weak_ui_tests.gd").new(self).run() # strong_weak_ui
 	if _mine(): await preload("res://tests/recipe_ui_tests.gd").new(self).run()
@@ -255,7 +245,8 @@ func _initialize() -> void:
 	if _mine(): await _test_player_figure()
 	if _mine(): _test_run_save()
 	if _mine(): _test_card_locks()
-	if _mine(): _test_shelved_heroes()
+	if _mine(): _test_shelved_cards()
+	if _mine(): _test_missing_content()
 	if _mine(): _balance_report()
 	print("\n%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -1055,26 +1046,6 @@ func _test_team_screen() -> void:
 	screen.show_tab(2)
 	await process_frame
 	check(screen.find_children("Tile_*", "Button", true, false).is_empty(), "no relics, no tiles")
-	var had_charms_enabled: bool = lib.rules.charms_enabled
-	lib.rules.charms_enabled = true
-	run.charms.assign(lib.charms.values().slice(0, 3))
-	screen.show_tab(2)
-	await process_frame
-	var seats: Control = screen.find_child("Charms", true, false)
-	check(seats.find_children("Charm_*", "Button", true, false).size() == lib.rules.charm_seats, "a seat per charm on the Relics tab")
-	var first: CharmData = run.charms[0]
-	seats._drop_on(Vector2.ZERO, {"charm_seat": 0}, 2)
-	check(run.charms[2] == first, "dragging a charm moves it")
-	await process_frame
-	for i in lib.charms.size():
-		run.charms.assign([lib.charms.values()[i]])
-		seats.refresh()
-		_press(seats, "Charm_0")
-		var charm_card := screen.find_child("OfferPopup", false, false)
-		check(charm_card != null and charm_card.fits(), "charm %s opens and fits" % run.charms[0].id)
-		charm_card.free()
-	run.charms.clear()
-	lib.rules.charms_enabled = had_charms_enabled
 	_check_reachable(screen, "0 relics")
 	for i in 40:
 		run.add_relic(_test_relic("many_%d" % i, CardData.Rarity.COMMON))
@@ -1526,8 +1497,8 @@ func _test_victory_screen() -> void:
 		var listen := func(screen_name: String) -> void: seen.append(screen_name)
 		bus.screen_requested.connect(listen)
 		var gold_before: int = run.gold
-		screen._end_battle({"winner": "player" if won else "enemies", "player_hp": run.hp if won else 0, "seconds": 3.0})
-		screen.skip_outro()
+		screen._finish._end_battle({"winner": "player" if won else "enemies", "player_hp": run.hp if won else 0, "seconds": 3.0})
+		screen._finish.skip_outro()
 		var panel: Control = screen.get_node_or_null("VictoryPanel")
 		check(panel != null, "the victory screen opens after a %s fight" % ("won" if won else "lost"))
 		check(run.gold == gold_before and seen.is_empty(), "nothing is paid before OK")
@@ -1888,15 +1859,12 @@ func _fresh_run() -> Node:
 	run.board.clear()
 	run.relics.clear()
 	run.relic_stacks.clear()
-	run.charms.clear()
-	run.charm_offer.clear()
 	run.bosses_beaten = 0
 	run._team_fingerprint = ""
 	run.afflictions.clear()
 	run.blessings.clear()
 	run.pending_level_ups.clear()
 	run._acquired_heroes.clear()
-	run._rest_key = Vector2i(-1, -1)
 	run.you = CardInstance.new()
 	run.you.is_you = true
 	run._update_you_slots()
@@ -1990,11 +1958,11 @@ func _test_origins_and_merging() -> void:
 	run.merges_left = 9
 	check(run.can_merge_heroes(keep, other) and not run.can_merge_heroes(keep, keep), "Nature and Mech can merge")
 	var preview: CardInstance = run.merge_preview(keep, other)
-	check(preview.origin == CardInstance.Origin.HYBRID and preview.level == 4 and keep.part == null and run.heroes().size() == 2,
+	check(preview.origin == CardInstance.Origin.HYBRID and preview.level == 3 and keep.part == null and run.heroes().size() == 2,
 		"a preview changes nothing")
 	run.merge_heroes(keep, other)
-	check(keep.origin == CardInstance.Origin.HYBRID and keep.part == knight_data and keep.part_level == 3 and keep.level == 4,
-		"the kept hero becomes a hybrid, one level above the highest")
+	check(keep.origin == CardInstance.Origin.HYBRID and keep.part == knight_data and keep.part_level == 3 and keep.level == 3,
+		"the kept hero becomes a hybrid, at most level 3")
 	check(run.has_pending_level_up(), "merging gives a perk pick")
 	run.pending_level_ups.clear()
 	check(keep.perks.size() >= 1 and keep.wound == 0.3 and run.heroes() == [keep] and run.board == {Vector2i(3, 5): keep},
@@ -2034,7 +2002,7 @@ func _test_merge_part_pick() -> void:
 	var run := _fresh_run()
 	var keep := CardInstance.new(card("emberroot"), 2)
 	keep.origin = CardInstance.Origin.NATURE
-	var other := CardInstance.new(card("hydra_drive"), 2)
+	var other := CardInstance.new(card("cryo_frame"), 2)
 	other.origin = CardInstance.Origin.MECH
 	other.skill_picks = {"2": [3, 4, 5]}
 	run.deck.assign([keep, other])
@@ -2091,29 +2059,6 @@ func _test_skill_fusing() -> void:
 	check(fresh.level == 2 and fresh.part_level == 2, "two level 1 skills give a level 2 skill")
 	run.deck.clear()
 	run.pending_level_ups.clear()
-
-
-func _test_campfire_rotation() -> void:
-	var run := _fresh_run()
-	var knight := CardInstance.new(card("ember_knight"))
-	var nova := CardInstance.new(card("fire_nova"))
-	run.deck.assign([knight, nova, CardInstance.new(card("fireball"))])
-	run.equip(nova, knight)
-	run.place_hero(knight, Vector2i(3, 5))
-	run.lock_gear()
-	var seen := {}
-	for node in 40:
-		run.current_node = node
-		var options: Array[StringName] = run.rest_options()
-		check(options[0] == &"rest" and options.size() == 1 + int(run.can_recruit()) + lib.rules.rest_extra_options, "campfire %d: %s" % [node, options])
-		check(run.rest_options() == options, "campfire options stay the same")
-		for option in options:
-			seen[option] = true
-	check(seen.has(&"free_gems") and seen.has(&"study") and seen.has(&"remove"), "options rotate: %s" % [seen.keys()])
-	check(not seen.has(&"purify"), "useless options are not offered")
-	run.current_node = -1
-	run.deck.clear()
-	run.board.clear()
 
 
 ## Chain, Bridge and Detonate: what they do to the Mult and which pair skill they set off.
@@ -2840,7 +2785,7 @@ func _test_rule_relics() -> void:
 		count += int(relic.resource_path.contains("/set/"))
 		check(not relic.build_description().contains("{"), "%s fills in its numbers" % relic.id)
 		var changed := false
-		for setup in 12:
+		for setup in 30:
 			# A rare trigger (Steam Blast) gets six more teams, of Water and Fire heroes.
 			if setup >= 6 and changed:
 				break
@@ -2866,6 +2811,9 @@ func _test_rule_relics() -> void:
 						hero.part = cards[(setup * 5 + 7) % cards.size()]
 						hero.part_level = hero.level
 						hero.origin = CardInstance.Origin.HYBRID
+					if setup >= 12: # Later teams also take SKILLs: the mana rules need heroes with a full kit.
+						for move: HeroMoveData in HeroMoveData.skills_of(card.unit.unit_class).slice(0, 2):
+							hero.perks.append(lib.perks[StringName("skill_%s" % move.id)])
 					team.append({"card": hero, "cell": Vector2i(1 + i, [5, 7, 9][card.unit.preferred_zone]) if setup < 3 else Vector2i(2 + i / 2, 6 + i % 2)})
 				var active: Array[RelicData] = []
 				if with_relic == 1:
@@ -2882,16 +2830,44 @@ func _test_rule_relics() -> void:
 			plain[setup] = logs[0]
 			changed = changed or logs[0] != logs[1]
 		# The anvil only boosts other relics; Steam Blast needs cards (granted_card_tests); Second Spin waits for your choice (recipe_ui_tests).
-		# The relics per element need cards or SKILLs too (gear_relic_tests), Falling Halo needs a Detonate (turns_tests).
+		# The merged SKILL relics have their own test (_test_merged_skill_relics); the relics per element need cards or SKILLs too (gear_relic_tests), Falling Halo needs a Detonate (turns_tests).
 		check(changed or relic.id in [&"relic_forgers_anvil", &"second_spin", &"steam_engine_core",
 			&"halo_bridge", &"hellmouth", &"path_of_light", &"restless_dead", &"storm_engine", &"verdant_crown", &"eclipse_battery",
-			&"endless_fuse", &"falling_halo", &"phoenix_feather", &"storm_conductor", &"tidal_pearl", &"weightless_deck"], "%s changes a fight" % relic.id)
+			&"endless_fuse", &"falling_halo", &"phoenix_feather", &"storm_conductor", &"tidal_pearl", &"weightless_deck",
+			&"cross_wire_module", &"two_hearts"], "%s changes a fight" % relic.id)
 	check(count == 111, "the set has 111 relics")
+
+
+## The relics for the SKILLs of merged heroes, on their own: the mixed teams above don't always show them.
+func _test_merged_skill_relics() -> void:
+	var bars := []
+	for relic_id: String in ["", "cross_wire_module", "two_hearts"]:
+		var hero := _hero("aegis_01", Vector2i(3, 6), 3)
+		var merged: CardInstance = hero["card"]
+		merged.part = card("cryo_frame")
+		merged.origin = CardInstance.Origin.HYBRID
+		for move: HeroMoveData in HeroMoveData.skills_of(merged.data.unit.unit_class).slice(0, 1):
+			merged.perks.append(lib.perks[StringName("skill_%s" % move.id)])
+		var active: Array[RelicData] = []
+		if relic_id != "":
+			active.append(_relic(relic_id))
+		var sim := BattleSim.new(lib.rules, 50, 50, [hero], lib.encounters[&"imp_legion"], 6, active, 20)
+		sim.hold_skills = true
+		sim.start()
+		var unit := sim.units[0]
+		unit.stun_ticks = 0
+		bars.append(unit.max_mana)
+		if relic_id == "two_hearts":
+			unit.hp = 1
+			_fill(sim, unit)
+			check(cast_skill(sim, unit) and unit.hp > 1, "two_hearts heals a merged hero that uses a SKILL")
+	check(bars[1] < bars[0], "cross_wire_module readies the SKILLs of merged heroes sooner: %s" % [bars])
 
 
 ## Rules that balance some relics: a third of the lifesteal for You, power for the forced merge, block
 ## at the start, and swapped stats that never get worse.
 func _test_relic_balance_rules() -> void:
+	_test_merged_skill_relics()
 	var list: Array[RelicData] = [_relic("leeching_edge")]
 	var sim := _solo(_you([_plain_gear(2, 0)]), list, 20)
 	sim.commander.hp = 20
@@ -3278,148 +3254,19 @@ func _test_shop_services() -> void:
 				and (c.kind == CardData.Kind.HERO if kind == &"heroes" else c.is_castable())), "the %s pack holds its kind" % kind)
 		run.gold = lib.rules.pack_price - 1
 		check(run.open_pack(kind).is_empty() and run.gold == lib.rules.pack_price - 1, "no %s pack without the gold" % kind)
-	# Charms and recipe pages share one place in the shop: whichever is switched on.
 	run.player_class = lib.classes[&"warrior"] # Recipes are per Player.
-	var had: Array = [lib.rules.charms_enabled, lib.rules.recipes_enabled]
-	for charms_on: bool in [true, false]:
-		lib.rules.charms_enabled = charms_on
-		lib.rules.recipes_enabled = not charms_on
-		var kinds := {}
-		for i in 50:
-			var sold: Array[StringName] = run.shop_packs()
-			check(sold.size() == 2 and sold[0] != sold[1], "two different packs in a shop")
-			for kind: StringName in sold:
-				kinds[kind] = true
-		check(kinds.size() == 6 and ["heroes", "cards", "element", "combo", "gear"].all(
-				func(kind: String) -> bool: return kinds.has(StringName(kind)))
-				and kinds.has(&"charms" if charms_on else &"recipes"), "shops sell all packs")
-	lib.rules.charms_enabled = had[0]
-	lib.rules.recipes_enabled = had[1]
+	var kinds := {}
+	for i in 50:
+		var sold: Array[StringName] = run.shop_packs()
+		check(sold.size() == 2 and sold[0] != sold[1], "two different packs in a shop")
+		for kind: StringName in sold:
+			kinds[kind] = true
+	check(kinds.size() == 6 and ["heroes", "cards", "element", "combo", "gear", "recipes"].all(
+			func(kind: String) -> bool: return kinds.has(StringName(kind))), "shops sell all packs")
 	run.player_class = null
 	run.map.clear()
 	run.current_node = -1
 	run.gold = 0
-
-
-## Charms in the run: offers, seats, shop pack, start Mult and the autosave.
-func _test_run_charms() -> void:
-	var had_charms_enabled: bool = lib.rules.charms_enabled
-	lib.rules.charms_enabled = true
-	var had_recipes_enabled: bool = lib.rules.recipes_enabled
-	lib.rules.recipes_enabled = false
-	var run := _fresh_run()
-	var db: Node = root.get_node("CardDB")
-	var all: Array[CharmData] = db.all_charms()
-	check(all.size() == 29 and db.library.charms[&"coin"].per_amount == 50, "charms are loaded")
-
-	run.start_run(lib.classes[&"warrior"], 5)
-	var offer: Array[CharmData] = run.charm_offer.duplicate()
-	check(offer.size() == 3 and offer.all(func(c: CharmData) -> bool: return c.rarity == CardData.Rarity.COMMON \
-			and offer.count(c) == 1 and c.for_class in [&"", &"warrior"]), "a run starts with 3 Commons to choose from")
-	var rolls: int = run.rng.state
-	run.start_run(lib.classes[&"warrior"], 5)
-	check(run.charm_offer == offer and run.rng.state == rolls, "the start offer follows the seed")
-	run._offer_start_charms()
-	check(run.rng.state == rolls and run.rng.seed == 5, "and leaves the run rng alone")
-	check(not run.take_charm_offer(3) and run.take_charm_offer(1) and run.charms == [offer[1]] and run.charm_offer.is_empty(), "take one")
-
-	run = _fresh_run()
-	run.player_class = lib.classes[&"mage"]
-	var mage: Array[CharmData] = run.random_charms(all.size())
-	check(mage.any(func(c: CharmData) -> bool: return c.for_class == &"mage")
-			and mage.all(func(c: CharmData) -> bool: return c.for_class != &"warrior" and not c.needs_heroes), "mage charms")
-	run.player_class = lib.classes[&"warrior"]
-	check(not run.random_charms(all.size()).any(func(c: CharmData) -> bool: return c.needs_heroes), "without heroes none that need them")
-	var knight := CardInstance.new(card("ember_knight"))
-	run.deck.assign([knight])
-	check(run.random_charms(all.size()).any(func(c: CharmData) -> bool: return c.needs_heroes), "with heroes they are offered")
-
-	check(run.random_charms(all.size()).any(func(c: CharmData) -> bool: return c.rarity == CardData.Rarity.EPIC)
-			and not run.random_charms(all.size(), CardData.Rarity.EPIC).any(
-					func(c: CharmData) -> bool: return c.rarity == CardData.Rarity.LEGENDARY), "Epic ranks below Legendary")
-
-	var seats: int = lib.rules.charm_seats
-	for i in seats:
-		check(run.add_charm(all[i]), "a free seat takes a charm")
-	check(not run.add_charm(all[seats]) and not run.add_charm(all[0], 1) and run.charms.size() == seats, "full, and no doubles")
-	check(run.add_charm(all[seats], 2) and run.charms[2] == all[seats] and run.charms.size() == seats, "replace a seat")
-	check(not run.random_charms(all.size()).any(func(c: CharmData) -> bool: return run.charms.has(c)), "owned charms are not offered")
-	var order: Array[CharmData] = run.charms.duplicate()
-	run.move_charm(0, seats - 1)
-	check(run.charms[seats - 1] == order[0] and run.charms[0] == order[1], "move a charm")
-	run.charm_offer.assign([all[seats + 1]])
-	check(not run.take_charm_offer(0) and run.charm_offer.size() == 1, "a full bar keeps the offer")
-	var purse: int = run.gold
-	check(run.skip_charm_offer() == lib.rules.charm_skip_gold and run.gold == purse + lib.rules.charm_skip_gold
-			and run.charm_offer.is_empty(), "skipping with full seats pays gold")
-	run.charms.pop_back()
-	check(run.skip_charm_offer() == 0 and run.gold == purse + lib.rules.charm_skip_gold, "with a free seat it pays nothing")
-
-	run.charms.assign([db.library.charms[&"coin"], db.library.charms[&"vanguard"]])
-	run.gold = 100
-	var mult: Dictionary = run.start_mult()
-	check(mult["value"] == 1.0 and mult["active"] == [true, false], "start Mult of an empty board")
-	run.act = 2 # Three hero slots.
-	for x in 3:
-		var hero := knight if x == 0 else CardInstance.new(card("ember_knight"))
-		if x > 0:
-			run.deck.append(hero)
-		run.place_hero(hero, Vector2i(x + 2, BattleSim.PLAYER_FIRST_ROW))
-	run.act = 1
-	mult = run.start_mult()
-	check(mult["value"] == 1.0 and mult["active"] == [true, true], "start Mult follows the board")
-
-	var node := MapNode.new()
-	node.type = MapNode.Type.FIGHT
-	node.encounter = lib.encounters[&"slimes"]
-	run.map.assign([node])
-	run.current_node = 0
-	for type: MapNode.Type in [MapNode.Type.FIGHT, MapNode.Type.ELITE, MapNode.Type.BOSS]:
-		node.type = type
-		run.charm_offer.clear()
-		run.finish_battle("player", 50)
-		check(run.charm_offer.size() == (0 if type == MapNode.Type.FIGHT else 3), "charm offer after node type %d" % type)
-	check(run.bosses_beaten == 1 and run.charm_context() == {"gold": run.gold, "bosses": 1}, "bosses are counted")
-
-	run.charms.clear()
-	run.gold = lib.rules.pack_price
-	check(run.open_pack(&"charms").is_empty() and run.gold == lib.rules.pack_price, "open_pack leaves charm packs alone")
-	var pack: Array[CharmData] = run.open_charm_pack()
-	check(run.gold == 0 and pack.size() == lib.rules.pack_options, "the charm pack is paid")
-	check(run.open_charm_pack().is_empty(), "no charm pack without the gold")
-	run.charms.assign(run.random_charms(all.size()).slice(2))
-	run.gold = lib.rules.pack_price
-	check(run.open_charm_pack().is_empty() and run.gold == lib.rules.pack_price, "no charm pack when too few are left")
-	for i in 30:
-		check(not run.shop_packs().has(&"charms"), "and the shop does not sell one")
-
-	var saver: GDScript = load("res://scripts/autoload/run_save.gd")
-	var real_path: String = saver.file_path
-	saver.file_path = "user://test_charms.json"
-	run.start_run(lib.classes[&"warrior"], 5)
-	run.add_charm(db.library.charms[&"spark"])
-	run.add_charm(db.library.charms[&"coin"])
-	run.bosses_beaten = 2
-	var saved: Array = [run.charms.duplicate(), run.charm_offer.duplicate()]
-	saver.checkpoint("map")
-	run.charms.clear()
-	run.charm_offer.clear()
-	run.bosses_beaten = 0
-	check(saver.resume() == "map" and [run.charms, run.charm_offer] == saved and run.bosses_beaten == 2, "charms are saved")
-	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(saver.file_path))
-	for key: String in ["charms", "charm_offer", "bosses_beaten"]:
-		data["state"].erase(key)
-	FileAccess.open(saver.file_path, FileAccess.WRITE).store_string(JSON.stringify(data))
-	check(saver.resume() == "map" and run.charms.is_empty() and run.charm_offer.is_empty() and run.bosses_beaten == 0, "old saves load")
-	saver.clear()
-	saver.file_path = real_path
-	run.end_run(false)
-	run.deck.clear()
-	run.board.clear()
-	run.charms.clear()
-	run.charm_offer.clear()
-	lib.rules.charms_enabled = had_charms_enabled
-	lib.rules.recipes_enabled = had_recipes_enabled
 
 
 ## The UI scripts use the autoloads, so they are loaded at run time.
@@ -3509,7 +3356,7 @@ func _test_merge_morph() -> void:
 	var morph_script: GDScript = load("res://scripts/ui/merge_morph.gd")
 	var run := _fresh_run()
 	run.you = _you([])
-	var pairs := [["mosswarden", "aegis_01"], ["frostfern", "voltstrider"], ["fire_nova", "test_spike"]]
+	var pairs := [["mosswarden", "aegis_01"], ["raincaller", "voltstrider"], ["fire_nova", "test_spike"]]
 	for pair: Array in pairs:
 		var keep := CardInstance.new(card(pair[0]))
 		var other := CardInstance.new(card(pair[1]))
@@ -3631,7 +3478,7 @@ func _test_merge_choice() -> void:
 	run.you = _you([])
 	run.merges_left = 9
 	# A fusion skill and three choices, five choices at level 3, and a hero without one.
-	for case: Array in [["mosswarden", "aegis_01", 1], ["raincaller", "hydra_drive", 2], ["frostfern", "voltstrider", 3]]:
+	for case: Array in [["mosswarden", "aegis_01", 1], ["emberroot", "cryo_frame", 2], ["raincaller", "voltstrider", 3]]:
 		var keep := CardInstance.new(card(case[0]), case[2])
 		keep.origin = CardInstance.Origin.NATURE
 		var other := CardInstance.new(card(case[1]), case[2])
@@ -3811,16 +3658,16 @@ func _test_placement_spots() -> void:
 	var screen: Control = await _battle_screen(1, {at: CardInstance.new(card("mosswarden"))})
 	var board: Control = screen._board
 	var free: Vector2 = board.cell_center(other)
-	screen.open_place()
-	screen._update_spots({}, free)
+	screen._prep.open_place()
+	screen._prep._update_spots({}, free)
 	check(board.show_spots and board.landing == Vector2i(-1, -1), "placing shows the dots, nothing lights up")
-	screen.open_equip()
-	screen._update_spots({}, free)
+	screen._prep.open_equip()
+	screen._prep._update_spots({}, free)
 	check(not board.show_spots, "no dots on the equip screen")
-	screen.open_place()
-	screen._update_spots({"hero_cell": at}, free)
+	screen._prep.open_place()
+	screen._prep._update_spots({"hero_cell": at}, free)
 	check(board.show_spots and board.landing == other, "carrying a hero shows the dots and where it lands")
-	screen._update_spots({"hero_cell": at}, board.cell_center(Vector2i(3, 1)))
+	screen._prep._update_spots({"hero_cell": at}, board.cell_center(Vector2i(3, 1)))
 	check(board.landing == Vector2i(-1, -1), "a hero can't land on the enemy side")
 	screen._start_fight()
 	check(not board.show_spots and board.landing == Vector2i(-1, -1), "no dots in the fight")
@@ -3846,7 +3693,7 @@ func _test_missing_cells_on_screen() -> void:
 	var layout: BoardLayout = screen._board.layout
 	var cell: Vector2i = run.hero_cell(hero)
 	check(layout.id == &"verdant_steps" and run.board.size() == 1 and layout.has_cell(cell), "a hero on a missing cell moves to an existing one")
-	check(not screen._can_drop(Vector2i(0, 9), {"hero_cell": cell}) and screen._can_drop(Vector2i(3, 9), {"hero_cell": cell}),
+	check(not screen._prep._can_drop(Vector2i(0, 9), {"hero_cell": cell}) and screen._prep._can_drop(Vector2i(3, 9), {"hero_cell": cell}),
 		"heroes can't be put on missing cells")
 	screen._start_fight()
 	check(screen.sim.layout == layout, "the fight uses the layout of the screen")
@@ -3863,7 +3710,7 @@ func _test_class_heroes() -> void:
 		for index in HeroSkill.TEMPLATES.size():
 			var template := HeroSkill.TEMPLATES[index]
 			check(not template.has("status") or unit.skill_statuses[index] != HeroSkill.NO_STATUS, "%s skill %d has a status" % [unit.id, index])
-	check(types[UnitData.HeroType.NATURE] == 21 and types[UnitData.HeroType.MECH] == 19, "21 Nature and 19 Mech heroes")
+	check(types[UnitData.HeroType.NATURE] + types[UnitData.HeroType.MECH] == 19, "19 Nature and Mech heroes: %s" % [types])
 	check(lib.hero_classes.size() == 6, "six hero classes")
 	# Picking skills: 3 of 5 from level 3, nothing to pick before.
 	var hero := CardInstance.new(card("emberroot"), 3)
@@ -3907,7 +3754,7 @@ func _test_class_heroes() -> void:
 	run.deck.clear()
 	# A merged hero casts the skills of both halves in turns, each in its own element.
 	hero.level = 2
-	hero.part = card("hydra_drive")
+	hero.part = card("cryo_frame")
 	hero.part_level = 1
 	hero.origin = CardInstance.Origin.HYBRID
 	var sim := _sim([{"card": hero, "cell": Vector2i(3, 9)}], "slimes")
@@ -3934,7 +3781,7 @@ func _test_class_heroes() -> void:
 	sim._tick_regen(mage)
 	check(mage.strength == strength, "a buff wears off")
 	# The same fight twice gives the same result.
-	var team: Array = [_hero("solpetal", Vector2i(3, 5), 4), _hero("railthorn", Vector2i(3, 9), 4), _hero("gravemind_unit", Vector2i(2, 9), 4)]
+	var team: Array = [_hero("solpetal", Vector2i(3, 5), 4), _hero("stormpiercer", Vector2i(3, 9), 4), _hero("gravemind_unit", Vector2i(2, 9), 4)]
 	var first := _sim(team, "golem_pair", 5)
 	var second := _sim(team, "golem_pair", 5)
 	check(first.run_to_end() == second.run_to_end() and first.tick == second.tick, "class hero fights are deterministic")
@@ -3999,7 +3846,7 @@ func _test_aimed_skills() -> void:
 	check(all.all(func(u: BattleUnit) -> bool: return (u.hp < u.max_hp) == (u == alone)), "only that enemy is hurt")
 
 	var fight := func() -> String:
-		var run := _sim([_hero("emberroot", Vector2i(3, 5), 4), _hero("railthorn", Vector2i(3, 9), 4)], "golem_pair", 9)
+		var run := _sim([_hero("emberroot", Vector2i(3, 5), 4), _hero("stormpiercer", Vector2i(3, 9), 4)], "golem_pair", 9)
 		run.hold_skills = true
 		run.start()
 		while not run.finished:
@@ -4096,7 +3943,7 @@ func _test_battle_steps() -> void:
 	team = screen.get("_team")
 	equip = team.get("equip_screen")
 	var row: Control = team.get("row")
-	screen.open_equip()
+	screen._prep.open_equip()
 	var token: Node = screen.get("_board").token_on(Vector2i(3, 6))
 	check(equip.get("tiles").size() == 2 and not row.visible, "the loose skills lie in the tray")
 	check(token.find_child("Origin", true, false) != null, "origin badge in preparation")
@@ -4105,7 +3952,7 @@ func _test_battle_steps() -> void:
 	check(screen.phase == screen.Phase.PLACE and not equip.visible and row.visible, "Place heroes leads to the field")
 	(screen.find_child("Equip", true, false) as Button).pressed.emit()
 	check(screen.phase == screen.Phase.EQUIP and equip.visible, "Equip returns to the first step")
-	screen.open_place()
+	screen._prep.open_place()
 	screen.get("_team").call("put_down")
 	token = screen.get("_board").token_on(Vector2i(3, 6))
 
@@ -4147,7 +3994,7 @@ func _test_placement_under_details() -> void:
 	var details: Control = team.get("hero_panel")
 	var run: Node = root.get_node("RunState")
 	var moss: CardInstance = run.bench()[0]
-	screen.call("open_place")
+	screen.get("_prep").call("open_place")
 	for cell: Vector2i in [Vector2i(0, 5), Vector2i(1, 5), Vector2i(2, 5)]:
 		team.call("select", other)
 		team.call("show_details", true)
@@ -4172,7 +4019,7 @@ func _test_placement_under_details() -> void:
 		await process_frame
 		check(run.board.get(Vector2i(0, 6)) == other, "drag moves a hero under the panel")
 		run.move_hero(Vector2i(0, 6), Vector2i(6, 7))
-		screen.call("_bench_hero", moss)
+		screen.get("_prep").call("_bench_hero", moss)
 	screen.free()
 
 
@@ -4203,7 +4050,7 @@ func _test_hero_row() -> void:
 	var team: Node = screen.get("_team")
 	var row: Control = team.get("row")
 	var board: Control = screen.get("_board")
-	screen.call("open_place")
+	screen.get("_prep").call("open_place")
 	await process_frame
 	check(row.visible, "placing opens with the heroes below the field")
 	check(not board.show_zones, "no zone stripes with nothing carried")
@@ -4224,7 +4071,7 @@ func _test_hero_row() -> void:
 	check(run.board.get(Vector2i(5, 8)) == on_board and not run.board.has(Vector2i(3, 6)),
 		"a placed hero moves when dragged out of the row")
 	run.move_hero(Vector2i(5, 8), Vector2i(3, 6))
-	screen.call("_refresh_team")
+	screen.get("_prep").call("_refresh_team")
 	team.call("select", null)
 	var energy: int = screen.energy
 	team.call("pick_up", moss)
@@ -4275,29 +4122,6 @@ func _test_skill_popups() -> void:
 	chip.mouse_exited.emit()
 	check(readout.get("owner_control") == null, "and leaving closes it")
 	chip.free()
-
-
-func _test_health_at_places() -> void:
-	var run := _fresh_run()
-	run.start_run(lib.classes[&"warrior"], 5)
-	_starters(run)
-	run.gold = 999
-	var hero := CardInstance.new(card("mosswarden"))
-	hero.wound = 0.5
-	run.deck.assign([hero])
-	run.board.clear()
-	var unit: BattleUnit = run.preview_unit(hero)
-	for place: String in ["well", "rest"]:
-		var screen: Control = load("res://scenes/screens/%s.tscn" % place).instantiate()
-		root.add_child(screen)
-		await process_frame
-		var row := screen.find_child("Portraits", true, false)
-		check(row.find_child("HpBar", true, false) != null
-			and row.find_child("Value", true, false).text == "%d/%d" % [unit.hp, unit.max_hp], "%s shows the HP of each hero" % place)
-		check(screen.find_child("Heal_%d" % hero.uid, true, false) != null and hero.wound == 0.5, "%s says who gets healed" % place)
-		_check_on_screen(screen, place + " with a wounded hero")
-		screen.free()
-	run.deck.clear()
 
 
 func _center(screen: Control, cell: Vector2i) -> Vector2:
@@ -4733,7 +4557,7 @@ func _test_spell_effects() -> void:
 	check(fight.call(false) == fight.call(true), "no working mods, same fight")
 
 
-## Shop, campfire and well: everything shows and stays on the 1280x720 screen.
+## The shop: everything shows and stays on the 1280x720 screen.
 func _test_place_screens() -> void:
 	await process_frame
 	var run := _fresh_run()
@@ -4793,17 +4617,6 @@ func _test_place_screens() -> void:
 			and shop.find_child("Offer_cards_0", true, false).find_child("Sold", true, false) != null, "sold places")
 	_check_on_screen(shop, "shop after buying")
 	shop.free()
-	for place: String in ["rest", "well"]:
-		var screen: Control = load("res://scenes/screens/%s.tscn" % place).instantiate()
-		root.add_child(screen)
-		await process_frame
-		await process_frame
-		var tiles := screen.find_children("*", "Button", true, false).filter(func(b: Node) -> bool: return (b as Control).size == Vector2(232, 236))
-		check(tiles.size() == (run.rest_options().size() if place == "rest" else 3), "%s tiles %d" % [place, tiles.size()])
-		_check_on_screen(screen, place)
-		if place == "well":
-			check(screen.find_child("Portraits", true, false).get_child_count() == mini(run.heroes().size(), 7), "a portrait per hero at the well")
-		screen.free()
 	run.afflictions.clear()
 	run.deck.clear()
 
@@ -5001,7 +4814,7 @@ func _test_menu_songs(player: Node) -> void:
 	var on: AudioStreamPlayer = player._players[player._active]
 	check(on.playing and on.stream.resource_path.ends_with("menu_1.ogg") and not on.stream.loop, "the first menu song plays once")
 	player._track = "menu"
-	for screen: String in ["map", "rewards", "shop", "rest", "well", "reward", "main_menu"]:
+	for screen: String in ["map", "rewards", "shop", "reward", "main_menu"]:
 		player._on_screen_changed(screen)
 		check(player._players[player._active] == on and on.playing, "the menu song goes on in %s" % screen)
 	on.volume_linear = 0.25
@@ -5401,15 +5214,15 @@ func _test_card_locks() -> void:
 	save.ignore_locks = OS.is_debug_build()
 
 
-## Shelved heroes are off everywhere, also with the debug unlock, but still load by id.
-func _test_shelved_heroes() -> void:
+## Shelved spells are off everywhere, also with the debug unlock, but still load by id.
+func _test_shelved_cards() -> void:
 	var db := root.get_node("CardDB")
 	var save := root.get_node("SaveManager")
 	var real: ContentLibrary = db.library
 	var is_hero := func(c: CardData) -> bool: return c.kind == CardData.Kind.HERO and not c.is_totem()
-	var off: Array = real.cards.values().filter(func(c: CardData) -> bool: return c.shelved and not c.is_combat_card()) # Not the cards only a relic gives.
+	var off: Array = real.cards.values().filter(func(c: CardData) -> bool: return c.shelved)
 	var active: Array = real.active_cards().filter(is_hero)
-	check(active.size() == 19 and off.size() == 21 and off.all(is_hero), "19 heroes active, 21 shelved")
+	check(active.size() == 19 and not off.is_empty() and not off.any(is_hero), "19 heroes, none shelved")
 	for hero_class: HeroClassData in real.hero_classes.values():
 		check(active.any(func(c: CardData) -> bool: return c.unit.hero_class == hero_class), "an active %s" % hero_class.id)
 	for element in CardData.ELEMENTS:
@@ -5418,8 +5231,8 @@ func _test_shelved_heroes() -> void:
 	save.ignore_locks = true
 	var clean := func(cards: Array) -> bool: return not cards.any(func(c: CardData) -> bool: return c.shelved)
 	check(clean.call(db.all_cards()) and clean.call(db.unlocked_cards()) and clean.call(db.reward_pool()), "not listed, even in debug")
-	var frostfern: CardData = db.get_card(&"frostfern")
-	check(frostfern != null and frostfern.shelved and frostfern.unit != null, "a shelved hero loads by id")
+	var spike: CardData = db.get_card(&"stone_spike")
+	check(spike != null and spike.shelved, "a shelved spell loads by id")
 	var run := _fresh_run()
 	for player_class: PlayerClassData in real.classes.values():
 		check(clean.call(player_class.starting_deck), "%s starting deck" % player_class.id)
@@ -5427,9 +5240,9 @@ func _test_shelved_heroes() -> void:
 		var ids := PackedStringArray()
 		for data: CardData in player_class.starting_deck:
 			ids.append(String(data.id))
-		ids[0] = "frostfern"
+		ids[0] = "stone_spike"
 		save.saved_decks[String(player_class.id)] = ids
-		check(clean.call(save.get_deck(player_class)), "a saved deck with a shelved hero is not dealt")
+		check(clean.call(save.get_deck(player_class)), "a saved deck with a shelved card is not dealt")
 		save.saved_decks.erase(String(player_class.id))
 		for seed_value in 60:
 			run.start_run(player_class, seed_value)
@@ -5440,12 +5253,46 @@ func _test_shelved_heroes() -> void:
 			var shop: Dictionary = run.shop_offers()
 			check(shop["heroes"].size() == run.rules.shop_heroes, "the shop still has its heroes")
 			seen.append_array(shop["heroes"])
-			check(clean.call(seen), "%s seed %d offers no shelved hero" % [player_class.id, seed_value])
+			check(clean.call(seen), "%s seed %d offers no shelved card" % [player_class.id, seed_value])
 		if saved != null:
 			save.saved_decks[String(player_class.id)] = saved
-	run.reserve.assign([frostfern]) # A run saved before the hero was shelved.
-	check(clean.call(run.reward_cards(3)), "not rewarded from an old reserve")
 	save.ignore_locks = ignored
+	run.end_run(false)
+
+
+## A save that names data files which left the game still loads; what used them is dropped.
+func _test_missing_content() -> void:
+	var saver: GDScript = load("res://scripts/autoload/run_save.gd")
+	var save := root.get_node("SaveManager")
+	var real_path: String = saver.file_path
+	saver.file_path = "user://test_missing.json"
+	var run := _fresh_run()
+	run.start_run(lib.classes[&"warrior"], 7)
+	var kept: int = run.deck.size()
+	var extra := CardInstance.new(card("fireball"))
+	var hero := CardInstance.new(card("aegis_01"))
+	run.deck.append_array([extra, hero])
+	run.board = {Vector2i(3, 5): hero}
+	run.found_cards.assign([card("fireball"), card("aegis_01")])
+	saver.checkpoint("map")
+	var text := FileAccess.get_file_as_string(saver.file_path)
+	text = text.replace(hero.data.resource_path, "res://data/cards/heroes/gone.tres")
+	text = text.replace('"state":{', '"state":{"charms":{"t":[24,"Resource","res://scripts/data/charm_data.gd"],"a":[{"r":"res://data/charms/gone.tres"}]},')
+	FileAccess.open(saver.file_path, FileAccess.WRITE).store_string(text)
+	check(saver.resume() == "map", "a save with a missing card loads")
+	check(run.deck.size() == kept + 1 and run.board.is_empty() and run.found_cards == [card("fireball")],
+			"the missing hero is dropped everywhere")
+	run.current_node = 0
+	for screen: String in ["rest", "well"]:
+		saver.checkpoint(screen)
+		check(saver.resume() == "map", "an old %s screen opens the map" % screen)
+	var unlocked: PackedStringArray = save.unlocked_cards.duplicate()
+	save.unlocked_cards = PackedStringArray(["fireball", "gone_card"])
+	save.drop_missing_cards()
+	check(save.unlocked_cards == PackedStringArray(["fireball"]), "a missing unlock is dropped")
+	save.unlocked_cards = unlocked
+	saver.clear()
+	saver.file_path = real_path
 	run.end_run(false)
 
 
@@ -5474,7 +5321,7 @@ func _test_mult_view() -> void:
 			and view.tooltip_text.contains("Next Water: +") and view.tooltip_text.contains("Next Earth: -"),
 			"the tooltip shows what each element does")
 	check(view.find_children("Gain*", "HBoxContainer", true, false).size() == 1 and view.tooltip_text.contains("Combo +0.2")
-			and view.tooltip_text.contains("Scroll Charm +0.05"), "a card's gain floats here, a charm's at its seat; the tooltip breaks it down")
+			and view.tooltip_text.contains("Scroll +0.05"), "a card's gain floats here; the tooltip breaks it down")
 	sim.mult.count_card(CardData.Element.EARTH, 1)
 	for event in _events_of(sim.take_events(), "mult"):
 		view.on_event(event, sim.mult)
@@ -5494,7 +5341,7 @@ func _test_skill_aiming() -> void:
 	var hand_view: Control = screen.get("_hand_view")
 	var hero := sim.units[0]
 	sim.gain_mana(hero, 1000)
-	screen._apply_events(sim.take_events())
+	screen._play._apply_events(sim.take_events())
 	var view: Control = hand_view.card_for_unit(hero)
 	var key := InputEventKey.new()
 	key.keycode = KEY_1
@@ -5512,12 +5359,12 @@ func _test_skill_aiming() -> void:
 	check(not aimer.active() and not sim.is_holding(hero) and sim.command_log[-1]["aim"] == best, "a second press casts at the best aim")
 	sim._queue_ready = 0 # It casts when the turn runs.
 	sim._release_queued()
-	screen._apply_events(sim.take_events())
+	screen._play._apply_events(sim.take_events())
 	check(screen.find_child("SkillFlash", true, false) != null, "its area flashes")
 
 	# Click the card, then click the field.
 	_fill(sim, hero)
-	screen._apply_events(sim.take_events())
+	screen._play._apply_events(sim.take_events())
 	var at := Vector2.INF
 	var cell := Vector2i(-1, -1)
 	for foe in sim.living(BattleSim.Team.ENEMY):
@@ -5542,7 +5389,7 @@ func _test_skill_aiming() -> void:
 	sim._release_queued()
 	# Dragging the card onto the field.
 	_fill(sim, hero)
-	screen._apply_events(sim.take_events())
+	screen._play._apply_events(sim.take_events())
 	hand_view.card_for_unit(hero).pressed_down.emit(on_card)
 	screen._input(_motion(at, MOUSE_BUTTON_MASK_LEFT))
 	screen._input(_button(at, false))
@@ -5552,7 +5399,7 @@ func _test_skill_aiming() -> void:
 	sim._release_queued()
 	# The card goes away while aiming.
 	_fill(sim, hero)
-	screen._apply_events(sim.take_events())
+	screen._play._apply_events(sim.take_events())
 	screen.play_skill(hero)
 	hero.stun_ticks = 10
 	aimer._process(0.1)
@@ -5565,7 +5412,7 @@ func _test_skill_aiming() -> void:
 		if not HeroSkill.TEMPLATES[index].has("damage"):
 			entry["index"] = index
 			break
-	screen._apply_events(sim.take_events())
+	screen._play._apply_events(sim.take_events())
 	check(sim.skill_aim(hero).is_empty() and screen.play_skill(hero) and not aimer.active() and not sim.is_holding(hero),
 			"a skill without a shape plays at once")
 	screen.free()
@@ -5593,84 +5440,6 @@ func _right_click(screen: Control) -> void:
 	var event := _button(Vector2.ZERO, true)
 	event.button_index = MOUSE_BUTTON_RIGHT
 	screen._input(event)
-
-
-func _test_charm_ui() -> void:
-	var had_charms_enabled: bool = lib.rules.charms_enabled
-	lib.rules.charms_enabled = true
-	var had_recipes_enabled: bool = lib.rules.recipes_enabled
-	lib.rules.recipes_enabled = false
-	var run := _fresh_run()
-	run.start_run(lib.classes[&"warrior"], 5)
-	_starters(run)
-	var seats := int(lib.rules.charm_seats)
-	var offered: int = run.charm_offer.size()
-	var map: Control = load("res://scenes/screens/map.tscn").instantiate()
-	root.add_child(map)
-	await process_frame
-	var picker: Control = map.get_node_or_null("CharmPicker")
-	check(offered == 3 and picker != null and picker.find_children("Choice_*", "Control", true, false).size() == 3,
-			"a new run offers 3 charms on the map")
-	check(_press(picker, "ViewDeck") and picker.get_node("TeamScreen").tab == 1, "your deck opens over the charm choice")
-	_check_on_screen(picker, "deck over the charm choice")
-	picker.get_node("TeamScreen").free()
-	check(run.charm_offer.size() == 3 and _take_offer(picker, "Choice_0") and run.charms.size() == 1 and run.charm_offer.is_empty(), "taking one seats it")
-	await process_frame
-	check(map.get_node_or_null("CharmPicker") == null, "the picker closes")
-	run.add_charm(lib.charms[&"alloy"])
-	var bar: Control = map.find_child("Charms", true, false)
-	check(bar.get_child_count() == seats and bar.find_child("Charm_1", true, false).tooltip_text.contains("Alloy Charm")
-			and not bar.find_child("Charm_1", true, false).get_meta(&"lit"), "five seats, unmet charms are dim")
-	var first: CharmData = run.charms[0]
-	check(_press(bar, "Charm_0") and _press(bar, "Charm_1") and run.charms[1] == first, "click two seats to reorder")
-	bar._drop_on(Vector2.ZERO, {"charm_seat": 1}, 0)
-	check(run.charms[0] == first, "or drag")
-	bar.set_fight(_spell_sim().charm_rules)
-	check(not _press(bar, "Charm_0") or bar.picked < 0, "no reordering in a fight")
-	map.free()
-
-	for id: StringName in lib.charms:
-		if run.charms.size() < seats:
-			run.add_charm(lib.charms[id])
-	var spare: Array[CharmData] = run.random_charms(3)
-	run.charm_offer = spare.duplicate()
-	var host := Control.new()
-	root.add_child(host)
-	picker = load("res://scripts/ui/charm_picker.gd").open_offer(host)
-	check(_take_offer(picker, "Choice_1") and run.charm_offer.size() == 3 and picker.find_child("Replace_0", true, false) != null,
-			"with full seats it asks which to replace")
-	check(_press(picker.find_child("Replace_2", true, false), "Tile") and run.charms[2] == spare[1] and run.charms.size() == seats, "and replaces that one")
-	await process_frame
-	run.charm_offer = run.random_charms(3)
-	var before: Array = run.charms.duplicate()
-	picker = load("res://scripts/ui/charm_picker.gd").open_offer(host)
-	var skip_text := picker.find_child("Skip", true, false).find_child("Value", true, false) as Label
-	check(skip_text != null and skip_text.text == "+%d" % lib.rules.charm_skip_gold, "the Skip button names the gold")
-	var purse: int = run.gold
-	_press(picker, "Skip")
-	_press(picker, "Skip")
-	check(run.gold == purse + lib.rules.charm_skip_gold, "it pays once")
-	check(run.charm_offer.is_empty() and run.charms == before, "the offer can be skipped")
-	host.free()
-
-	run.charms.clear()
-	run.gold = 999
-	var shop: Control = load("res://scenes/screens/shop.tscn").instantiate()
-	root.add_child(shop)
-	await process_frame
-	var packs: Array[StringName] = [&"charms"]
-	shop.set("_packs", packs)
-	shop._build()
-	check(_press(_open_offer(shop, "Pack_0"), "Buy"), "the charm pack is for sale")
-	picker = shop.get_node_or_null("CharmPicker")
-	check(picker != null and run.gold == 999 - lib.rules.pack_price and _take_offer(picker, "Choice_0") and run.charms.size() == 1,
-			"a charm pack gives one of three")
-	await process_frame
-	shop.free()
-	run.charms.clear()
-	run.deck.clear()
-	lib.rules.charms_enabled = had_charms_enabled
-	lib.rules.recipes_enabled = had_recipes_enabled
 
 
 func _test_victory_count() -> void:
@@ -6007,15 +5776,15 @@ func _test_player_figure() -> void:
 				var diamond := PackedVector2Array([top, top + Vector2(60, 30), top + Vector2(0, 60), top + Vector2(-60, 30)])
 				covered += Geometry2D.intersect_polygons(rect, diamond).size()
 		check(covered == 0, "%s figure covers no board cell" % id)
-		screen.call("open_place")
+		screen.get("_prep").call("open_place")
 		screen.get("_team").call("put_down")
 		await _click(area.get_center())
 		check((screen.get("_team").get("summary") as Control).visible, "a click on the figure selects You (%s)" % id)
-		screen.call("_deselect")
+		screen.get("_prep").call("_deselect")
 		screen.call("_start_fight")
 		figure.animation = &""
 		figure.advance(1.0)
-		screen.call("_apply_events", [{"type": "attack", "unit": "player", "target": ""}] as Array[Dictionary])
+		screen.get("_play").call("_apply_events", [{"type": "attack", "unit": "player", "target": ""}] as Array[Dictionary])
 		check(figure.animation == &"attack", "the figure attacks")
 		figure.hurt()
 		check(figure.animation == &"attack", "a hit does not cut off the attack")
@@ -6023,14 +5792,14 @@ func _test_player_figure() -> void:
 		figure.attack()
 		check(figure.animation == &"cast", "an attack does not cut off a cast")
 		figure.advance(1.0)
-		screen.call("_apply_events", [{"type": "lose_hp", "target": "player", "hp": 1, "amount": 1}] as Array[Dictionary])
+		screen.get("_play").call("_apply_events", [{"type": "lose_hp", "target": "player", "hp": 1, "amount": 1}] as Array[Dictionary])
 		check(figure.animation == &"hurt", "damage to the player hurts the figure")
 		figure.advance(0.31)
 		figure.hurt()
 		check(figure.animation == &"" or figure.get("_time") > 0.3, "hurt is not restarted right away")
-		var chest: Vector2 = screen.get("_fx").to_global(screen.call("_token_center", "player"))
+		var chest: Vector2 = screen.get("_fx").to_global(screen.get("_stage").call("_token_center", "player"))
 		check(area.has_point(chest), "projectiles aim at the figure")
-		check(screen.call("_cell_of", "player") == BattleSim.PLAYER_CELL, "enemies turn to the player's cell")
+		check(screen.get("_stage").call("_cell_of", "player") == BattleSim.PLAYER_CELL, "enemies turn to the player's cell")
 		figure.die()
 		figure.advance(1.0)
 		figure.cast()

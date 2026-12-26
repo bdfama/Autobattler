@@ -289,8 +289,6 @@ func _test_totem_piece() -> void:
 	t.check(sim.living(BattleSim.Team.ENEMY)[0].hp == before and totem.cell == Vector2i(3, 6) and totem.mana == 0
 		and _of_type(events, "attack").is_empty() and totem.stun_ticks == 0, "a totem does nothing")
 	t.check(sim._hero_count == 0 and sim.nothing_left_to_do([] as Array[CardInstance]), "a totem is no hero")
-	sim.use_charms([] as Array[CharmData], {})
-	t.check(sim.charm_rules._facts["heroes"] == 0, "charms do not count it")
 	sim = _fight([], {Vector2i(3, 6): _totem("")})
 	t.check(sim.totem_rules == null, "no rules without a rule")
 	# Enemies take it down before they walk to You.

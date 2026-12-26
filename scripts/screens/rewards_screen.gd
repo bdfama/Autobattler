@@ -25,10 +25,9 @@ var _deeds: Array[CardData] = []
 var _lines: Array[String] = []
 ## Names of locked finds: kept only once you survive the world.
 var _finds: Array[String] = []
-## What you had at the last look: instance uid -> level, relics, charms and gold.
+## What you had at the last look: instance uid -> level, relics and gold.
 var _levels: Dictionary = {}
 var _relics: Array[RelicData] = []
-var _charms: Array[CharmData] = []
 var _gold: int = 0
 var _root: Control
 var _choice: FreeChoice
@@ -60,8 +59,7 @@ func _has_gifts() -> bool:
 
 
 func _has_news() -> bool:
-	return _chest_waits or RunState.pending_next_act or not _unlocked().is_empty() \
-			or (RunState.rules.hearts_enabled and not RunState.last_bond_gains.is_empty())
+	return _chest_waits or RunState.pending_next_act or not _unlocked().is_empty()
 
 
 ## Opens the next reward of the fight, unless one is up.
@@ -101,7 +99,6 @@ func _remember() -> void:
 	for card in RunState.deck:
 		_levels[card.uid] = card.level
 	_relics.assign(RunState.relics)
-	_charms.assign(RunState.charms)
 	_gold = RunState.gold
 
 
@@ -111,9 +108,6 @@ func _note_gains() -> bool:
 	for relic in RunState.relics:
 		if not _relics.has(relic):
 			found.append("+ %s" % relic.display_name)
-	for charm in RunState.charms:
-		if not _charms.has(charm):
-			found.append("+ %s" % charm.display_name)
 	for card in RunState.deck:
 		var text := ""
 		var called: String = card.data.display_name
@@ -181,7 +175,7 @@ func _to_shop() -> void:
 
 
 static func _is_reward(node: Node) -> bool:
-	return node is FreeChoice or node is CharmPicker or node is RecipePagePicker or node is PickScreen \
+	return node is FreeChoice or node is RecipePagePicker or node is PickScreen \
 			or node is LevelUpPicker or node.name == &"ChestShade" or node.name == &"CardRaise"
 
 
@@ -221,8 +215,6 @@ func _sync_free() -> void:
 				gone = int(offer["picks"]) <= 0
 			&"totem":
 				gone = RunState.totem_offer.is_empty()
-			&"charm":
-				gone = RunState.charm_offer.is_empty()
 		if gone or options.is_empty():
 			_free.remove_at(i)
 
@@ -245,10 +237,6 @@ func _open_free(kind: StringName) -> void:
 	if offer.is_empty() or _choice_open():
 		return
 	Sfx.play("card")
-	if kind == &"charm":
-		var picker := CharmPicker.open_offer(self)
-		picker.connect("finished", func(_message: String) -> void: _claimed())
-		return
 	_choice = FreeChoice.new().setup(offer, _card_picks, _take_free.bind(kind))
 	_choice.leave = _pass.bind(kind)
 	add_child(_choice)
@@ -348,8 +336,6 @@ func _add_after_fight(column: VBoxContainer) -> void:
 				UiKit.COIN_COLOR)
 		unlocks.name = "Unlocks"
 		line.add_child(unlocks)
-	if RunState.rules.hearts_enabled and not RunState.last_bond_gains.is_empty():
-		line.add_child(_bond_gains())
 	if line.get_child_count() == 0:
 		line.free()
 		return
@@ -463,23 +449,3 @@ func _rating_tip(grade: int, par: int) -> String:
 	var rest := "Both count." if up == ChestRating.Grade.S else "A faster one can make up for the other."
 	return "Class %s: win in %d turns or less and %s or less.\n%s S has the best odds." % [
 			ChestRating.letter(up), turns, ChestView.clock(seconds), rest]
-
-
-## The heroes who grew closer in this fight: a portrait and half a heart.
-func _bond_gains() -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.name = "BondGains"
-	row.add_theme_constant_override("separation", 10)
-	for hero in RunState.last_bond_gains:
-		var entry := HBoxContainer.new()
-		entry.name = "Gain_%d" % hero.uid
-		entry.add_theme_constant_override("separation", 3)
-		var portrait := PlaceChoice.framed_portrait(hero, 30)
-		portrait.tooltip_text = "%s grew closer to you: +½ heart" % hero.data.display_name
-		entry.add_child(portrait)
-		var heart := BondHearts.create(1, 2, 1)
-		heart.tooltip_text = portrait.tooltip_text
-		heart.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		entry.add_child(heart)
-		row.add_child(entry)
-	return row

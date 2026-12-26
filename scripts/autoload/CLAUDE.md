@@ -12,7 +12,7 @@
 | `docs/areas/run-shop.md` | shop, packs, free offers, card odds, rerolls, interest |
 | `docs/areas/run-map.md` | map, worlds, Eternal, bosses, bans, encounters, converting old saves |
 | `docs/areas/run-rewards.md` | boss chest, fight rating, relics |
-| `docs/areas/run-extras.md` | hearts and talks, charms, secret recipes |
+| `docs/areas/run-extras.md` | secret recipes, tutorial |
 | `docs/areas/run-saves.md` | autosave, run log, leaderboard, unlocks, gem and debug locks, shelved cards |
 | `docs/areas/run-classes.md` | player classes, the Mage, totems, companions, player skills, ultimate |
 
@@ -32,8 +32,8 @@
 - Items and skills exist once per run, at most 1 Legendary per hero (`ItemRules`).
 - The number of worlds comes only from `rules.worlds_per_run`; per-world numbers live in `data/run_plans/worlds_N.tres` (`rules.use_worlds()`), not in `rules.tres`.
 - Keep `choices_ahead()` in step with `finish_battle`, `_offer_*` and `_free_offers`.
-- Campfire, well, rest and treasure are not on the map; their code is only kept.
-- `rules.hearts_enabled`, `charms_enabled` and `recipes_enabled` switch those systems off; saved values stay.
+- Treasure is not on the map. Saved data paths that no longer exist are dropped on load (`run-saves.md`).
+- A hero stops at level 3; spells, skill cards, totems and player skills at `rules.max_level` (`max_level_of`).
 - Headless runs must not change the boss rotation (`tracks_bosses()`).
 
 ## Where things are

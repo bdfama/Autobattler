@@ -46,9 +46,6 @@ func _all_texts(lib: ContentLibrary) -> Array:
 				for level: int in LEVELS:
 					_add(out, "hero %s skill %d L%d" % [id, index, level],
 						HeroSkill.describe(unit, index, level, 1.0))
-			var bond := BondData.of(unit)
-			if bond != null:
-				_add(out, "bond %s" % id, bond.describe(1.0))
 			var fusion := FusionSkillData.of(unit)
 			if fusion != null:
 				for level: int in LEVELS:
@@ -70,8 +67,6 @@ func _all_texts(lib: ContentLibrary) -> Array:
 	for id: StringName in lib.bridges:
 		for level: int in LEVELS:
 			_add(out, "bridge %s L%d" % [id, level], lib.bridges[id].build_description(level))
-	for id: StringName in lib.charms:
-		_add(out, "charm %s" % id, lib.charms[id].build_description())
 	for id: StringName in lib.recipes:
 		_add(out, "recipe %s" % id, lib.recipes[id].text)
 	for id: StringName in lib.boss_rules:
@@ -93,7 +88,7 @@ func _names(lib: ContentLibrary) -> Array[String]:
 		out.append(unit.ability_name)
 		out.append_array(Array(unit.skill_names))
 	for group: Dictionary in [lib.perks, lib.relics, lib.afflictions, lib.blessings,
-			lib.combos, lib.bridges, lib.charms, lib.recipes, lib.boss_rules, lib.player_skills]:
+			lib.combos, lib.bridges, lib.recipes, lib.boss_rules, lib.player_skills]:
 		for item: Resource in group.values():
 			out.append(str(item.get("display_name")))
 	out.sort_custom(func(a: String, b: String) -> bool: return a.length() > b.length())

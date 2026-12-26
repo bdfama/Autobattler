@@ -17,7 +17,7 @@ const REAL_ART: Array[String] = ["aseprite", "pixellab"]
 const PRIORITIES := {1: "in almost every fight", 2: "often", 3: "now and then", 4: "not in the game now"}
 const GROUPS := {
 	"spell": "Spell cards", "player_skill": "Player skills", "skill": "Hero skills, combos and Bridges",
-	"recipe": "Secret recipes", "surge": "Element surges", "fusion": "Skills of merged heroes", "bond": "Bond skills", "move": "CARDs, SKILLs and ULTIMATEs of heroes",
+	"recipe": "Secret recipes", "surge": "Element surges", "fusion": "Skills of merged heroes", "move": "CARDs, SKILLs and ULTIMATEs of heroes",
 	"ability": "Enemy skills", "totem": "Totems", "shot": "Projectiles", "boss": "Final bosses",
 	"ban": "Boss bans", "trick": "Epic tricks",
 	"zone": "Burning, thorny and wet cells", "other": "Other",
@@ -62,9 +62,6 @@ func expected() -> Dictionary:
 	for move: HeroMoveData in HeroMoveData.all():
 		if move.owner == &"" or not _shelved(move.owner):
 			ids["move/%s" % move.id] = move.display_name
-	for file in ResourceLoader.list_directory("res://data/bonds"):
-		var data: BondData = load("res://data/bonds/" + file)
-		ids["bond/%s" % data.id] = data.skill_name
 	for ban: BanData in _lib.bans.values():
 		ids["ban/%s" % ban.id] = ban.title() if not ban.needs_element else "Element Lock"
 	for trick: TrickData in _lib.tricks.values():
@@ -91,7 +88,7 @@ func expected() -> Dictionary:
 	return ids
 
 
-## The effect of a spell card, as BattleScreen._spell_fx picks it; "" for other cards.
+## The effect of a spell card, as BattleStage._spell_fx picks it; "" for other cards.
 func spell_id(card: CardData) -> String:
 	if not card.is_castable():
 		return ""

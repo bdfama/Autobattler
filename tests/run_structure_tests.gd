@@ -180,7 +180,6 @@ func _test_death() -> void:
 	var revived: CardInstance = heroes[1]
 	var alive: CardInstance = heroes[2]
 	dead.level = 4
-	dead.bond = BondData.LOVE
 	dead.part = cards[3]
 	revived.level = 3
 	alive.level = 2
@@ -198,8 +197,8 @@ func _test_death() -> void:
 	run_state.map[run_state.current_node].encounter = db.library.encounters[&"golem_pair"]
 	var fallen: Array[CardInstance] = [dead, revived]
 	run_state.finish_battle("player", PlayerHp.to_points(run_state.hp), fallen, {revived: 0.5})
-	t.check(not run_state.deck.has(dead) and not run_state.board.values().has(dead) and run_state.beloved() == null
-		and run_state.pending_level_ups.is_empty(), "a fallen hero is gone, with its love")
+	t.check(not run_state.deck.has(dead) and not run_state.board.values().has(dead)
+		and run_state.pending_level_ups.is_empty(), "a fallen hero is gone")
 	t.check(run_state.bag().has(skill) and not skill.locked, "its gear is back in the bag")
 	t.check(run_state.is_on_board(revived) and revived.wound == 0.5, "a revived hero stays")
 	t.check(_kinds() == [&"deck_hero"], "one pick for one death: %s" % [_kinds()])
@@ -737,11 +736,6 @@ func _test_offers() -> void:
 		t.check(run_state.shop_offers()["heroes"].all(
 			func(c: CardData) -> bool: return not run_state.reserve.has(c)), "shop heroes are recruits")
 	t.check(run_state.shop_offers()["gear"].size() == run_state.rules.shop_gear, "the shop fills its items with an empty reserve")
-	run_state.current_node = 0
-	var rest: Array[StringName] = run_state.rest_options()
-	t.check(rest.slice(0, 2) == [&"rest", &"recruit"], "the campfire recruits: %s" % [rest])
-	run_state.pending_picks.clear()
-	t.check(run_state.rest_recruit() and _kinds() == [&"recruit"], "and queues the pick")
 
 
 func _test_hp() -> void:

@@ -19,6 +19,7 @@ func _ready() -> void:
 	reload()
 	SaveManager.settle_unlocks()
 	SaveManager.settle_last_class()
+	SaveManager.drop_missing_cards()
 
 
 func reload() -> void:
@@ -135,13 +136,6 @@ func all_relics() -> Array[RelicData]:
 func recipes_of(class_id: StringName) -> Array[RecipeData]:
 	var list: Array[RecipeData] = []
 	list.assign(library.recipes.values().filter(func(r: RecipeData) -> bool: return r.for_class == class_id))
-	return list
-
-
-func all_charms() -> Array[CharmData]:
-	var list: Array[CharmData] = []
-	list.assign(library.charms.values())
-	list.sort_custom(func(a: CharmData, b: CharmData) -> bool: return String(a.id) < String(b.id))
 	return list
 
 

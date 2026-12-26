@@ -86,7 +86,7 @@ func _close() -> void:
 
 
 func _apply() -> void:
-	_screen._apply_events(_screen.sim.take_events())
+	_screen._play._apply_events(_screen.sim.take_events())
 
 
 func _give(ids: Array) -> void:
@@ -227,12 +227,12 @@ func _test_recipe_slot() -> void:
 	_screen.energy = 10
 	_give(["fireball", "tidal_surge", "fireball", "tidal_surge"])
 	var cards: Array = _screen.hand.duplicate()
-	t.check(_screen._slot != null and not _screen._sort.visible and _screen._slot_open(), "the slot is open with energy left")
+	t.check(_screen._slot != null and not _screen._sort.visible and _screen._slots._slot_open(), "the slot is open with energy left")
 	_screen._on_card_clicked(cards[0])
 	t.check(_screen.sim.recipes.slot.is_empty() and _screen._aim.card == cards[0], "a click plays, it never slots")
 	_screen._aim.cancel()
-	_screen.slot_card(cards[0])
-	t.check(_screen.take_back(0) and _screen.sim.recipes.slot.is_empty() and _screen.hand.has(cards[0]), "a place gives its card back")
+	_screen._slots.slot_card(cards[0])
+	t.check(_screen._slots.take_back(0) and _screen.sim.recipes.slot.is_empty() and _screen.hand.has(cards[0]), "a place gives its card back")
 	var view = _screen._hand_view.card_of(cards[0])
 	view.hovered.emit(true)
 	var zoom = _right(view)
@@ -255,7 +255,7 @@ func _test_recipe_slot() -> void:
 	t.check(_screen._slot.is_highlighted(), "the slot lights up while a card is dragged")
 	_screen._input(t._button(on_slot, false))
 	t.check(_screen.sim.recipes.slot.size() == 1 and not _screen._slot.is_highlighted() and _screen.energy == 10, "a drag onto the slot puts it in, free")
-	_screen.take_back(0)
+	_screen._slots.take_back(0)
 	cards = _screen.hand.duplicate()
 	cards.sort_custom(func(a: CardInstance, b: CardInstance) -> bool: return String(a.data.id) < String(b.data.id))
 	cards = [cards[0], cards[2], cards[1], cards[3]]
@@ -263,12 +263,12 @@ func _test_recipe_slot() -> void:
 	_screen._refresh_hand()
 	var before: int = _screen.sim.team_stats().size()
 	for card: CardInstance in cards.slice(0, 3):
-		_screen.slot_card(card)
+		_screen._slots.slot_card(card)
 	t.check(_screen.sim.recipes.slot.size() == 3 and _screen.hand.size() == 1 and _screen.energy == 0 and before > 0, "cards go in, free")
 	var plain: float = _screen.sim.mult.value()
 	var button: Button = _screen._slot.get_node("Brew")
-	t.check(not button.visible and not _screen.brew_slot(), "no Brew button before the slot is full")
-	_screen.slot_card(cards[3])
+	t.check(not button.visible and not _screen._slots.brew_slot(), "no Brew button before the slot is full")
+	_screen._slots.slot_card(cards[3])
 	t.check(not _screen._brewing and button.visible and _screen.sim.recipes.slot.size() == 4, "a full slot waits for Brew")
 	t.check(_screen._slot.get_global_rect().encloses(button.get_global_rect()), "the button is inside the slot: %s" % [button.get_rect()])
 	await _drag_place(3, 0)
@@ -287,7 +287,7 @@ func _test_recipe_slot() -> void:
 	button = _screen._slot.get_node("Brew")
 	button.pressed.emit()
 	button.pressed.emit()
-	t.check(_screen._brewing and not button.visible and _screen.sim.recipes.pending()["right"] == 4 and not _screen.brew_slot()
+	t.check(_screen._brewing and not button.visible and _screen.sim.recipes.pending()["right"] == 4 and not _screen._slots.brew_slot()
 			and not _screen.end_turn(), "Brew starts it once: perfect order")
 	await _finish_brew()
 	t.check(_screen.sim.planning, "Brew keeps your turn")
@@ -299,7 +299,7 @@ func _test_recipe_slot() -> void:
 	_screen.speed = 4.0
 	_give(["mist_step", "mist_step", "mist_step", "mist_step"])
 	for card: CardInstance in _screen.hand.duplicate():
-		_screen.slot_card(card)
+		_screen._slots.slot_card(card)
 	var turn: int = _screen.sim.turn
 	t.check(_screen.end_turn() and _screen._brewing and _screen.sim.planning, "End turn with a full slot brews first")
 	t.check(not _screen.end_turn(), "and not twice")
@@ -323,17 +323,17 @@ func _test_burn() -> void:
 	var hex: CardInstance = cards[0]
 	state.deck.append(hex)
 	_screen._on_card_clicked(hex)
-	t.check(_screen._hint.text.contains("At Mult x2") and not _screen.slot_card(hex)
+	t.check(_screen._hint.text.contains("At Mult x2") and not _screen._slots.slot_card(hex)
 			and _screen._hand_view.card_of(hex).outcome != "burn", "below x2 a curse stays out")
 	_screen.sim.mult.add(state.rules.recipe_burn_mult, &"cards")
 	_screen._refresh_hand()
 	var view = _screen._hand_view.card_of(hex)
 	_screen._on_card_clicked(hex)
 	t.check(view.outcome == "burn" and not view.dimmed and _screen._hint.text.begins_with("Drag it into"), "from x2 it glows")
-	t.check(_screen.slot_card(hex) and _screen.take_back(0) and _screen.hand.has(hex) and state.deck.has(hex), "taken back")
+	t.check(_screen._slots.slot_card(hex) and _screen._slots.take_back(0) and _screen.hand.has(hex) and state.deck.has(hex), "taken back")
 	for card: CardInstance in cards:
-		_screen.slot_card(card)
-	t.check(_screen.brew_slot(), "brewed with a curse")
+		_screen._slots.slot_card(card)
+	t.check(_screen._slots.brew_slot(), "brewed with a curse")
 	await _finish_brew()
 	t.check(not state.deck.has(hex) and not _screen.deck.all_cards().has(hex)
 			and _screen.deck.all_cards().has(cards[1]), "the curse is burned, the others come back")
@@ -481,7 +481,7 @@ func _test_player_skills_and_jump() -> void:
 	t.check(prey != "" and _screen._marks.prey_ids() == [prey], "the prey of the Assassin is marked")
 	t.check(hero.cell != start and token.cell == hero.cell and token.has_meta(&"jumping"), "it jumps when the fight runs")
 	var to := Vector2i(0, 7)
-	_screen._on_jump({"unit": hero.id, "from": token.cell, "to": to})
+	_screen._stage._on_jump({"unit": hero.id, "from": token.cell, "to": to})
 	t.check(token.cell == to and token.has_meta(&"jumping"), "the Assassin leaps")
 	for i in 60:
 		await t.process_frame
@@ -490,7 +490,7 @@ func _test_player_skills_and_jump() -> void:
 	await t.create_timer(0.5).timeout
 	t.check(token.position.is_equal_approx(_screen._board.token_position(token, to)), "and lands on the cell")
 	var events: Array[Dictionary] = [{"type": "cast_walk", "unit": hero.id, "cell": to, "aim": Vector2.ZERO}]
-	_screen._apply_events(events)
+	_screen._play._apply_events(events)
 	_close()
 
 
@@ -509,7 +509,7 @@ func _test_player_hp() -> void:
 	var text: String = _screen._you_bar._label.text + " " + _screen._you_bar._hp_text.text
 	t.check(text == "David 99" and _screen._you_bar._hp.value == 99 and _screen._you_bar._hp.max_value == 100
 		and _screen._you_bar._shields.count == 1, "the You bar shows HP: %s" % text)
-	_screen._on_hp_change("player", you.hp, -1, Color.WHITE)
+	_screen._play._on_hp_change("player", you.hp, -1, Color.WHITE)
 	var pops: Array = _screen._you_figure.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
 	t.check(pops.has("-1"), "a hit under 1 HP pops as 1: %s" % [pops])
 	var panel: GDScript = load("res://scripts/ui/fight_stats_panel.gd")
@@ -543,7 +543,7 @@ func _test_world_end() -> void:
 	_screen._turn.show_turn(from, false, 0.0, false)
 	t.check(words.text.ends_with("Your side heals"), "a blessed side is told")
 	var hp := sim.commander.hp
-	_screen._apply_events([{"type": "world_end", "turn": from, "percent": 25, "spared": false, "blessed": false},
+	_screen._play._apply_events([{"type": "world_end", "turn": from, "percent": 25, "spared": false, "blessed": false},
 		{"type": "lose_hp", "target": "player", "amount": 5, "cause": "WISPHALO", "hp": hp}] as Array[Dictionary])
 	var halo: Node = _screen.get_node("WorldEndFx")
 	t.check(halo.get_node("Banner").text == "WISPHALO" and halo.get_node("Banner/Line").text == "Everyone loses 25% of max HP"
@@ -596,13 +596,13 @@ func _test_turns() -> void:
 
 	var hit: Array[Dictionary] = [{"type": "damage", "source": "x", "target": sim.units[0].id, "amount": 0, "blocked": 12,
 		"hp": sim.units[0].hp, "block": 0, "element": 0, "crit": false, "effect": 0}]
-	_screen._apply_events(hit)
+	_screen._play._apply_events(hit)
 	var words := func(node: Node) -> Array:
 		return node.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
 	t.check(words.call(token).has("Blocked 12"), "block that took a hit floats over the unit")
 	hit[0]["target"] = "player"
 	hit[0]["blocked"] = 14
-	_screen._apply_events(hit)
+	_screen._play._apply_events(hit)
 	t.check(words.call(_screen._you_figure).has("Blocked 10"), "and over You, in HP")
 	_close()
 
@@ -612,14 +612,14 @@ func _test_prep_hand() -> void:
 	var screen: Control = await t._battle_screen(0, {Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
 	var view = screen._hand_view
 	var row: Control = screen._team.row
-	screen.open_equip()
+	screen._prep.open_equip()
 	t.check(not view.visible and not row.visible, "neither on the equip screen")
-	screen.open_place()
+	screen._prep.open_place()
 	t.check(row.visible and not view.visible and screen._heroes_button.button_pressed, "the heroes while one can be placed")
 	screen._hand_button.pressed.emit()
 	t.check(view.visible and not view.cards().is_empty() and not row.visible and screen._hand_button.button_pressed, "Hand shows the cards")
-	screen.open_equip()
-	screen.open_place()
+	screen._prep.open_equip()
+	screen._prep.open_place()
 	t.check(view.visible and not row.visible, "the choice holds for this preparation")
 	screen._heroes_button.pressed.emit()
 	t.check(row.visible and not view.visible, "Heroes brings the row back")
@@ -664,14 +664,14 @@ func _test_lingering() -> void:
 	for kind: String in ["poison", "storm", "light", "dark"]:
 		var events: Array[Dictionary] = [{"type": "zone", "id": "spell_zone_%s" % kind, "kind": kind,
 			"cells": [Vector2i(3, 2)] as Array[Vector2i], "turns": 1, "seconds": 5, "team": 0}]
-		_screen._apply_events(events)
+		_screen._play._apply_events(events)
 	_screen._show_turn()
 	t.check(fusion.shown_zones().is_empty(), "lingering areas are hidden while you plan")
 	_screen.end_turn()
 	t.check(fusion.shown_zones().size() == 4, "and drawn while the fight runs")
 	for kind: String in ["poison", "storm", "light", "dark"]:
 		var events: Array[Dictionary] = [{"type": "zone_end", "id": "spell_zone_%s" % kind}]
-		_screen._apply_events(events)
+		_screen._play._apply_events(events)
 	t.check(fusion.shown_zones().is_empty(), "until they end")
 	_close()
 
@@ -683,7 +683,7 @@ func _test_first_placement() -> void:
 	var hero: CardInstance = run.bench()[0]
 	t.check(team.held == hero and not team.equip_screen.visible, "the only hero is picked up when the fight opens")
 	t.check(screen._hint.text == "Click a yellow cell to place %s." % hero.data.display_name, "the hint names it: %s" % screen._hint.text)
-	t.check(screen._board.cell_at(Vector2(-1, -1)) == Vector2i(-1, -1) and not screen._valid_cells({"card": hero}).is_empty(), "cells to go to")
+	t.check(screen._board.cell_at(Vector2(-1, -1)) == Vector2i(-1, -1) and not screen._prep._valid_cells({"card": hero}).is_empty(), "cells to go to")
 	var escape := InputEventKey.new()
 	escape.keycode = KEY_ESCAPE
 	escape.pressed = true
@@ -819,7 +819,7 @@ func _test_enemy_info() -> void:
 		t.check(ResourceLoader.exists(sfx.path_for("attack_" + id, 0)) and ResourceLoader.exists(sfx.path_for("attack_" + id, 1)),
 				"%s has two attack sounds" % id)
 	var hero: BattleUnit = sim.living(BattleSim.Team.PLAYER)[0]
-	t.check(_screen._attack_sound(hero.id).begins_with("attack_") and _screen._attack_sound(foe.id) == "",
+	t.check(_screen._play._attack_sound(hero.id).begins_with("attack_") and _screen._play._attack_sound(foe.id) == "",
 			"heroes sound when they attack, enemies do not")
 	_close()
 
@@ -827,7 +827,7 @@ func _test_enemy_info() -> void:
 func _test_outro() -> void:
 	await _open({Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
 	var run: Node = t.root.get_node("RunState")
-	_screen._end_battle({"winner": "player", "player_hp": run.hp, "seconds": 3.0})
+	_screen._finish._end_battle({"winner": "player", "player_hp": run.hp, "seconds": 3.0})
 	_frame(0.5)
 	t.check(_screen.get_node_or_null("VictoryPanel") == null and _screen.get_node_or_null("OutroBlock") != null,
 			"the last blow plays out before the Victory screen")
@@ -836,7 +836,7 @@ func _test_outro() -> void:
 	t.check(_screen.get_node_or_null("VictoryPanel") != null, "then it comes")
 	_close()
 	await _open({Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
-	_screen._end_battle({"winner": "player", "player_hp": run.hp, "seconds": 3.0})
+	_screen._finish._end_battle({"winner": "player", "player_hp": run.hp, "seconds": 3.0})
 	_screen.get_node("OutroBlock").gui_input.emit(t._button(Vector2(600, 300), true))
 	t.check(_screen.get_node_or_null("VictoryPanel") != null, "a click skips the wait")
 	_close()
@@ -884,13 +884,13 @@ func _test_card_zoom() -> void:
 		t.check(zooms.is_open() and zooms.current().find_child("Face", true, false) != null, "%s opens large too" % tile.name)
 		if zooms.is_open():
 			zooms.current().close()
-	_screen.slot_card(_screen.hand[0])
+	_screen._slots.slot_card(_screen.hand[0])
 	var cell: Control = _screen._slot.find_child("Cell_0", true, false)
 	cell.gui_input.emit(press)
 	t.check(zooms.is_open() and _screen.sim.recipes.slot.size() == 1, "a filled recipe place opens large")
 	if zooms.is_open():
 		zooms.current().close()
-	_screen.take_back(0)
+	_screen._slots.take_back(0)
 	sim.end_turn()
 	zoom = _right(_screen._hand_view.card_of(_screen.hand[0]))
 	t.check(zoom != null and t.paused, "a running fight stands still")
@@ -951,22 +951,22 @@ func _test_projectiles() -> void:
 		foe.hp -= 10
 		return [{"type": "attack", "unit": by.id, "target": foe.id},
 			{"type": "damage", "source": by.id, "target": foe.id, "amount": 10, "blocked": 0, "hp": foe.hp}] as Array[Dictionary]
-	_screen._apply_events(hit.call(archer))
+	_screen._play._apply_events(hit.call(archer))
 	t.check(flying.call().size() == 1 and token._hp_bar.size.x == full, "a ranged hit waits for its projectile")
 	flying.call()[0].advance(5.0)
 	t.check(flying.call().is_empty() and token._hp_bar.size.x < full, "and shows when it lands")
 	fighter.cell = foe.cell + Vector2i(0, 1)
 	_screen._tokens[fighter.id].cell = fighter.cell
 	var before: float = token._hp_bar.size.x
-	_screen._apply_events(hit.call(fighter))
+	_screen._play._apply_events(hit.call(fighter))
 	t.check(flying.call().is_empty() and token._hp_bar.size.x < before, "a blow from close by hits at once")
-	_screen._apply_events(hit.call(archer), false)
+	_screen._play._apply_events(hit.call(archer), false)
 	t.check(flying.call().is_empty(), "a skipped fight fires nothing")
 
 	var last: Array[Dictionary] = hit.call(archer)
 	foe.hp = 0
 	last.append({"type": "died", "unit": foe.id})
-	_screen._apply_events(last)
+	_screen._play._apply_events(last)
 	t.check(token._fade == null, "a target stands until the deadly shot lands")
 	flying.call()[0].advance(5.0)
 	t.check(token._fade != null and _screen._shots.is_empty(), "then it falls")
@@ -987,10 +987,10 @@ func _test_big_hits() -> void:
 	foe.max_hp = 1000
 	hero.max_hp = 1000
 	var hit := {"type": "damage", "source": hero.id, "target": foe.id, "amount": 900, "hp": 100, "crit": false, "effect": 0}
-	t.check(_screen.hit_grade(hit) == sizes.Size.MEGA, "your big hit on an enemy")
-	t.check(_screen.hit_grade(hit.merged({"effect": -1}, true)) == sizes.Size.NORMAL, "a resisted hit is never big")
-	t.check(_screen.hit_grade(hit.merged({"target": hero.id}, true)) == sizes.Size.NORMAL, "nor is damage on your side")
-	_screen._on_damage(hit)
+	t.check(_screen._play.hit_grade(hit) == sizes.Size.MEGA, "your big hit on an enemy")
+	t.check(_screen._play.hit_grade(hit.merged({"effect": -1}, true)) == sizes.Size.NORMAL, "a resisted hit is never big")
+	t.check(_screen._play.hit_grade(hit.merged({"target": hero.id}, true)) == sizes.Size.NORMAL, "nor is damage on your side")
+	_screen._play._on_damage(hit)
 	var token = _screen._tokens[foe.id]
 	var mega = token.get_node_or_null("Mega")
 	t.check(mega != null and mega.get_node("Digits").text == "-900" and mega.z_index > 20, "a mega number above the others")
@@ -1048,7 +1048,7 @@ func _test_gold() -> void:
 	for i in 3:
 		events.append({"type": "gold", "unit": unit.id, "at": foe.id, "amount": 5, "kind": &"kill"})
 	events.append({"type": "gold", "unit": sim.commander.id, "at": "", "amount": 2, "kind": &"recipe"})
-	_screen._apply_events(events)
+	_screen._play._apply_events(events)
 	await t.process_frame
 	var pops: Array = _screen._gold_pops
 	t.check(pops.size() == 4 and pops[0].get_node("Value").text == "+5", "a coin per payment")
@@ -1061,7 +1061,7 @@ func _test_gold() -> void:
 
 	var shot := {"unit": unit.id, "target": foe.id, "events": [{"type": "damage", "target": foe.id}] as Array[Dictionary]}
 	_screen._shots.append(shot)
-	t.check(_screen._wait_for_shot({"type": "gold", "unit": unit.id, "at": foe.id, "amount": 5, "kind": &"kill"}, {})
+	t.check(_screen._play._wait_for_shot({"type": "gold", "unit": unit.id, "at": foe.id, "amount": 5, "kind": &"kill"}, {})
 		and shot["events"].size() == 2, "a kill by a projectile pays when it lands")
 	_screen._shots.clear()
 

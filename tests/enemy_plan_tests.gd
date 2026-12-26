@@ -43,7 +43,7 @@ func _test_sizes() -> void:
 func _test_plan_comes_true() -> void:
 	for encounter: StringName in [&"slimes", &"moth_empress"]:
 		var sim: BattleSim = t._sim([t._hero("mosswarden", Vector2i(3, 5), 4), t._hero("aegis_01", Vector2i(2, 6), 4),
-			t._hero("tidebloom", Vector2i(5, 7), 4)], encounter)
+			t._hero("solpetal", Vector2i(5, 7), 4)], encounter)
 		for unit in sim.units:
 			unit.crit_chance = 0
 			unit.start_block = 0.0
@@ -109,7 +109,7 @@ func _test_screen() -> void:
 	screen.set_process(false)
 	for foe: BattleUnit in screen.sim.living(BattleSim.Team.ENEMY):
 		foe.mana = foe.max_mana
-	screen._show_intents()
+	screen._look._show_intents()
 	var plans: Dictionary = screen._plans
 	t.check(not plans.is_empty(), "plans are there while you plan")
 	var hero: BattleUnit = screen.sim.units[0]
@@ -117,13 +117,13 @@ func _test_screen() -> void:
 		var parts: Array = screen._tokens[id].intent_parts()
 		t.check(parts.size() == int(plans[id]["hits"] > 0) + plans[id]["skills"].size(), "%s shows its plan" % id)
 	t.check(not screen._tokens[hero.id].intent_parts().is_empty(), "the hero shows the skills that come")
-	screen._show_arrows({"token": screen._tokens[hero.id]})
+	screen._look._show_arrows({"token": screen._tokens[hero.id]})
 	t.check(not screen._intent_lines.arrows.is_empty(), "arrows from who goes for this hero")
-	screen._show_arrows({})
+	screen._look._show_arrows({})
 	t.check(screen._intent_lines.arrows.is_empty(), "no arrows without a mouse on somebody")
 	var first: String = plans.keys()[0]
-	screen.show_enemy(first)
+	screen._look.show_enemy(first)
 	t.check(screen._info.find_child("ThisTurn", true, false) != null, "the enemy panel says what it does this turn")
-	screen.close_enemy()
+	screen._look.close_enemy()
 	screen.queue_free()
 	await t.process_frame

@@ -2,7 +2,7 @@
 
 Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it here.
 
-328 effects: 45 final, 283 dummy (about 2096 PixelLab generations).
+296 effects: 45 final, 251 dummy (about 1818 PixelLab generations).
 
 | Group | Final | Dummy | Shows nothing | Ugly | Cost |
 |---|---|---|---|---|---|
@@ -11,8 +11,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | Hero skills, combos and Bridges | 8 | 13 | 0 | 9 | 104 |
 | Secret recipes | 0 | 24 | 0 | 16 | 288 |
 | Element surges | 0 | 6 | 0 | 6 | 36 |
-| Skills of merged heroes | 0 | 30 | 9 | 12 | 300 |
-| Bond skills | 0 | 21 | 0 | 12 | 168 |
+| Skills of merged heroes | 0 | 19 | 0 | 10 | 190 |
 | CARDs, SKILLs and ULTIMATEs of heroes | 0 | 85 | 0 | 85 | 586 |
 | Enemy skills | 0 | 20 | 20 | 0 | 121 |
 | Totems | 0 | 11 | 11 | 0 | 33 |
@@ -54,7 +53,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `spell/dark` | Dark (11 cards) | plain | borrowed | 8 | shadow orb that implodes and bursts; now the vortex of Abyssal Drown |
 | `spell/neutral_strike` | Neutral Strike (1 cards) | plain | code | 6 | white sword slash without an element |
 
-## Priority 2: often (143, about 1108 generations)
+## Priority 2: often (141, about 1088 generations)
 
 | Effect | Name | Now | Made with | Cost | To draw |
 |---|---|---|---|---|---|
@@ -99,11 +98,9 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `fusion/gravemind_unit` | Hostile Takeover | ugly | code | 10 | puppet strings and mind control mark |
 | `fusion/hellcoil` | Overheat | ugly | code | 10 | overheating coils with steam and flames |
 | `fusion/mosswarden` | Living Fortress | ugly | code | 10 | bark fortress around the hero |
-| `fusion/nightivy` | Thousand Eyes | ugly | code | 10 | eyes in the dark and black arrows |
 | `fusion/pyroclast` | Siege Mode | ugly | code | 10 | mortar shot and crater |
 | `fusion/raincaller` | Monsoon | ugly | code | 10 | monsoon clouds and heavy rain |
 | `fusion/solpetal` | Second Dawn | ugly | code | 10 | sunrise with halos |
-| `fusion/tidebloom` | Tide of Life | ugly | code | 10 | big wave of life |
 | `fusion/wildspark` | Phoenix Rush | ugly | code | 10 | phoenix that charges in a line |
 | `move/aegis_01` | Bastion Protocol | ugly | code | 10 | big show over the field: A wall of light stops some hits on your team. Then it breaks: some damage for every hit it stopped. |
 | `move/bloom_engine` | Repair Swarm | ugly | code | 10 | big show over the field: Heal all heroes for some. Healing above max HP becomes a swarm that attacks the enemies. |
@@ -202,7 +199,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `zone/poison` | Poisoned cells | plain | code | 6 | green gas with bubbles over a floor cell |
 | `zone/storm` | Stormy cells | plain | code | 6 | small lightning strikes on a floor cell |
 
-## Priority 3: now and then (105, about 664 generations)
+## Priority 3: now and then (84, about 496 generations)
 
 | Effect | Name | Now | Made with | Cost | To draw |
 |---|---|---|---|---|---|
@@ -212,19 +209,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `ban/no_bridge` | Broken Bridges | ugly | code | 6 | wooden bridge that snaps in two |
 | `ban/one_bang` | One Bang | ugly | code | 6 | fuse that is snuffed out |
 | `ban/small_hand` | Small Hand | ugly | code | 6 | claw that pulls a card away |
-| `bond/briarwyn` | Two Arrows, One Heart | ugly | code | 8 | two crossing arrows |
-| `bond/emberroot` | Shared Flame | ugly | code | 8 | shared fireball |
-| `bond/hellcoil` | Full Throttle | ugly | code | 8 | flames out of the exhausts |
-| `bond/lumenleaf` | Standing Ovation | ugly | code | 8 | music notes and spotlights |
-| `bond/mosswarden` | Shoulder to Shoulder | ugly | code | 8 | shared leaf shield |
-| `bond/pyroclast` | Climb On | ugly | code | 8 | You on its shoulders |
-| `bond/raincaller` | Dance in the Rain | ugly | code | 8 | whirlwind |
-| `bond/stormpiercer` | Cover My Blind Side | ugly | code | 8 | crosshair and shot trail |
-| `bond/tidebloom` | High Tide | ugly | code | 8 | tide that rolls back |
-| `bond/titan_relay` | Stand Tall | ugly | code | 8 | giant with a ground shock |
-| `bond/voltstrider` | Catch! | ugly | code | 8 | lightning dash |
-| `bond/wildspark` | Lead the Charge | ugly | code | 8 | burning charge |
-| `move/ashblossom` | Ash Rebirth | ugly | code | 6 | short effect: Turn to ash, then come back behind the weakest enemy and explode for some damage. |
+| `move/ashblossom` | Ash Rebirth | ugly | code | 6 |  |
 | `move/backstab` | Backstab | ugly | code | 6 | short effect: Jump behind an enemy for some damage. Double at full HP. |
 | `move/bark_up` | Bark Up | ugly | code | 6 | short effect: Mosswarden gets some Thorns. Enemies nearby attack Mosswarden this turn. |
 | `move/battle_roar` | Battle Roar | ugly | code | 6 | short effect: Enemies nearby get 1 Weak and attack this hero this turn. |
@@ -234,40 +219,40 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `move/briar_shot` | Briar Shot | ugly | code | 6 | short effect: An arrow through a row: some damage. Can Crit. |
 | `move/burning_charge` | Burning Charge | ugly | code | 6 | short effect: Rush through a row for some damage. One extra attack this turn. |
 | `move/chain_arc` | Chain Arc | ugly | code | 6 | short effect: Lightning jumps over some enemies for some damage each. |
-| `move/cinderbark` | Ember Shell | ugly | code | 6 | short effect: Take some less damage this turn. Then explode for some of the damage taken. |
+| `move/cinderbark` | Ember Shell | ugly | code | 6 |  |
 | `move/comet` | Comet | ugly | code | 6 | short effect: A comet on a big circle for some damage, and some more for each card of this turn. |
 | `move/cut_throat` | Cut Throat | ugly | code | 6 | short effect: A heavy blow for some damage. A kill makes the SKILL ready again. |
-| `move/dawnseeder` | Sunseed Turrets | ugly | code | 6 | short effect: Three flowers shoot along this turn for some damage each. |
+| `move/dawnseeder` | Sunseed Turrets | ugly | code | 6 |  |
 | `move/downpour` | Downpour | ugly | code | 6 | short effect: Deal some damage to a whole column. |
 | `move/ebb_and_flow` | Ebb and Flow | ugly | code | 6 | short effect: Take your last Water card back in your hand. |
 | `move/ember_seed` | Ember Seed | ugly | code | 6 | short effect: Give some Burn to one enemy. |
 | `move/fire_nova` | Fire Nova | ugly | code | 6 | short effect: a ring of fire that rolls over all enemies |
 | `move/flash_step` | Flash Step | ugly | code | 6 | short effect: Jump to an enemy for some damage. Free after another Lightning card. |
 | `move/frost_shard` | Frost Shard | ugly | code | 6 | short effect: a spear of ice into one enemy |
-| `move/frostfern` | Glass Garden | ugly | code | 6 | short effect: Stun some enemies in ice. The first hit breaks it: some damage around it. |
+| `move/frostfern` | Glass Garden | ugly | code | 6 |  |
 | `move/harvest` | Harvest | ugly | code | 6 | short effect: All Regen of your team works one extra time right now. |
 | `move/heatwave` | Heatwave | ugly | code | 6 | short effect: Give some Burn to all enemies in a cone. |
 | `move/holy_ray` | Holy Ray | ugly | code | 6 | short effect: a beam of light from above on one enemy |
 | `move/ice_wall` | Ice Wall | ugly | code | 6 | short effect: Cryo-Frame gets 1 Block. Enemies nearby attack Cryo-Frame this turn. |
 | `move/lightburst` | Lightburst | ugly | code | 6 | short effect: Give all heroes some Strength. |
 | `move/mana_surge` | Mana Surge | ugly | code | 6 | short effect: Get 1 energy and draw 1 card. |
-| `move/moonwillow` | Moon Bond | ugly | code | 6 | short effect: Take all damage of the weakest hero this turn. Then heal both for some. |
+| `move/moonwillow` | Moon Bond | ugly | code | 6 |  |
 | `move/night_kiss` | Night Kiss | ugly | code | 6 | short effect: Give some Poison and 1 Weak to one enemy. |
-| `move/nightivy` | Thousand Eyes | ugly | code | 6 | short effect: some arrows on the enemy with the least HP, some damage each. A kill gives an extra arrow. |
+| `move/nightivy` | Thousand Eyes | ugly | code | 6 |  |
 | `move/offering` | Offering | ugly | code | 6 | short effect: Give up a spirit. Draw some cards. |
 | `move/open_grave` | Open Grave | ugly | code | 6 | short effect: Play your last Dark card again for free. |
 | `move/overcharge` | Overcharge | ugly | code | 6 | short effect: Stormpiercer attacks some extra times this turn, and all its attacks jump to a second enemy. |
 | `move/overdrive` | Overdrive | ugly | code | 6 | short effect: Costs some HP. Do all attacks of a turn right now. |
 | `move/power_line` | Power Line | ugly | code | 6 | short effect: Another hero also gets all Strength of Titan Relay this turn. |
 | `move/pride` | Pride | ugly | code | 6 | short effect: Every hero with full HP attacks right now. |
-| `move/prismroot` | Rainbow Shot | ugly | code | 6 | short effect: A shot jumps over some enemies for some damage, each time in another element. |
+| `move/prismroot` | Rainbow Shot | ugly | code | 6 |  |
 | `move/provoke` | Provoke | ugly | code | 6 | short effect: All enemies have to attack this hero this turn. |
 | `move/purify` | Purify | ugly | code | 6 | short effect: Take all debuffs off your team. Each one heals that hero for some. |
 | `move/raise_the_banner` | Raise the Banner | ugly | code | 6 | short effect: All heroes attack one extra time this turn. |
 | `move/refract` | Refract | ugly | code | 6 | short effect: Your next card hits some extra enemies. |
 | `move/repair_bloom` | Repair Bloom | ugly | code | 6 | short effect: Heal a hero for some and give 3 Regen. |
 | `move/root_snare` | Root Snare | ugly | code | 6 | short effect: Stun one enemy for 1 turn and deal some damage. Attacks of Briarwyn on it always Crit this turn. |
-| `move/rootquake` | Faultline | ugly | code | 6 | short effect: Split a column: some damage and a short Stun. |
+| `move/rootquake` | Faultline | ugly | code | 6 |  |
 | `move/sanctuary` | Sanctuary | ugly | code | 6 | short effect: Heroes nearby heal some and get some Regen. |
 | `move/shadow_bolt` | Shadow Bolt | ugly | code | 6 | short effect: a dark bolt into one enemy |
 | `move/shadow_copy` | Shadow Copy | ugly | code | 6 | short effect: Your next hero card goes off twice. |
@@ -283,10 +268,10 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `move/sunbeam` | Sunbeam | ugly | code | 6 | short effect: Heal a hero for some and deal some damage to all enemies in the column of that hero. |
 | `move/take_aim` | Take Aim | ugly | code | 6 | short effect: The first attack of this turn deals some times as much damage. |
 | `move/thorn_burst` | Thorn Burst | ugly | code | 6 | short effect: Deal some times the Thorns of Mosswarden as damage to all enemies nearby. |
-| `move/thornmaw` | Devour | ugly | code | 6 | short effect: Eat an enemy below some HP: heal some and get Strength for the fight. Else bite for some damage. |
+| `move/thornmaw` | Devour | ugly | code | 6 |  |
 | `move/thunderclap` | Thunderclap | ugly | code | 6 | short effect: Land beside an enemy: some damage and 1 Shock to everything around it. some Strength for each enemy hit. |
-| `move/tidebloom` | Tide of Life | ugly | code | 6 | short effect: Bring back a fallen hero with some HP, once per fight. After that: heal all heroes for some. |
-| `move/vesperthorn` | Strangler's Shadow | ugly | code | 6 | short effect: Pull the rearmost enemy to the front for some damage and a short Stun. |
+| `move/tidebloom` | Tide of Life | ugly | code | 6 |  |
+| `move/vesperthorn` | Strangler's Shadow | ugly | code | 6 |  |
 | `move/whirlwind` | Whirlwind | ugly | code | 6 | short effect: Attack every enemy around it some times. |
 | `move/wildfire` | Wildfire | ugly | code | 6 | short effect: Copy the Burn of one enemy to all enemies around it, and deal some damage to all of them. |
 | `move/wither` | Wither | ugly | code | 6 | short effect: Deal some times the Poison on an enemy as damage. The Poison stays. |
@@ -295,15 +280,6 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `trick/hexer` | Hexer | ugly | code | 6 | purple hex scroll that flies into the draw pile |
 | `trick/taxer` | Taxer | ugly | code | 6 | tax stamp on the first card |
 | `trick/trapper` | Trapper | ugly | code | 6 | bear trap that slides into the draw pile |
-| `bond/aegis_01` | Priority: You | plain | code | 8 | energy beam with an impact |
-| `bond/bloom_engine` | Spare Parts | plain | code | 8 | flying gears that become a shield |
-| `bond/cryo_frame` | Cold Front | plain | code | 8 | frost ring and ice block |
-| `bond/gloomorchid` | Last Waltz | plain | code | 8 | dance of petals |
-| `bond/gravemind_unit` | Two Minds | plain | code | 8 | mind threads between two enemies |
-| `bond/nightivy` | One Breath | plain | code | 8 | dark arrows |
-| `bond/nullwing` | Out of the Dark | plain | code | 8 | smoke and a double slash |
-| `bond/solpetal` | Sunrise Vow | plain | code | 8 | pillar of sunrise |
-| `bond/sporeveil` | Fox Fire | plain | code | 8 | fox fires |
 | `boss/choke` | Choke | plain | code | 5 | cough of grey smoke |
 | `boss/dizzy` | Dizzy | plain | code | 5 | ring of dizzy stars and butterflies |
 | `boss/first_champion_attack` | First Champion attack | plain | code | 5 | white and red sword crescent |
@@ -311,20 +287,6 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `boss/strike` | Strike | plain | code | 5 | red cross slash |
 | `other/spirit` | Spirit of Spirit Kin | plain | code | 8 | small fox spirit with a mask, idle animation |
 | `other/steam_burst` | Fireball on a Water enemy | plain | code | 5 | hissing cloud of steam |
-
-## Priority 4: not in the game now (9, about 90 generations)
-
-| Effect | Name | Now | Made with | Cost | To draw |
-|---|---|---|---|---|---|
-| `fusion/ashblossom` | Ash Rebirth | none | nothing | 10 | ash cloud and rebirth in fire |
-| `fusion/cinderbark` | Ember Shell | none | nothing | 10 | ember shell that explodes |
-| `fusion/dawnseeder` | Sunseed Turrets | none | nothing | 10 | light flowers that shoot |
-| `fusion/frostfern` | Glass Garden | none | nothing | 10 | ice glass that shatters |
-| `fusion/moonwillow` | Moon Bond | none | nothing | 10 | moon ray between two heroes |
-| `fusion/prismroot` | Rainbow Shot | none | nothing | 10 | rainbow shot that bounces |
-| `fusion/rootquake` | Faultline | none | nothing | 10 | crack in the floor along a column |
-| `fusion/thornmaw` | Devour | none | nothing | 10 | plant maw that bites |
-| `fusion/vesperthorn` | Strangler's Shadow | none | nothing | 10 | shadow vines that drag an enemy |
 
 ## Final (45)
 

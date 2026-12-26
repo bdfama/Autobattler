@@ -46,8 +46,8 @@ func _prep() -> Dictionary:
 		_run.deck.append(skill)
 		loose.append(skill)
 	_run.merges_left = 1
-	screen.open_equip()
-	screen._refresh_team()
+	screen._prep.open_equip()
+	screen._prep._refresh_team()
 	await t.process_frame
 	return {"screen": screen, "nature": nature, "mech": mech, "other": other, "loose": loose}
 
@@ -140,10 +140,10 @@ func _test_badges() -> void:
 	t.check(equip.tiles.size() == 2 and equip.tiles[0].badge == null, "two loose skills don't fuse")
 
 	# A field hero carried by its badge moves, it is not placed twice.
-	screen.open_place()
-	screen.show_heroes()
+	screen._prep.open_place()
+	screen._prep.show_heroes()
 	_card_of_row(team, p.mech).badge.mouse_entered.emit()
-	screen._sync_prep_ui()
+	screen._prep._sync_prep_ui()
 	t.check(_card_of_row(team, p.nature).find_child("PartnerGlow", true, false).visible
 		and _card_of_row(team, p.other).modulate.a < 0.5, "also on the row, and it stays")
 	_card_of_row(team, p.mech).badge.mouse_exited.emit()
@@ -152,8 +152,8 @@ func _test_badges() -> void:
 		if card.piece == p.nature:
 			placed = card
 	placed.badge.pressed.emit()
-	t.check(screen._carried() == {"hero_cell": Vector2i(3, 6)}, "carried from the field")
-	screen._on_drop(Vector2i(2, 7), screen._carried())
+	t.check(screen._prep._carried() == {"hero_cell": Vector2i(3, 6)}, "carried from the field")
+	screen._prep._on_drop(Vector2i(2, 7), screen._prep._carried())
 	t.check(_run.board.size() == 1 and _run.board.get(Vector2i(2, 7)) == p.nature and team.held == null, "moved")
 	_run.merges_left = 0
 	team.refresh()
@@ -172,7 +172,7 @@ func _card_of_row(team: Node, hero: CardInstance) -> Control:
 
 func _test_plate() -> void:
 	var screen: Control = await t._battle_screen(0, {Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
-	screen.open_place()
+	screen._prep.open_place()
 	var tiles: Control = screen._player_tiles
 	t.check(tiles.visible and tiles.count() == 2 and tiles.uncharged(0) > 0.0, "your skills are on the plate while placing")
 	screen._start_fight()
@@ -181,11 +181,11 @@ func _test_plate() -> void:
 	var max_energy: int = screen.deck.energy_per_hand
 	t.check(meter.energy == screen.energy and meter.full == max_energy and meter.slots() == max_energy, "a crystal per energy")
 	screen.energy = max_energy + 2
-	screen._update_energy_label()
+	screen._cards._update_energy_label()
 	t.check(meter.slots() == max_energy + 2, "extra energy, extra crystals")
 	meter.advance(3.0)
 	screen.energy = 1
-	screen._update_energy_label()
+	screen._cards._update_energy_label()
 	t.check(meter.changing(0) == false and meter.changing(1) and meter.changing(2), "spent ones drain")
 	meter.advance(3.0)
 	meter.preview(1)
