@@ -67,6 +67,8 @@ static func take_pick(run: Node, index: int) -> String:
 	run.pending_picks.pop_front()
 	var owned: int = run.deck.size()
 	var text: String = run.acquire(data)
+	if pick.get("starter", false): # After, so this takes no shop level.
+		run.starter_levels.note(data)
 	# Replacements and heroes of later worlds start above level 1, with a perk for every level.
 	if run.deck.size() > owned and data.kind == CardData.Kind.HERO:
 		var card: CardInstance = run.deck.back()
@@ -284,7 +286,8 @@ static func _fill_hero_options(run: Node, options: Array[CardData], exclude: Arr
 	if options.is_empty() and run.heroes().size() >= run.roster_limit():
 		var own: Array = []
 		for hero in run.heroes():
-			if not own.has(hero.data) and run.can_acquire(hero.data):
+			if not own.has(hero.data) and run.can_acquire(hero.data) \
+					and not run.starter_levels.is_starter(run.deck, hero.data):
 				own.append(hero.data)
 		options.append_array(RunOffers.draw_offers(run, own, run.PICK_OPTIONS, Callable(), 0.0, false))
 

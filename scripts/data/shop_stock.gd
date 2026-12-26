@@ -42,13 +42,26 @@ static func sections(run: Node, shown: Array[CardData], kept: Dictionary) -> Dic
 	kept_gear.assign(kept.get("gear", []))
 	kept_cards.assign(kept.get("cards", []))
 	var returning: Array[CardInstance] = RunShop.shop_fallen(run)
-	var hero_places := maxi(rules.shop_heroes - returning.size(), 0)
+	# A due starter always has a place, also beside fallen heroes.
+	var starter: CardData = run.starter_levels.due(run)
+	if starter != null:
+		returning = returning.slice(0, run.SHOP_FALLEN - 1)
+	var hero_places := maxi(rules.shop_heroes - returning.size(), 0 if starter == null else 1)
 	kept_heroes.assign(kept_heroes.slice(0, hero_places))
+	# It comes first; locked heroes that fill every place are not dropped for it.
+	if starter != null and (kept_heroes.has(starter) or kept_heroes.size() < hero_places):
+		kept_heroes.erase(starter)
+		kept_heroes.push_front(starter)
 	var taken := kept_heroes + kept_gear + kept_cards
 	var pool: Array = run._offer_pool().filter(func(c: CardData) -> bool: return not taken.has(c))
-	var heroes_drawn: Array[CardData] = RunOffers.hero_offers(run, 
-			pool.filter(func(c: CardData) -> bool: return c.kind == CardData.Kind.HERO),
-			hero_places - kept_heroes.size(), true, shown)
+	var hero_group := pool.filter(func(c: CardData) -> bool: return c.kind == CardData.Kind.HERO)
+	var heroes_drawn: Array[CardData] = []
+	if starter != null and kept_heroes.has(starter):
+		# Beside the starter an ordinary draw, else no shop would show a new hero.
+		heroes_drawn = RunOffers.shop_section(run, hero_group, hero_places - kept_heroes.size(),
+				RunOffers.is_known_hero.bind(run), rules.known_hero_share, false, shown)
+	else:
+		heroes_drawn = RunOffers.hero_offers(run, hero_group, hero_places - kept_heroes.size(), true, shown)
 	var gear := kept_gear.duplicate()
 	var own := _own_gear(run, gear + shown)
 	if gear.size() < rules.shop_gear and not own.is_empty() and not gear.any(run.reserve.has):
@@ -113,7 +126,12 @@ static func _replacement(run: Node, offers: Dictionary, section: String, index: 
 	match section:
 		"heroes":
 			var group := pool.filter(func(c: CardData) -> bool: return c.kind == CardData.Kind.HERO)
-			if run.places_heroes() and others.any(RunOffers.is_known_hero.bind(run)):
+			var starter: CardData = run.starter_levels.due(run)
+			if starter != null and not taken.has(starter):
+				return starter # Merged during this shop.
+			if starter != null:
+				picked = RunOffers.shop_section(run, group, 1, RunOffers.is_known_hero.bind(run), rules.known_hero_share, false, none)
+			elif run.places_heroes() and others.any(RunOffers.is_known_hero.bind(run)):
 				picked = RunOffers.shop_section(run, group, 1, RunOffers.is_known_hero.bind(run), rules.known_hero_share, false, none)
 			else:
 				picked = RunOffers.hero_offers(run, group, 1, false, none)

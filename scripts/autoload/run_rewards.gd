@@ -202,6 +202,7 @@ static func bury(run: Node, dead: Array[CardInstance]) -> void:
 	if dead.is_empty():
 		return
 	var exclude: Array[CardData] = []
+	var starter := dead.any(run.starter_levels.holds)
 	for hero in dead:
 		exclude.append(hero.data)
 		if hero.part != null:
@@ -219,6 +220,8 @@ static func bury(run: Node, dead: Array[CardInstance]) -> void:
 	pick["fallen"] = " and ".join(dead.map(func(hero: CardInstance) -> String: return hero.data.display_name))
 	pick["level"] = dead.map(func(hero: CardInstance) -> int: return replacement_level(lowest, hero.level)).max()
 	pick["exclude"] = exclude
+	if starter:
+		pick["starter"] = true # The hero taken here becomes the starter.
 
 
 ## Level of the hero that replaces a fallen one: that of your weakest living hero, but below the
