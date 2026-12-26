@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/encounter_slot.gd" id="slot_script"]
+[ext_resource type="Script" path="res://scripts/data/encounter_data.gd" id="enc_script"]
+[ext_resource type="Resource" path="res://data/units/enemies/elite_healer_fire.tres" id="unit_elite_healer_fire"]
+[ext_resource type="Resource" path="res://data/units/enemies/lava_golem.tres" id="unit_lava_golem"]
+[ext_resource type="Resource" path="res://data/units/enemies/fire_imp.tres" id="unit_fire_imp"]
+[ext_resource type="Resource" path="res://data/tricks/bomber.tres" id="trick_bomber"]
+
+[sub_resource type="Resource" id="elite_healer_fire_slot_1_elite_healer_fire"]
+script = ExtResource("slot_script")
+unit = ExtResource("unit_elite_healer_fire")
+level = 2
+cell = Vector2i(3, 0)
+
+[sub_resource type="Resource" id="elite_healer_fire_slot_2_lava_golem"]
+script = ExtResource("slot_script")
+unit = ExtResource("unit_lava_golem")
+cell = Vector2i(2, 3)
+
+[sub_resource type="Resource" id="elite_healer_fire_slot_3_fire_imp"]
+script = ExtResource("slot_script")
+unit = ExtResource("unit_fire_imp")
+cell = Vector2i(5, 1)
+
+[resource]
+script = ExtResource("enc_script")
+id = &"elite_healer_fire"
+display_name = "Elite Healer"
+kind = 1
+champion = true
+trick = ExtResource("trick_bomber")
+enemies = Array[ExtResource("slot_script")]([SubResource("elite_healer_fire_slot_1_elite_healer_fire"), SubResource("elite_healer_fire_slot_2_lava_golem"), SubResource("elite_healer_fire_slot_3_fire_imp")])
+gold_min = 35
+gold_max = 50

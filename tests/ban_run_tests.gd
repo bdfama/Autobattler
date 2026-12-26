@@ -28,6 +28,7 @@ func run() -> void:
 	saver.file_path = "user://test_ban_run.json"
 	_test_rolls()
 	_test_encounters()
+	_test_healer()
 	_test_swap()
 	_test_swap_last_world()
 	_test_swap_never_beaten()
@@ -105,6 +106,23 @@ func _test_encounters() -> void:
 					bad["noted"] = [p_seed, world]
 			state.start_next_act()
 	t.check(bad.is_empty(), "encounters: by place, a new trick every world: %s" % bad)
+
+
+## The Elite Healer: always in world 2, sometimes in world 1, once per world.
+func _test_healer() -> void:
+	var early := 0
+	var bad: Array[String] = []
+	for p_seed in range(1, 201):
+		_start(&"warrior", p_seed)
+		for world in [1, 2]:
+			var found: int = state.map.filter(func(n: MapNode) -> bool: return HealerSpots.is_healer(n.encounter)).size()
+			if world == 1:
+				early += found
+				state.start_next_act()
+			elif found != 1:
+				bad.append("seed %d: %d" % [p_seed, found])
+	t.check(bad.is_empty(), "a healer in every world 2: %s" % [bad])
+	t.check(early > 5 and early < 100, "a healer in world 1 now and then: %d of 200" % early)
 
 
 func _test_swap() -> void:

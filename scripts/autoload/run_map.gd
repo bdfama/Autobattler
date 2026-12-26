@@ -121,6 +121,7 @@ static func pick_encounter(run: Node, type: MapNode.Type, floor_no: int) -> Enco
 		if run.act == 1:
 			narrow(options, func(e: EncounterData) -> bool: return e.fight <= 1)
 	elif kind == EncounterData.Kind.ELITE:
+		HealerSpots.narrow(run, options, 0, run.rng)
 		narrow(options, func(e: EncounterData) -> bool: return e.trick == null or not run.used_tricks.has(e.trick.id))
 	narrow(options, func(e: EncounterData) -> bool: return not run.used_encounters.has(e.id))
 	if kind == EncounterData.Kind.NORMAL:

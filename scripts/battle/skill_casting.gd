@@ -33,6 +33,7 @@ static func cast_all(sim: BattleSim, unit: BattleUnit, echo: Dictionary = {}, ai
 		sim._magic = false
 		if sim.boss_rules != null:
 			sim.boss_rules.on_cast(sim, unit)
+		unit.swap_abilities()
 	if not unit.part_ability.is_empty() and not sim.finished:
 		var part := unit.part_ability
 		sim._emit("ability", {"unit": unit.id, "name": part["name"]})

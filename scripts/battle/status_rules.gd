@@ -385,6 +385,32 @@ static func corrupt(sim: BattleSim, target: BattleUnit, weak_turns: int) -> void
 		note_status(sim, target, BattleUnit.Status.WEAK, kinds * weak_turns)
 
 
+## Only takes the buffs away: no Weak, Shield goes too, and what gear and perks give stays. Block is one of
+## the buffs, so it does not stop this.
+static func strip(sim: BattleSim, target: BattleUnit) -> void:
+	if sim.skill_rules.mirrors(sim, target):
+		sim.skill_rules.note_back([&"corrupt", 0, 0.0])
+		return
+	# Timed buffs of hero skills first, so that running out later takes nothing a second time.
+	for buff in target.buffs.duplicate():
+		if buff["amount"] > 0:
+			target.change_stat(buff["stat"], -buff["amount"])
+			target.buffs.erase(buff)
+	for status: BattleUnit.Status in [BattleUnit.Status.STRENGTH, BattleUnit.Status.REGEN, BattleUnit.Status.THORNS]:
+		var more := target.get_status(status) - int(target.own_statuses.get(status, 0))
+		if more > 0:
+			target.change_status(status, -more)
+			sim._emit("status", {"target": target.id, "status": BattleUnit.STATUS_NAMES[status], "stacks": -more,
+				"text": target.status_text()})
+	if target.block > 0:
+		sim._emit("block", {"target": target.id, "amount": -target.block, "block": 0})
+		target.block = 0
+	if target.shield > 0:
+		sim._emit("shield", {"target": target.id, "amount": -target.shield, "shield": 0})
+		target.shield = 0
+	_strip_mods(sim, target, false, 0)
+
+
 ## The "leech" stat, HP per hit; You get a third, like of relics.
 static func _mod_leech(sim: BattleSim, source: BattleUnit, target: BattleUnit, removed: int) -> void:
 	var points := source.mod_of("leech")

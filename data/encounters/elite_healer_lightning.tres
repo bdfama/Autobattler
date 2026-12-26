@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/encounter_slot.gd" id="slot_script"]
+[ext_resource type="Script" path="res://scripts/data/encounter_data.gd" id="enc_script"]
+[ext_resource type="Resource" path="res://data/units/enemies/elite_healer_lightning.tres" id="unit_elite_healer_lightning"]
+[ext_resource type="Resource" path="res://data/units/enemies/voltfang.tres" id="unit_voltfang"]
+[ext_resource type="Resource" path="res://data/units/enemies/sparkmite.tres" id="unit_sparkmite"]
+[ext_resource type="Resource" path="res://data/tricks/jailer.tres" id="trick_jailer"]
+
+[sub_resource type="Resource" id="elite_healer_lightning_slot_1_elite_healer_lightning"]
+script = ExtResource("slot_script")
+unit = ExtResource("unit_elite_healer_lightning")
+level = 2
+cell = Vector2i(3, 0)
+
+[sub_resource type="Resource" id="elite_healer_lightning_slot_2_voltfang"]
+script = ExtResource("slot_script")
+unit = ExtResource("unit_voltfang")
+cell = Vector2i(2, 3)
+
+[sub_resource type="Resource" id="elite_healer_lightning_slot_3_sparkmite"]
+script = ExtResource("slot_script")
+unit = ExtResource("unit_sparkmite")
+cell = Vector2i(4, 3)
+
+[resource]
+script = ExtResource("enc_script")
+id = &"elite_healer_lightning"
+display_name = "Elite Healer"
+kind = 1
+champion = true
+trick = ExtResource("trick_jailer")
+enemies = Array[ExtResource("slot_script")]([SubResource("elite_healer_lightning_slot_1_elite_healer_lightning"), SubResource("elite_healer_lightning_slot_2_voltfang"), SubResource("elite_healer_lightning_slot_3_sparkmite")])
+gold_min = 35
+gold_max = 50

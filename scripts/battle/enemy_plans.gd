@@ -51,7 +51,8 @@ static func casts_now(sim: BattleSim, unit: BattleUnit) -> bool:
 
 
 ## {"target": BattleUnit it attacks (null = nobody), "hits": attacks it has left after walking, "damage": of one,
-## "skills": [{"name", "text", "boss" (one of BossSkills), "targets": [{"unit", "damage", "stopped" (Block, see all())}]}]}
+## "skills": [{"name", "text", "boss" (one of BossSkills), "targets": [{"unit", "damage", "stopped" (Block, see all()),
+## "unblockable" (only there, and true, for a strip of buffs: Block and Shield go with it)}]}]}
 static func of(sim: BattleSim, unit: BattleUnit) -> Dictionary:
 	var plan := {"target": null, "hits": 0, "damage": 0, "skills": [] as Array[Dictionary]}
 	if sim == null or sim.finished or not unit.is_alive() or unit.team != BattleSim.Team.ENEMY:
@@ -83,6 +84,9 @@ static func all(sim: BattleSim) -> Dictionary:
 		for skill: Dictionary in plans[unit.id]["skills"]:
 			for entry: Dictionary in skill["targets"]:
 				var target: BattleUnit = entry["unit"]
+				if entry.get("unblockable", false):
+					left[target] = 0
+					continue
 				var block: int = left.get(target, target.block)
 				entry["stopped"] = block > 0
 				left[target] = maxi(block - 1, 0)
@@ -111,6 +115,7 @@ static func skills_on(plans: Dictionary) -> Dictionary:
 ## "skills" (what gets through Block), "shield", "loss" (HP you lose), "deadly"}.
 static func on_you(plans: Dictionary, sim: BattleSim) -> Dictionary:
 	var result := {"attackers": 0, "attacks": 0, "skills": 0, "shield": sim.commander.shield, "loss": 0, "deadly": false}
+	var stripped := false
 	for id: String in plans:
 		var plan: Dictionary = plans[id]
 		var coming := false
@@ -121,10 +126,13 @@ static func on_you(plans: Dictionary, sim: BattleSim) -> Dictionary:
 			for entry: Dictionary in skill["targets"]:
 				if entry["unit"] == sim.commander:
 					coming = true
+					stripped = stripped or entry.get("unblockable", false)
 					if not entry["stopped"]:
 						result["skills"] += entry["damage"]
 		if coming:
 			result["attackers"] += 1
+	if stripped: # Skills come first: your Shield is gone before the attacks.
+		result["shield"] = 0
 	result["loss"] = maxi(result["attacks"] - result["shield"], 0) + result["skills"]
 	result["deadly"] = result["loss"] > 0 and result["loss"] >= sim.commander.hp
 	return result
@@ -170,6 +178,8 @@ static func _ability(sim: BattleSim, unit: BattleUnit) -> Dictionary:
 				aims = aims.slice(effect.target_count)
 			else:
 				targets = sim.get_targets(unit, effect.target, focus, effect.target_count)
+			if effect is CorruptEffect:
+				targets = (effect as CorruptEffect).with_you(sim, unit, targets)
 			for target in targets:
 				if target.is_alive():
 					var more := hit(sim, unit, target, (effect as DamageEffect).amount_against(sim, target, unit.level - 1), false) \
@@ -177,7 +187,13 @@ static func _ability(sim: BattleSim, unit: BattleUnit) -> Dictionary:
 					damage[target] = int(damage.get(target, 0)) + more
 		if sim.marks != null:
 			sim.marks.end_volley(unit)
-	return {"name": unit.ability_name, "text": ability_text(unit), "boss": false, "targets": _rows(damage)}
+	var rows := _rows(damage)
+	if unit.ability_effects.all(func(e: Effect) -> bool:
+			return e == null or not e.targets_enemies() or e is CorruptEffect and (e as CorruptEffect).strips_only()):
+		for row in rows:
+			row["stopped"] = false
+			row["unblockable"] = true
+	return {"name": unit.ability_name, "text": ability_text(unit), "boss": false, "targets": rows}
 
 
 static func _boss_skill(sim: BattleSim, unit: BattleUnit, skill: BossSkillData) -> Dictionary:
@@ -207,9 +223,18 @@ static func _rows(damage: Dictionary) -> Array[Dictionary]:
 
 ## Its skill with the damage and healing it really does in this fight.
 static func ability_text(unit: BattleUnit) -> String:
+	return _text(unit, unit.ability_effects)
+
+
+## The skill after the next one of a unit with two, in the same words; "" without.
+static func other_ability_text(unit: BattleUnit) -> String:
+	return "" if unit.other_ability_effects.is_empty() else _text(unit, unit.other_ability_effects)
+
+
+static func _text(unit: BattleUnit, effects: Array[Effect]) -> String:
 	var enemy := unit.team == BattleSim.Team.ENEMY
 	var parts: PackedStringArray = []
-	for effect in unit.ability_effects:
+	for effect in effects:
 		if effect == null:
 			continue
 		var part := (_sized(unit, effect) if enemy else effect).describe(unit.level - 1)
