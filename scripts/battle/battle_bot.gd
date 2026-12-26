@@ -17,6 +17,7 @@ const OATH_ABOVE := 0.4
 ## A skill card that would hurt the combo is played anyway after this many turns: a waiting card
 ## does not charge the next.
 const PATIENCE := 1
+const WISP_FIRST := 0.3
 
 
 ## Plays the skill cards and your own skills worth playing now; call it while planning. Your own
@@ -129,6 +130,9 @@ static func play_turn(sim: BattleSim, deck: FightDeck = null) -> void:
 			if (not crowded and worth(sim, card.data.combo_type, sim.outlook(card)) < -0.35) or not deck.pay(card):
 				break
 			sim.play_spell(card, pick_focus(sim, card))
+			# The events stay for the caller; the deck acts on each one once.
+			for event in sim._events:
+				deck.wisp_event(event)
 			deck.put_away(card)
 			play_skills(sim, deck)
 		var slotted := pick_slot(sim, deck.hand)
@@ -150,15 +154,20 @@ static func pick_card(sim: BattleSim, cards: Array[CardInstance], energy: int = 
 		if not card.data.is_castable() or card.get_cost() + sim.extra_cost(card) > budget or sim.card_refusal(card) != "":
 			continue
 		var gain := worth(sim, card.data.combo_type, sim.outlook(card))
+		# A HaloWisp card goes first: it changes what the others are worth.
+		if WispCards.is_wisp_card(card.data):
+			gain += WISP_FIRST
 		if gain > best_gain + EPSILON:
 			best = card
 			best_gain = gain
 	return best
 
 
-## David when he needs the heal most (DavidHeal), or the bomb or the leader of an Epic when this card kills it by
+## A mob for a charm, David when he needs the heal most (DavidHeal), or the bomb or the leader of an Epic when this card kills it by
 ## itself; null leaves the choice to the card.
 static func pick_focus(sim: BattleSim, card: CardInstance) -> BattleUnit:
+	if WispCards.is_charm(card):
+		return sim.wisp_cards.best_charm(sim)
 	if DavidHeal.takes(card.data.effects) and DavidHeal.bot_wants(sim):
 		return sim.commander
 	if sim.trick_rules == null:

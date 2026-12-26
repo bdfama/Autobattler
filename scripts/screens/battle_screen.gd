@@ -685,7 +685,7 @@ func end_turn() -> bool:
 	_aim.cancel()
 	_look.close_enemy()
 	_slots._drop_slot_drag()
-	_hand_view.toss(deck.hand.filter(func(c: CardInstance) -> bool: return not deck.kept.has(c) and not c.data.is_castable()))
+	_hand_view.toss(deck.hand.filter(func(c: CardInstance) -> bool: return deck.loose.has(c) or (not deck.kept.has(c) and not c.data.is_castable())))
 	deck.end_turn()
 	sim.end_turn()
 	_accumulator = 0.0
@@ -990,7 +990,8 @@ func _on_you_clicked() -> void:
 func cast(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = BattleSim.NO_AIM) -> bool:
 	if sim != null and sim.is_own_skill(card):
 		return cast_player_skill(sim.player_skills.find(card), aim, focus)
-	if phase != Phase.FIGHT or not _is_playable_now(card) or _busy() or not deck.pay(card):
+	if phase != Phase.FIGHT or not _is_playable_now(card) or _busy() or not sim.wisp_cards.focus_ok(sim, card, focus) \
+			or not deck.pay(card):
 		return false
 	if card.data.has_combo_type():
 		_mult_view.push_trail(card.data.element, card.data.combo_type, sim.mult.breaks(card.data.element, card.data.combo_type))

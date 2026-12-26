@@ -67,6 +67,11 @@ func setup(sim: BattleSim, unit: BattleUnit, picture: Texture2D, fighting: bool)
 	stats.add_child(UiKit.stat("range", str(unit.attack_range), 17, UiKit.INK, "Range"))
 	column.add_child(UiKit.label(HeroPanel.STEP_TIP, 15))
 
+	if unit.team == BattleSim.Team.PLAYER: # Charmed or taken over: it plans nothing against you.
+		var yours := UiKit.label("Fights for you.", 16, UiKit.BETTER)
+		yours.name = "Yours"
+		column.add_child(yours)
+		return self
 	if fighting and sim.planning:
 		var plan: Dictionary = EnemyPlans.all(sim)[unit.id]
 		_this_turn(column, plan)

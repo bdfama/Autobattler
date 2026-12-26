@@ -81,6 +81,9 @@ const TITLE_FONT := 14
 const COUNTDOWN_FONT := 54
 const CAPTURED_TINT := Color(0.6, 0.62, 0.78)
 
+const HEART := [".##.##.", "#######", "#######", ".#####.", "..###..", "...#..."]
+
+var _heart: Control
 var unit_id: String = ""
 var display_name: String = ""
 ## Board cell the unit stands on.
@@ -430,6 +433,8 @@ func _place_hud() -> void:
 	_hud_drop = maxf(TOP_BAR + reach - position.y + hud_lift + _raised, 0.0) if board != null else 0.0
 	_hud.position = Vector2(size.x / 2.0, _hud_drop - hud_lift - _raised - _bars_up())
 	_stem.position.y = -3.0 + _bars_up()
+	if is_charmed():
+		_heart.position = Vector2(0, roundf(-_reach() - 14.0 + sin(Time.get_ticks_msec() / 220.0) * 3.0))
 
 
 ## How far the bar block (intent, chips, marks, bars) reaches above its anchor.
@@ -749,6 +754,37 @@ func set_hp(hp: int, max_hp: int) -> void:
 ## An enemy that fights for you for a while wears your health bar color; off puts it back.
 func set_owned(yours: bool) -> void:
 	_hp_bar.color = Color("7fd69c") if yours or not _enemy else Color("ff6b6b")
+
+
+## Charmed by Sexy HaloWisp: a small pixel heart bobs over its head.
+func set_charmed(on: bool) -> void:
+	if _heart == null:
+		if not on:
+			return
+		_heart = Control.new()
+		_heart.name = "CharmHeart"
+		_heart.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_heart.draw.connect(_draw_heart)
+		_hud.add_child(_heart)
+	_heart.visible = on
+	_place_hud()
+
+
+func is_charmed() -> bool:
+	return _heart != null and _heart.visible
+
+
+func _draw_heart() -> void:
+	for edge in [true, false]:
+		for y in HEART.size():
+			for x in HEART[y].length():
+				if HEART[y][x] == ".":
+					continue
+				var rect := Rect2(Vector2(x - 3.5, y - 3.0) * 3.0, Vector2(3, 3))
+				if edge:
+					_heart.draw_rect(rect.grow(2.0), UiKit.OUTLINE)
+				else:
+					_heart.draw_rect(rect, Color("ff5fa2"))
 
 
 ## The charge blocks under the HP bar (hidden when max_mana is 0), one per turn.

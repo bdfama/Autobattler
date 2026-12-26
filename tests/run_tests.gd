@@ -253,8 +253,10 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/figure_name_tests.gd").new(self).run() # figure_name: texts name DAVID or GWYN, never You
 	if _mine(): load("res://tests/bench_battle_tests.gd").new(self).run() # bench_battle
 	if _mine(): load("res://tests/money_passive_tests.gd").new(self).run() # money_passive
+	if _mine(): load("res://tests/wisp_card_tests.gd").new(self).run() # wisp_cards
 	if _mine(): await load("res://tests/perfect_fx_tests.gd").new(self).run() # perfect
 	if _mine(): await load("res://tests/cheer_fx_tests.gd").new(self).run() # cheer
+	if _mine(): await load("res://tests/wisp_card_fx_tests.gd").new(self).run() # wisp_card_fx
 	if _mine(): await _test_victory_count()
 	if _mine(): await _test_victory_tabs()
 	if _mine(): _test_sound_setting()

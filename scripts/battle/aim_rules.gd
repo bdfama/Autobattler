@@ -54,6 +54,8 @@ static func card_picks(sim: BattleSim, card: CardInstance) -> Array[BattleUnit]:
 	var result: Array[BattleUnit] = []
 	if card.data.is_aimed() or not card.data.is_castable():
 		return result
+	if WispCards.is_charm(card):
+		return sim.wisp_cards.charmable(sim)
 	for move in card.data.moves:
 		for unit in move_picks(sim, move, sim.unit_of(card)):
 			if not result.has(unit):

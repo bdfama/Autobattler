@@ -30,6 +30,7 @@ func run() -> void:
 	_test_old_decks()
 	_test_codes()
 	_test_ready_decks()
+	_test_wisp_cards()
 	save.saved_decks = decks
 	save.named_decks = named
 	if had_save:
@@ -106,7 +107,7 @@ func _test_codes() -> void:
 func _test_ready_decks() -> void:
 	save.saved_decks.clear()
 	var list: Array = save.ready_decks(warrior)
-	t.check(list.size() == 7 and save.ready_decks(db.library.classes[&"mage"]).is_empty(), "seven ready decks for David")
+	t.check(list.size() == 8 and save.ready_decks(db.library.classes[&"mage"]).is_empty(), "eight ready decks for David")
 	for entry: Dictionary in list:
 		var deck: Array[CardData] = save.ready_deck(warrior, entry["name"])
 		t.check(db.library.validate_deck(deck, warrior) == "" and entry["text"] != "" and entry["cards"].size() == 9,
@@ -114,3 +115,22 @@ func _test_ready_decks() -> void:
 		t.check(deck.all(func(c: CardData) -> bool: return not c.shelved and c.fits_class(&"warrior") and c.unlocked_by_default),
 			"%s: only cards you have" % entry["name"])
 	t.check(save.ready_deck(warrior, "Nothing").is_empty() and save.saved_decks.is_empty(), "never written into the save")
+
+
+## The four HaloWisp Legendaries in a run: they never level or merge, and the run says what HaloWisp picks from.
+func _test_wisp_cards() -> void:
+	run_state.start_run(warrior, 3, save.ready_deck(warrior, "HaloWisp Party"))
+	var ids: Array[StringName] = [&"drunk_halowisp", &"adhd_halowisp", &"saint_halowisp", &"charming_halowisp"]
+	var wisps: Array = run_state.deck.filter(func(c: CardInstance) -> bool: return ids.has(c.data.id))
+	t.check(wisps.size() == 4 and wisps.all(func(c: CardInstance) -> bool:
+		return c.data.rarity == CardData.Rarity.LEGENDARY and c.data.combo_type == CardData.ComboType.BRIDGE and c.get_cost() <= 3 \
+			and run_state.max_level_of(c.data) == 1 and not run_state.upgradable_spells().has(c) \
+			and not run_state.can_acquire(c.data)), "HaloWisp cards: Legendary Bridges that never level")
+	t.check(run_state.upgrade_spell(wisps[0].data).contains("max level") and wisps[0].level == 1, "no other way to level one")
+	run_state.current_node = 0
+	run_state.map[0].encounter = db.library.encounters[&"golem_pair"]
+	var sim := BattleSim.new(run_state.rules, 100, 100, [], run_state.current_encounter(), 1, [] as Array[RelicData], 3)
+	run_state.prepare_sim(sim)
+	t.check(sim.wisp_cards.pool.size() > 30 and not sim.wisp_cards.has_doubles, "a pool, and no doubles in the ready deck")
+	run_state.deck.append(CardInstance.new(t.card("solar_beam")))
+	t.check(RunMap.has_double_spells(run_state.deck), "a second copy is a double; the four Strikes are none")

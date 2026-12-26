@@ -2,7 +2,7 @@
 
 Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it here.
 
-319 effects: 45 final, 274 dummy (about 1956 PixelLab generations).
+320 effects: 45 final, 275 dummy (about 1972 PixelLab generations).
 
 | Group | Final | Dummy | Shows nothing | Ugly | Cost |
 |---|---|---|---|---|---|
@@ -20,7 +20,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | Boss bans | 0 | 7 | 0 | 7 | 42 |
 | Epic tricks | 0 | 7 | 0 | 7 | 42 |
 | Burning, thorny and wet cells | 0 | 7 | 0 | 2 | 40 |
-| Other | 0 | 13 | 0 | 5 | 85 |
+| Other | 0 | 14 | 0 | 5 | 101 |
 
 ## Priority 1: in almost every fight (26, about 234 generations)
 
@@ -40,7 +40,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `skill/earth` | Earth skill | ugly | code | 8 | rocks and roots that burst out of the floor |
 | `skill/light` | Light skill | ugly | code | 8 | holy light that comes down with a star burst |
 | `skill/lightning` | Lightning skill | ugly | code | 8 | thick bolt with a bright core and sparks; now a thin line |
-| `spell/buff` | Buff (35 cards) | ugly | code | 6 | rising arrows and a shield glint, recolored per element |
+| `spell/buff` | Buff (38 cards) | ugly | code | 6 | rising arrows and a shield glint, recolored per element |
 | `spell/heal` | Heal (29 cards) | ugly | code | 6 | rising ring of light with small crosses, recolored per element |
 | `spell/light` | Light (8 cards) | ugly | code | 8 | pillar of holy light that bursts on the floor |
 | `other/shot_hit` | Hit of a projectile | plain | code | 4 | small burst per element |
@@ -53,7 +53,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `spell/dark` | Dark (11 cards) | plain | borrowed | 8 | shadow orb that implodes and bursts; now the vortex of Abyssal Drown |
 | `spell/neutral_strike` | Neutral Strike (1 cards) | plain | code | 6 | white sword slash without an element |
 
-## Priority 2: often (163, about 1220 generations)
+## Priority 2: often (164, about 1236 generations)
 
 | Effect | Name | Now | Made with | Cost | To draw |
 |---|---|---|---|---|---|
@@ -196,6 +196,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `other/merge` | Merge animation | plain | code | 14 | energy shell, clash and burst around the two heroes |
 | `other/perfect` | PERFECT | plain | code | 8 | HaloWisp comes into view and says PERFECT! in big pixel letters that fade, a sassy line under it; seven entrances |
 | `other/round_start` | Round 2 | plain | code | 6 | ROUND 2 banner that slams in over the field, the new enemies drop in with a dust burst |
+| `other/wisp_cards` | HaloWisp Legendaries | plain | code | 16 | HaloWisp in four looks: drunk with a mug, hyper with coffee and afterimages, saint with cape and staff, bikini model joke on a catwalk throwing hearts |
 | `other/world_end` | WISPHALO | plain | code | 8 | HaloWisp flies in, casts, and a gold halo off his head grows over the whole field, stronger each turn; a mending look when it heals |
 | `player_skill/arcane_barrier` | Mirror Moon | plain | code | 8 | silver moon of water that hangs over your side, then flares and throws the skill back at its caster |
 | `player_skill/eclipse_form` | Eclipse Form | plain | code | 8 | sun and moon side by side to choose from; the chosen one fills the screen |
@@ -299,7 +300,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `move/wither` | Wither | ugly | code | 6 | short effect: Deal some times the Poison on an enemy as damage. The Poison stays. |
 | `other/jump_puff` | Landing of an Assassin | ugly | code | 2 | puff of dust |
 | `other/strip_blessings` | Strip Blessings (Elite Healer) | ugly | code | 6 | pale wave from the healer that pulls the shields and glows off your heroes |
-| `spell/light_debuff` | Light Debuff (2 cards) | ugly | code | 6 | blinding flash with stars |
+| `spell/light_debuff` | Light Debuff (3 cards) | ugly | code | 6 | blinding flash with stars |
 | `trick/hexer` | Hexer | ugly | code | 6 | purple hex scroll that flies into the draw pile |
 | `trick/taxer` | Taxer | ugly | code | 6 | tax stamp on the first card |
 | `trick/trapper` | Trapper | ugly | code | 6 | bear trap that slides into the draw pile |

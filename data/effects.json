@@ -186,6 +186,7 @@
 "other/steam_burst": {"name":"Fireball on a Water enemy","status":"dummy","look":"plain","made":"code","priority":3,"cost":5,"need":"hissing cloud of steam"},
 "other/strip_blessings": {"name":"Strip Blessings (Elite Healer)","status":"dummy","look":"ugly","made":"code","priority":3,"cost":6,"need":"pale wave from the healer that pulls the shields and glows off your heroes"},
 "other/tide_rain": {"name":"Tidal Pearl rain","status":"dummy","look":"ugly","made":"code","priority":2,"cost":6,"need":"rain over the field that gets heavier with every Water card"},
+"other/wisp_cards": {"name":"HaloWisp Legendaries","status":"dummy","look":"plain","made":"code","priority":2,"cost":16,"need":"HaloWisp in four looks: drunk with a mug, hyper with coffee and afterimages, saint with cape and staff, bikini model joke on a catwalk throwing hearts"},
 "other/world_end": {"name":"WISPHALO","status":"dummy","look":"plain","made":"code","priority":2,"cost":8,"need":"HaloWisp flies in, casts, and a gold halo off his head grows over the whole field, stronger each turn; a mending look when it heals"},
 "player_skill/arcane_barrier": {"name":"Mirror Moon","status":"dummy","look":"plain","made":"code","priority":2,"cost":8,"need":"silver moon of water that hangs over your side, then flares and throws the skill back at its caster"},
 "player_skill/attunement": {"name":"Totality","status":"dummy","look":"none","made":"nothing","priority":2,"cost":8,"need":"sun goes black with a white corona over the whole field for a turn"},
