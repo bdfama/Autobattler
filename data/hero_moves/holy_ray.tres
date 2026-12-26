@@ -12,5 +12,5 @@ own_element = 5
 stat = &"magic"
 pick = 1
 charge = 2
-description = "Deal {damage} damage {damage_sum} to one enemy and give it 1 Shock."
+description = "Deal {damage} damage {damage_sum} to one enemy and Blind it for 1 turn."
 values = {"damage_power": 3.0}

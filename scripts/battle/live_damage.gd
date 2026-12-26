@@ -21,7 +21,7 @@ static func of(card: CardData, sim: BattleSim, level: int, built: bool = true) -
 
 ## The hero CARDs that grow: Thorn Burst, Wither and Chain Blink (of Voltstrider).
 static func _move(move: HeroMoveData, sim: BattleSim, built: bool) -> int:
-	if not move.id in [&"thorn_burst", &"wither", &"voltstrider"]:
+	if not move.id in [&"thorn_burst", &"voltstrider"]:
 		return -1
 	var owner: BattleUnit = null
 	for unit in sim.living(BattleSim.Team.PLAYER):
@@ -32,11 +32,6 @@ static func _move(move: HeroMoveData, sim: BattleSim, built: bool) -> int:
 	match move.id:
 		&"thorn_burst":
 			return roundi(HeroRules.thorns(owner) * BattleUnit.THORNS_POWER * move.value("times")) if built else 0
-		&"wither":
-			var most := 0
-			for foe in sim.living(BattleSim.Team.ENEMY):
-				most = maxi(most, foe.get_status(BattleUnit.Status.POISON))
-			return roundi(most * move.value("times")) if built else 0
 	var hit := maxi(roundi(float(HeroMoveData.stats_of(owner).get(move.stat, 0)) * move.value("damage_power")), 1)
 	# The card itself counts when it is played.
 	return hit * (clampi(sim.cards_played + 1, 1, int(move.value("most"))) if built else 1)

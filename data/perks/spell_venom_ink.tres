@@ -8,7 +8,8 @@
 script = ExtResource("3")
 target = 2
 status = 1
-stacks = 2
+stacks = 1
+per_level = 0
 
 [resource]
 script = ExtResource("2")

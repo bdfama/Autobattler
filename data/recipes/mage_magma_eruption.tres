@@ -6,10 +6,10 @@
 [resource]
 script = ExtResource("1")
 id = &"mage_magma_eruption"
-display_name = "Magma Eruption"
+display_name = "Molten Rift"
 for_class = &"mage"
 order = Array[int]([3, 2, 3, 2])
-text = "Also casts Magma Eruption."
+text = "Also casts Molten Rift."
 dummy = true
 combo = ExtResource("2")
 power = 0.58

@@ -10,6 +10,10 @@ func _init() -> void:
 	target = Target.SELF
 
 
+func has_target() -> bool:
+	return false
+
+
 func get_amount(level: int) -> int:
 	return amount + per_level * level
 

@@ -1,42 +1,40 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
-[ext_resource type="Script" path="res://scripts/data/effects/shield_effect.gd" id="shield_effect"]
 
-[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
-[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
-[ext_resource type="Texture2D" path="res://art/cards/spells/barkskin.png" id="a"]
-[ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="stat_mod_effect"]
-[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="x_apply_status"]
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e_base"]
+[ext_resource type="Script" path="res://scripts/data/effects/shield_effect.gd" id="x0"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="x1"]
+[ext_resource type="Script" path="res://scripts/data/effects/block_effect.gd" id="x2"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="card"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/barkskin.png" id="art"]
 
-[ext_resource type="Script" path="res://scripts/data/effects/block_effect.gd" id="x_block"]
-
-[sub_resource type="Resource" id="Terms_1"]
-script = ExtResource("shield_effect")
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("x0")
 amount = 14.0
-per_level = 5.0
+per_level = 6.0
 target = 4
 
-[sub_resource type="Resource" id="More_1"]
-script = ExtResource("x_apply_status")
+[sub_resource type="Resource" id="E1"]
+script = ExtResource("x1")
 status = 5
 stacks = 2
-per_level = 2
+per_level = 1
 target = 4
 
-[sub_resource type="Resource" id="You_Block"]
-script = ExtResource("x_block")
+[sub_resource type="Resource" id="E2"]
+script = ExtResource("x2")
 target = 11
 
 [resource]
-script = ExtResource("c")
+script = ExtResource("card")
 id = &"barkskin"
 display_name = "Barkskin"
+flavor_text = "Grants Shield to frontline allies."
 element = 2
 combo_type = 1
 rarity = 0
 cost = 1
-art = ExtResource("a")
-flavor_text = "Grants Shield to frontline allies."
+art = ExtResource("art")
 spell_group = 3
-effects = Array[ExtResource("e")]([SubResource("Terms_1"), SubResource("More_1"), SubResource("You_Block")])
-aim_radius = 0.9
+effects = Array[ExtResource("e_base")]([SubResource("E0"), SubResource("E1"), SubResource("E2")])
 aim_shape = 1
+aim_radius = 0.9

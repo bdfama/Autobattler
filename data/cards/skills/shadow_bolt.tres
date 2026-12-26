@@ -22,7 +22,7 @@ target = 1
 [resource]
 script = ExtResource("4_1ogi6")
 id = &"shadow_bolt"
-display_name = "Shadow Bolt"
+display_name = "Shadow Bolt Rune"
 kind = 5
 element = 4
 rarity = 2

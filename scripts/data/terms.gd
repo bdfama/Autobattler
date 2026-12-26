@@ -13,11 +13,14 @@ const TEXT := {
 	"Regen": "Heals 2 HP per point when the turn ends, then one point less.",
 	"Thorns": "Every hit on this unit deals 1 damage per point back to the attacker.",
 	"Burn": "Loses 3 HP per point when the turn ends. Then all of it is gone.",
-	"Poison": "Loses 1 HP per point when the turn ends, then one point less. Takes 3% more damage per point, at most 45%.",
+	"Poison": "Gains no HP from anything. Adds up to at most 5 turns. Nothing removes it early.",
 	"Weak": "Deals 35% less damage.",
 	"Shock": "Takes 25% more damage.",
 	"Stun": "Skips its attacks, walking and skill for as long as it lasts.",
 	"Silence": "Its skill makes no progress.",
+	"Rage": "3 more attacks per turn and 1 Strength. Its SKILL can't be cast, but still charges. Does not add up.",
+	"Slow": "2 attacks fewer per turn, a boss 1 fewer. Does not add up.",
+	"Blind": "Half of its attacks miss. Does not add up.",
 }
 
 ## Words of the old rules that no text may show any more.

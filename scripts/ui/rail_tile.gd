@@ -201,9 +201,10 @@ func set_state(p_charge: float, ready: bool, p_walking: bool, blocked: String, t
 		_text.text = "%d turn%s" % [turns, "" if turns == 1 else "s"] if turns > 0 else "Ready"
 	_text.add_theme_color_override("font_color", UiKit.WORSE if blocked != "" else (IN_HAND if ready or queued else UiKit.INK))
 	_text_size()
-	if queued: # Two lines, so smaller.
+	var two_lines := queued or blocked.contains("\n")
+	if two_lines: # Smaller.
 		_text.add_theme_font_size_override("font_size", clampi(int(size.y) / 3, 11, 16))
-	_text.add_theme_constant_override("line_spacing", -4 if queued else 0)
+	_text.add_theme_constant_override("line_spacing", -4 if two_lines else 0)
 	_art.modulate = Color(0.4, 0.4, 0.4) if ready else Color(0.85, 0.85, 0.85)
 	_shade.visible = true
 	_shade.queue_redraw()

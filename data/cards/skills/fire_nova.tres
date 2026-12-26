@@ -17,7 +17,7 @@ target = 2
 [resource]
 script = ExtResource("4_urig2")
 id = &"fire_nova"
-display_name = "Fire Nova"
+display_name = "Fire Nova Rune"
 kind = 5
 element = 3
 rarity = 2

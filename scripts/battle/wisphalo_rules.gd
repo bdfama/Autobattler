@@ -72,11 +72,11 @@ func strike(sim: BattleSim) -> void:
 		# A taken-over enemy is still an enemy here.
 		var yours := unit.team == BattleSim.Team.PLAYER and not unit.flags.has("taken")
 		var before := unit.hp
-		if yours and blessed:
+		if yours and blessed and not StatusRules.is_poisoned(unit):
 			unit.hp = mini(unit.hp + _share(unit, amount), unit.max_hp)
 			healed[unit] = unit.hp - before
 			continue
-		if yours and spared:
+		if yours and (spared or blessed):
 			continue
 		if unit.is_boss:
 			sim._drop_hp(unit, _share(unit, amount * BOSS_SHARE))

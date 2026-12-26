@@ -202,11 +202,7 @@ func _dizzy(sim: BattleSim) -> void:
 	var poison := int(value("poison"))
 	if sim.mult.streak <= limit or poison <= 0:
 		return
-	var team := sim.living(BattleSim.Team.PLAYER)
-	if team.is_empty():
-		team = [sim.commander]
-	for unit in team:
-		sim.add_status(unit, BattleUnit.Status.POISON, poison)
+	sim.add_status(sim.commander, BattleUnit.Status.POISON, poison)
 
 
 func _emit(sim: BattleSim, step: StringName, extra: Dictionary = {}) -> void:

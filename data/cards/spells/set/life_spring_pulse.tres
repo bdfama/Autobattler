@@ -1,35 +1,29 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
-[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
-[ext_resource type="Texture2D" path="res://art/cards/spells/life_spring_pulse.png" id="a"]
-[ext_resource type="Script" path="res://scripts/data/effects/heal_effect.gd" id="heal_effect"]
-[ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="stat_mod_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e_base"]
+[ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="x0"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="card"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/life_spring_pulse.png" id="art"]
 
 [sub_resource type="Resource" id="E0"]
-script = ExtResource("heal_effect")
-amount = 48
-per_level = 16
+script = ExtResource("x0")
+stats = {"mend": 5.0}
+turns = 0.0
+growth = 0.34
+turns_per_level = 0.2
 target = 4
-
-[sub_resource type="Resource" id="Terms_1"]
-script = ExtResource("stat_mod_effect")
-stats = {"mend": 22.0}
-turns = 2.0
-target = 4
-when = 2
 
 [resource]
-script = ExtResource("c")
+script = ExtResource("card")
 id = &"life_spring_pulse"
 display_name = "Life-Spring Pulse"
-element = 1
-rarity = 4
 unlocked_by_default = false
 unlock_cost_gems = 50
-cost = 2
-art = ExtResource("a")
 flavor_text = "Large AoE heal that boosts healing after 2 turns."
+element = 1
+combo_type = 0
+rarity = 4
+cost = 1
+art = ExtResource("art")
 spell_group = 2
-effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("Terms_1")])
-aim_radius = 3.7
+effects = Array[ExtResource("e_base")]([SubResource("E0")])

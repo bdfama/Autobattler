@@ -158,7 +158,7 @@ func _test_effect_texts() -> void:
 	revive.per_level = 20
 	t.check(revive.describe(1).contains("at 105 HP"), revive.describe(1))
 	var more := MultiplyStatusEffect.new()
-	t.check(more.describe(0).begins_with("x2 Burn") and more.describe(1).begins_with("x2.5 Burn"), more.describe(1))
+	t.check(more.describe(0).begins_with("Double the Burn") and more.describe(1).begins_with("x2.5 Burn"), more.describe(1))
 
 
 func _test_passives() -> void:

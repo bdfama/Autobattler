@@ -1,33 +1,25 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
-[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
-[ext_resource type="Texture2D" path="res://art/cards/spells/sunlight_bath.png" id="a"]
-[ext_resource type="Script" path="res://scripts/data/effects/heal_effect.gd" id="heal_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e_base"]
+[ext_resource type="Script" path="res://scripts/data/effects/heal_effect.gd" id="x0"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="card"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/sunlight_bath.png" id="art"]
 
 [sub_resource type="Resource" id="E0"]
-script = ExtResource("heal_effect")
-amount = 20
-per_level = 7
-target = 5
-
-[sub_resource type="Resource" id="Linger"]
-script = ExtResource("heal_effect")
-amount = 6
-per_level = 2
+script = ExtResource("x0")
+amount = 5.0
+per_level = 2.0
 target = 4
 
 [resource]
-script = ExtResource("c")
+script = ExtResource("card")
 id = &"sunlight_bath"
 display_name = "Sunlight Bath"
+flavor_text = "Heals with warm radiant energy."
 element = 5
+combo_type = 0
 rarity = 0
 cost = 1
-art = ExtResource("a")
-flavor_text = "Heals with warm radiant energy."
+art = ExtResource("art")
 spell_group = 2
-effects = Array[ExtResource("e")]([SubResource("E0")])
-aim_radius = 2.6
-linger_turns = 2
-linger_effects = Array[ExtResource("e")]([SubResource("Linger")])
+effects = Array[ExtResource("e_base")]([SubResource("E0")])

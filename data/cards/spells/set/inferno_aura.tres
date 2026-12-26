@@ -1,29 +1,29 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
-[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
-[ext_resource type="Texture2D" path="res://art/cards/spells/inferno_aura.png" id="a"]
-[ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="stat_mod_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e_base"]
+[ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="x0"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="card"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/inferno_aura.png" id="art"]
 
-[sub_resource type="Resource" id="Terms_1"]
-script = ExtResource("stat_mod_effect")
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("x0")
 stats = {"burn_attackers": 4.0}
 turns = 2.0
+growth = 0.34
+turns_per_level = 0.34
 target = 4
 
 [resource]
-script = ExtResource("c")
+script = ExtResource("card")
 id = &"inferno_aura"
 display_name = "Inferno Aura"
-element = 3
-combo_type = 1
-rarity = 4
 unlocked_by_default = false
 unlock_cost_gems = 50
-cost = 2
-art = ExtResource("a")
 flavor_text = "Allies ignite attackers with Burn on hit."
+element = 3
+combo_type = 1
+rarity = 2
+cost = 1
+art = ExtResource("art")
 spell_group = 3
-effects = Array[ExtResource("e")]([SubResource("Terms_1")])
-aim_radius = 0.9
-aim_shape = 1
+effects = Array[ExtResource("e_base")]([SubResource("E0")])

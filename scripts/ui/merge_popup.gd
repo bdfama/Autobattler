@@ -325,8 +325,8 @@ func _build_spells(column: VBoxContainer, result: CardInstance) -> void:
 		box.add_child(title)
 		var text := half.build_description(result.effect_level())
 		if half.is_aimed(): # Both land in one area.
-			for shape: String in ["in the circle", "in the row", "in the column"]:
-				text = text.replace(shape, ["in the circle", "in the row", "in the column"][_area_word(result.data)])
+			for shape: String in ["in the circle", "in the row", "in the column", "in a cross"]:
+				text = text.replace(shape, ["in the circle", "in the row", "in the column", "in a cross"][_area_word(result.data)])
 		box.add_child(RulesText.create(text, half.element, width - 28, 14))
 		halves.add_child(panel)
 	var extra := SkillInfo.of_spell_merge(result)
@@ -359,6 +359,8 @@ func _build_spells(column: VBoxContainer, result: CardInstance) -> void:
 
 
 static func _area_word(data: CardData) -> int:
+	if data.aim_shape == CardData.AimShape.CROSS:
+		return 3
 	return 1 if data.aim_shape == CardData.AimShape.ROW else (2 if data.aim_shape == CardData.AimShape.COLUMN else 0)
 
 

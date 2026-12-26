@@ -29,9 +29,9 @@ func _test_glow() -> void:
 	sim.start()
 	sim.surges.active = true
 	var foe := sim.living(BattleSim.Team.ENEMY)[0]
-	foe.statuses[BattleUnit.Status.BURN] = 14
+	foe.statuses[BattleUnit.Status.BURN] = 49
 	var card: CardData = t.card("burn_it_down")
-	t.check(ElementGlow.of_card(sim, card) > 0.7, "a Fire card glows with 14 Burn")
+	t.check(ElementGlow.of_card(sim, card) > 0.7, "a Fire card glows with 49 Burn")
 	var token := UnitToken.new().setup("Imp", CardData.Element.FIRE, null, 1, true)
 	t.root.add_child(token)
 	token.show_unit(foe)

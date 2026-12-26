@@ -1,8 +1,8 @@
 # Battle: damage, statuses, effects, aiming and stats
 
 ## Words, statuses, items and curses
-- Words: `scripts/data/terms.gd`. `BattleUnit.strength` + status Strength = +1 damage per point once per hit (`FlatHits`, not Burn/Poison/Thorns); a hit that did damage still does at least 1. Card Strength grows with `card_power` (`FlatHits.GROWS`, `WorldGrowth.strength`); relic, perk, passive and item Strength are per world or per hero level. Block stops skills: everything between `begin_skill()` and `end_skill(previous)` is one skill, the first hit or debuff on a unit uses 1 Block (`use_block`) and the rest of it on that unit is stopped too (`_stopped`, `is_stopped`). A new call site that casts must wrap itself in them; a non-basic hit outside a cast is a skill of its own. Basic attacks (`basic_attack`) never meet Block. `pierce` % goes through, 100 or true damage uses none; `lose_hp` ignores it. `gain_block(target)` always gives 1, at most `rules.max_block` for everyone. `BattleUnit.start_block` / `UnitData.block` / `HeroClassData.block` is Block at `start()`. No armor or resists; same element hits x`element_same`. `skill_magic` / `skill_armor` are hidden inputs of the skill power. Damage events carry `crit`.
-- Statuses (`BattleUnit.Status`, numbers are stored in data): Burn, Poison, Regen, Strength (points), Weak (`weak_factor`), Thorns, Shock (takes `shock_factor`), Silence (its bar gets nothing; on heroes from enemies it becomes Weak), Stun. Weak, Shock and Silence are whole turns and count down in `_next_turn` after charging (`status_rules.gd`); Stun is ticks inside, half turns in `add_status`.
+- Words: `scripts/data/terms.gd`. `BattleUnit.strength` + status Strength = +1 damage per point once per hit (`FlatHits`, not Burn/Thorns); a hit that did damage still does at least 1. Card Strength grows with `card_power` (`FlatHits.GROWS`, `WorldGrowth.strength`); relic, perk, passive and item Strength are per world or per hero level. Block stops skills: everything between `begin_skill()` and `end_skill(previous)` is one skill, the first hit or debuff on a unit uses 1 Block (`use_block`) and the rest of it on that unit is stopped too (`_stopped`, `is_stopped`). A new call site that casts must wrap itself in them; a non-basic hit outside a cast is a skill of its own. Basic attacks (`basic_attack`) never meet Block. `pierce` % goes through, 100 or true damage uses none; `lose_hp` ignores it. `gain_block(target)` always gives 1, at most `rules.max_block` for everyone. `BattleUnit.start_block` / `UnitData.block` / `HeroClassData.block` is Block at `start()`. No armor or resists; same element hits x`element_same`. `skill_magic` / `skill_armor` are hidden inputs of the skill power. Damage events carry `crit`.
+- Statuses (`BattleUnit.Status`, numbers are stored in data): Burn, Poison, Regen, Strength (points), Weak (`weak_factor`), Thorns, Shock (takes `shock_factor`), Silence (its bar gets nothing; on heroes from enemies it becomes Weak), Stun. Poison = no HP from anything (`StatusRules.heal`), turns, at most `rules.max_poison`, no cleanse removes it, enemy heals pick another ally. Doubling Burn stops at `BURN_DOUBLE_CAP` (`StatusRules.double_burn`). Poison, Weak, Shock and Silence are whole turns and count down in `_next_turn` after charging (`status_rules.gd`); Stun is ticks inside, half turns in `add_status`.
 - Blow limit (`blow_limit.gd`, `rules.blow_limit_boss` / `_elite`, up to the last world, never shown): one card, SKILL, own skill or recipe takes at most that share of the max HP of a boss / Elite; every other hit is its own blow. Damage numbers stay whole, `_hp_floor` stops the HP loss. The first time a blow reaches the limit: one `perfect` event (`target`), not after a recipe in the right order. Outside of a blow, the basic attacks of one unit of your side plus the Burn credited to it that reach the share on one enemy in one turn are PERFECT too (`turn_blow.gd`, show only). An enemy shows one `perfect` per turn at most.
 - `big_play` event (`kills`; BlowLimit `open`/`close`): a blow of your side that killed 2 or more enemies (summoned ones don't count) without its own `perfect`; emitted when the outermost blow closes, once per fight (both rounds), never from a preview or an enemy blow.
 - Items add attack/HP/speed (`item_on_hit`). Skills (`CardInstance.skills`) are cast with the ability; each pair of skills of different elements fuses into a `SkillComboData` combo (static `BattleSim.combos`), emitted as a "skill" event with an `fx` name. SWITCHED OFF (`rules.hero_element_pairs`, static `BattleSim.hero_pairs`; Davy 25 Dec): no gear combos, no fusing, and a hero's skill card sets off no pair skill.
@@ -33,3 +33,24 @@
 - `play_spell`: SELF effects go to `focus`. With no living heroes, the player side's ALL_ALLIES / WEAKEST_ALLY mean You (curses too).
 - Hit-count passives: `CardData.every_n_attacks` + `nth_attack_damage` / `nth_attack_stun(_per_level)`; counted per basic attack.
 - Stun: no moving, attacking or mana, cooldowns frozen; bosses (`is_boss`) half duration; `STUN_IMMUNITY_TICKS` afterwards so there is no permanent lock.
+
+## Rage, Slow, Blind, cross, clicked heroes (card set, 26 Dec)
+- Rage (+5 attacks, +1 Strength, SKILL can't be cast), Slow (-2 attacks, boss -1), Blind (half of its attacks miss):
+  whole turns, never add up (the longest stays). Slow and Blind are debuffs.
+- `AimShape.CROSS`: the aimed cell and its row and column up to `aim_radius`.
+- `DavidTarget`: a card for one hero without an area waits for a click; David is listed when an effect can work on him
+  (not with `CardData.not_on_player`), hero-only effects are skipped on him. A non-heal `WEAKEST_ALLY` picks by itself.
+- Card heals: N HP on David (`HealRules.card_heal`, no world growth), x`card_power` on heroes. Card Shield on David
+  through a clicked or team effect is in HP too; `YOU` and `player_text` amounts already are points.
+- Block, Shield, Thorns, heals and `mend` for all heroes reach David; `CardData` names him in the text.
+
+## Card set, part B (26 Dec)
+- `CardData.once_per_battle` (FightDeck.put_away keeps it out; no replay). `you_effects`: played with focus = David they
+  replace `effects` and `linger_effects` (`SpellPlay.plays_on_you`); `DavidTarget.takes` is then true.
+- `RemoveBlockEffect` resolves before the card's other effects (`SpellPlay.effect_order`), in the preview too.
+- `DamageEffect.double_if` / `jumps`, `HealEffect.missing_percent`, `ManaEffect.turns_sooner` / `ready`,
+  `ApplyStatusEffect.opening_turns` / `dark_adds` / `max_turns` (flag `dark_silence`), `RiseEffect` (flag `rise_hp`,
+  goes before Sunrise and relic saves).
+- Stat keys: `burn_hits` (basic attacks), `leech_both` (hit given or taken that takes HP or Shield); `crit` 100+
+  ignores the crit cap and, like `dodge` 50+, does not grow.
+- `FightCounts.Kind.FIGHTERS` (no totems), `OPEN_PLACES` (`rules.slots_after(world - 1)` minus heroes placed).

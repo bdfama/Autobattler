@@ -208,7 +208,7 @@ func _test_offers() -> void:
 
 func _test_useless_offers() -> void:
 	t.check(t.card("war_cry").only_buffs_hero_attacks(), "War Cry only helps heroes")
-	for id: String in ["fireball", "healing_potion", "mending_light", "barrier", "focus", "spiked_armor", "second_skin"]:
+	for id: String in ["fireball", "healing_potion", "nano_repair", "barrier", "focus", "spiked_armor", "second_skin"]:
 		t.check(not t.card(id).only_buffs_hero_attacks(), "%s is useful" % id)
 	_fresh(["pyroclast", "aegis_01"])
 	var relics: Array[RelicData] = run_state.random_relics(200)

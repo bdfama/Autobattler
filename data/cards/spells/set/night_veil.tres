@@ -1,32 +1,27 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
-[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
-[ext_resource type="Texture2D" path="res://art/cards/spells/night_veil.png" id="a"]
-[ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="stat_mod_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e_base"]
+[ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="x0"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="card"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/night_veil.png" id="art"]
 
-[ext_resource type="Script" path="res://scripts/data/effects/block_effect.gd" id="x_block"]
-
-[sub_resource type="Resource" id="Terms_1"]
-script = ExtResource("stat_mod_effect")
-stats = {"dodge": 30.0, "crit": 20.0}
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("x0")
+stats = {"dodge": 50.0}
 turns = 1.0
+growth = 0.34
+turns_per_level = 0.5
 target = 10
 
-[sub_resource type="Resource" id="You_Block"]
-script = ExtResource("x_block")
-target = 11
-
 [resource]
-script = ExtResource("c")
+script = ExtResource("card")
 id = &"night_veil"
 display_name = "Night Veil"
+flavor_text = "Grants brief dodge/evasion and crit chance."
 element = 4
 combo_type = 1
 rarity = 0
 cost = 1
-art = ExtResource("a")
-flavor_text = "Grants brief dodge/evasion and crit chance."
+art = ExtResource("art")
 spell_group = 3
-effects = Array[ExtResource("e")]([SubResource("Terms_1"), SubResource("You_Block")])
-aim_radius = 0.8
+effects = Array[ExtResource("e_base")]([SubResource("E0")])

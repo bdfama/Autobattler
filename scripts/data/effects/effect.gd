@@ -28,6 +28,8 @@ const PICKED_ENEMIES: Array[Target] = [Target.ENEMY, Target.WEAKEST_ENEMY, Targe
 @export var target: Target = Target.ENEMY
 ## How many units the single-unit targets pick (ignored by SELF and ALL_*).
 @export var target_count: int = 1
+## Card level from which this effect works: what a card without a growing number gains.
+@export var from_level: int = 1
 ## A SELF effect of a player card: its text is about the Player and shows HP, not points.
 @export var player_text: bool = false
 
@@ -55,11 +57,16 @@ func describe(_level: int) -> String:
 
 
 func targets_enemies() -> bool:
-	return target in ENEMY_TARGETS
+	return has_target() and target in ENEMY_TARGETS
+
+
+## False for draw and energy effects: whatever their data says, nobody is picked.
+func has_target() -> bool:
+	return true
 
 
 static func any_picks_enemy(effects: Array) -> bool:
-	return effects.any(func(e: Effect) -> bool: return e != null and e.target in PICKED_ENEMIES)
+	return effects.any(func(e: Effect) -> bool: return e != null and e.has_target() and e.target in PICKED_ENEMIES)
 
 
 ## describe() on a card; `circle` when this effect only reaches the aimed circle.
@@ -111,7 +118,7 @@ func noun(circle: bool) -> String:
 		Target.ALLY:
 			if n > 1:
 				return "%s%d heroes%s" % ["the " if circle else "", n, center]
-			return "the center hero" if circle else "one hero"
+			return "the center hero" if circle else "a hero"
 	return ""
 
 

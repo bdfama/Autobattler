@@ -10,6 +10,10 @@ func _init() -> void:
 	target = Target.SELF
 
 
+func has_target() -> bool:
+	return false
+
+
 func apply(sim: BattleSim, source: BattleUnit, level: int, focus: BattleUnit = null) -> void:
 	if source.is_commander:
 		sim.request_energy(amount + per_level * level)

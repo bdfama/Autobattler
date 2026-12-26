@@ -23,8 +23,10 @@ func exact_amount(level: int) -> float:
 
 func apply(sim: BattleSim, source: BattleUnit, level: int, focus: BattleUnit = null) -> void:
 	var growth := HealRules.growth(self, source)
+	var card := HealRules.from_card(sim, source)
 	for t in sim.effect_targets(source, self, focus):
-		ShieldRules.give(sim, t, roundi(exact_amount(level) * growth) if growth != 1.0 else WorldGrowth.shield(sim, exact_amount(level)))
+		var amount_now := roundi(exact_amount(level) * growth) if growth != 1.0 else WorldGrowth.shield(sim, exact_amount(level))
+		ShieldRules.give(sim, t, HealRules.in_points(self, t, amount_now) if card and target != Target.SELF else amount_now)
 
 
 func covers_player() -> bool:

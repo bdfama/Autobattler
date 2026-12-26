@@ -6,7 +6,7 @@
 script = ExtResource("1_rule")
 id = &"dizzying_dust"
 display_name = "Dizzying Dust"
-texts = Array[String](["After {cards} Chain cards your combo adds no more Mult. A break keeps half of your Mult and starts a new count.", "After {cards} Chain cards your combo adds no more Mult. A break keeps half of your Mult and starts a new count.", "After {cards} Chain cards your combo adds no more Mult, and each extra one gives {poison} Poison. A break keeps half of your Mult and starts a new count."])
+texts = Array[String](["After {cards} Chain cards your combo adds no more Mult. A break keeps half of your Mult and starts a new count.", "After {cards} Chain cards your combo adds no more Mult. A break keeps half of your Mult and starts a new count.", "After {cards} Chain cards your combo adds no more Mult, and each extra one Poisons David for {poison} turn. A break keeps half of your Mult and starts a new count."])
 values = {
 "cards": [
 7,
@@ -16,7 +16,7 @@ values = {
 "poison": [
 0,
 0,
-2
+1
 ],
 "keep": [
 50,

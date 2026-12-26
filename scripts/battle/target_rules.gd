@@ -8,6 +8,13 @@ extends RefCounted
 static func effect_targets(sim: BattleSim, source: BattleUnit, effect: Effect, focus: BattleUnit = null) -> Array[BattleUnit]:
 	var result := sim.living(BattleSim.Team.ENEMY) if hits_all(sim, source, effect) \
 		else get_targets(sim, source, effect.target, focus, effect.target_count, sim._chosen)
+	if effect is HealEffect and source.team == BattleSim.Team.ENEMY:
+		result = _healable(sim, source, effect, result)
+	# A card held on David: what is for one hero goes to him, what only a hero can use is skipped.
+	if DavidTarget.chosen_for(sim, source, effect):
+		result.clear()
+		if sim.commander.is_alive() and not DavidTarget.hero_only(effect):
+			result.append(sim.commander)
 	# A protecting card for heroes covers you too: you are not on the board, so no area leaves you out.
 	# A heal for all heroes reaches you whatever it comes from (HealRules).
 	if effect.target == Effect.Target.ALL_ALLIES and sim.commander.is_alive() and not result.has(sim.commander) \
@@ -20,6 +27,19 @@ static func effect_targets(sim: BattleSim, source: BattleUnit, effect: Effect, f
 			if not sim._spell["touched"].has(unit):
 				sim._spell["touched"].append(unit)
 	return result
+
+
+## An enemy healer does nothing on a Poisoned ally: a heal for one picks another.
+static func _healable(sim: BattleSim, source: BattleUnit, effect: Effect, picked: Array[BattleUnit]) -> Array[BattleUnit]:
+	var healthy := func(u: BattleUnit) -> bool: return not StatusRules.is_poisoned(u)
+	if picked.all(healthy):
+		return picked
+	var others: Array[BattleUnit] = []
+	if effect.target in [Effect.Target.WEAKEST_ALLY, Effect.Target.STRONGEST_ALLY, Effect.Target.ALLY]:
+		others.assign(sim.living(source.team).filter(healthy))
+		return pick(others, effect.target, picked.size())
+	others.assign(picked.filter(healthy))
+	return others
 
 
 ## Totality: the damage of a card from the hand reaches everybody, also of one that hits a single enemy.
@@ -109,8 +129,6 @@ static func get_targets(sim: BattleSim, source: BattleUnit, target: Effect.Targe
 	var friendly := target in [Effect.Target.ALL_ALLIES, Effect.Target.WEAKEST_ALLY, Effect.Target.STRONGEST_ALLY, Effect.Target.ALLY]
 	if solo and sim.commander.is_alive() and friendly:
 		result.append(sim.commander)
-	if DavidHeal.chosen_for(sim, source, target, count):
-		result = [sim.commander]
 	# Enemies with no heroes in front of them target the player.
 	if result.is_empty() and source.team == BattleSim.Team.ENEMY and target != Effect.Target.SELF and not friendly \
 			and (sim.fusion_rules == null or not sim.fusion_rules.any_hidden(sim)):
@@ -237,6 +255,8 @@ static func ranked(candidates: Array[BattleUnit], kind: Effect.Target) -> Battle
 static func in_area(candidates: Array[BattleUnit], center: Vector2, radius: float, shape: CardData.AimShape,
 		origin: Vector2 = Vector2.ZERO, forward: Vector2 = Vector2.UP, half_length: float = INF) -> Array[BattleUnit]:
 	var result: Array[BattleUnit] = []
+	# A cross: the aimed cell and its row and column, as far as `radius`.
+	var middle := center.round()
 	var direction := center - origin
 	if direction.length() <= BattleSim.AIM_EPSILON:
 		direction = forward
@@ -257,6 +277,10 @@ static func in_area(candidates: Array[BattleUnit], center: Vector2, radius: floa
 				if absf(direction.angle_to(to_cell)) > deg_to_rad(BattleSim.CONE_HALF_ANGLE) + BattleSim.AIM_EPSILON:
 					continue
 				distance = to_cell.length()
+			CardData.AimShape.CROSS:
+				if absf(cell.x - middle.x) > BattleSim.AIM_EPSILON and absf(cell.y - middle.y) > BattleSim.AIM_EPSILON:
+					continue
+				distance = cell.distance_to(middle)
 			_:
 				distance = cell.distance_to(center)
 		if distance <= radius + BattleSim.AIM_EPSILON:

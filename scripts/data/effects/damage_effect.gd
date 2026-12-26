@@ -20,6 +20,19 @@ extends Effect
 @export var heroes_only: bool = false
 
 
+## Double damage on a target in this state.
+@export var double_if: DoubleIf = DoubleIf.NONE
+## After the targets it jumps this many times, to the enemy nearest to the one before.
+@export var jumps: int = 0
+
+enum DoubleIf { NONE, BURNING, BELOW_HALF, POISONED }
+
+const DOUBLE_TEXTS := {DoubleIf.BURNING: "on a Burning enemy", DoubleIf.BELOW_HALF: "below half HP",
+	DoubleIf.POISONED: "on a Poisoned enemy"}
+const AREA_DOUBLE_TEXTS := {DoubleIf.BURNING: "on Burning enemies", DoubleIf.BELOW_HALF: "below half HP",
+	DoubleIf.POISONED: "on Poisoned enemies"}
+
+
 ## Whole number, for texts.
 func get_amount(level: int) -> int:
 	return roundi(exact_amount(level))
@@ -33,7 +46,34 @@ func exact_amount(level: int) -> float:
 ## What it does to this target right now; the damage preview asks this too.
 func amount_against(_sim: BattleSim, target: BattleUnit, level: int) -> float:
 	var low := execute_below > 0 and target.hp * 100 < target.max_hp * execute_below
-	return exact_amount(level) + (get_execute_bonus(level) if low else 0)
+	var hit := exact_amount(level) + (get_execute_bonus(level) if low else 0)
+	return hit * 2.0 if doubles(target) else hit
+
+
+func doubles(target: BattleUnit) -> bool:
+	match double_if:
+		DoubleIf.BURNING:
+			return target.get_status(BattleUnit.Status.BURN) > 0
+		DoubleIf.BELOW_HALF:
+			return target.hp * 2 < target.max_hp
+		DoubleIf.POISONED:
+			return target.get_status(BattleUnit.Status.POISON) > 0
+	return false
+
+
+## `targets` and the enemies the hit jumps to after them.
+func chain(sim: BattleSim, targets: Array[BattleUnit]) -> Array[BattleUnit]:
+	if jumps <= 0 or targets.is_empty():
+		return targets
+	var result := targets.duplicate()
+	for i in jumps:
+		var rest := sim.living(BattleSim.Team.ENEMY).filter(func(u: BattleUnit) -> bool: return not result.has(u))
+		if rest.is_empty():
+			break
+		var candidates: Array[BattleUnit] = []
+		candidates.assign(rest)
+		result.append(TargetRules.closest_to(candidates, Vector2(result[-1].cell)))
+	return result
 
 
 func get_execute_bonus(level: int) -> int:
@@ -44,7 +84,7 @@ func apply(sim: BattleSim, source: BattleUnit, level: int, focus: BattleUnit = n
 	if sim.marks != null and hits > 1:
 		sim.marks.begin_volley(source)
 	for i in hits:
-		for t in sim.effect_targets(source, self, focus):
+		for t in chain(sim, sim.effect_targets(source, self, focus)):
 			if heroes_only and t == sim.commander:
 				continue
 			sim.deal_damage(source, t, amount_against(sim, t, level), false, sim.hit_options(self))
@@ -59,8 +99,13 @@ func describe(level: int) -> String:
 func describe_in(level: int, circle: bool) -> String:
 	var text := "Deal %d damage" % get_amount(level)
 	if hits > 1:
-		text += " %d times" % hits
-	text += circle_suffix() if circle else target_suffix()
+		text += " twice" if hits == 2 else " %d times" % hits
+	if circle:
+		text += circle_suffix()
+	elif hits > 1 and target == Target.RANDOM_ENEMY and target_count <= 1:
+		text += " to random enemies"
+	else:
+		text += target_suffix()
 	var extras: PackedStringArray = []
 	if true_damage:
 		extras.append("ignores Block and elements")
@@ -70,4 +115,10 @@ func describe_in(level: int, circle: bool) -> String:
 		extras.append("removes Block first")
 	if execute_bonus > 0:
 		extras.append("+%d below %d%% HP" % [shown(get_execute_bonus(level)), execute_below])
-	return text + (" (%s)" % ", ".join(extras) if not extras.is_empty() else "")
+	text += " (%s)" % ", ".join(extras) if not extras.is_empty() else ""
+	if jumps > 0:
+		text += ". It jumps to %d more %s" % [jumps, "enemy" if jumps == 1 else "enemies"]
+	if double_if != DoubleIf.NONE:
+		var area := circle or target == Target.ALL_ENEMIES
+		text += ". Double " + (AREA_DOUBLE_TEXTS if area else DOUBLE_TEXTS)[double_if]
+	return text

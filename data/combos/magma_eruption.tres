@@ -27,5 +27,5 @@ target = 2
 [resource]
 script = ExtResource("4_fbgc8")
 id = &"magma_eruption"
-display_name = "Magma Eruption"
+display_name = "Molten Rift"
 effects = Array[ExtResource("1_k6jfe")]([SubResource("Resource_0ydov"), SubResource("Terms_1"), SubResource("Terms_2")])

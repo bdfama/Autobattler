@@ -28,7 +28,7 @@ target = 2
 [resource]
 script = ExtResource("4_2qttn")
 id = &"abyssal_drown"
-display_name = "Abyssal Drown"
+display_name = "Undertow"
 element_a = 4
 element_b = 1
 effects = Array[ExtResource("1_hlh8p")]([SubResource("Resource_mb460"), SubResource("Terms_1"), SubResource("Terms_2")])

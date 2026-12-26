@@ -1,30 +1,25 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_8r5q6"]
-[ext_resource type="Script" path="res://scripts/data/effects/heal_effect.gd" id="2_0we4o"]
-[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="3_weur8"]
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e_base"]
+[ext_resource type="Script" path="res://scripts/data/effects/heal_effect.gd" id="x0"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="card"]
 [ext_resource type="Texture2D" path="res://art/cards/spells/healing_potion.png" id="art"]
 
-[sub_resource type="Resource" id="Resource_4n4cj"]
-script = ExtResource("2_0we4o")
-amount = 9
-per_level = 4
-target = 4
-
-[sub_resource type="Resource" id="Linger"]
-script = ExtResource("2_0we4o")
-amount = 9
-per_level = 3
-target = 4
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("x0")
+amount = 14.0
+per_level = 0
+target = 11
 
 [resource]
-script = ExtResource("3_weur8")
+script = ExtResource("card")
 id = &"healing_potion"
 display_name = "Healing Potion"
 element = 1
-aim_radius = 2.2
-effects = Array[ExtResource("1_8r5q6")]([SubResource("Resource_4n4cj")])
+combo_type = 1
+rarity = 0
+cost = 1
 art = ExtResource("art")
-linger_turns = 1
-linger_effects = Array[ExtResource("1_8r5q6")]([SubResource("Linger")])
-linger_kind = &"rain"
+spell_group = 2
+effects = Array[ExtResource("e_base")]([SubResource("E0")])
+once_per_battle = true

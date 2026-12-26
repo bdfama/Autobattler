@@ -54,16 +54,16 @@ func surged(events: Array[Dictionary], element: int) -> bool:
 func test_fire() -> void:
 	var sim := fight()
 	var foes := sim.living(BattleSim.Team.ENEMY)
-	foes[0].statuses[BattleUnit.Status.BURN] = 14
-	t.check(not surged(tick(sim), CardData.Element.FIRE), "14 Burn is not enough")
+	foes[0].statuses[BattleUnit.Status.BURN] = 49
+	t.check(not surged(tick(sim), CardData.Element.FIRE), "49 Burn is not enough")
 	var near := sim.surges.closeness(CardData.Element.FIRE)
 	t.check(near > 0.9 and near < 1.0, "closeness: %f" % near)
-	foes[0].statuses[BattleUnit.Status.BURN] = 15
+	foes[0].statuses[BattleUnit.Status.BURN] = 50
 	var events := tick(sim)
 	t.check(surged(events, CardData.Element.FIRE) and sim.surges.done(CardData.Element.FIRE), "Firestorm")
-	t.check(foes[1].get_status(BattleUnit.Status.BURN) == 15 and foes[0].get_status(BattleUnit.Status.BURN) == 15,
+	t.check(foes[1].get_status(BattleUnit.Status.BURN) == 50 and foes[0].get_status(BattleUnit.Status.BURN) == 50,
 		"the others get as much Burn")
-	t.check(not surged(tick(sim), CardData.Element.FIRE) and foes[1].get_status(BattleUnit.Status.BURN) == 15,
+	t.check(not surged(tick(sim), CardData.Element.FIRE) and foes[1].get_status(BattleUnit.Status.BURN) == 50,
 		"once per fight")
 	t.check(sim.surges.closeness(CardData.Element.FIRE) == 0.0, "no glow once done")
 
@@ -98,9 +98,11 @@ func test_dark() -> void:
 	var sim := fight()
 	var hero := sim.units[0]
 	var foes := sim.living(BattleSim.Team.ENEMY)
-	sim.lose_hp(foes[0], HIGH_HP * 10, "Poison")
+	sim.add_status(foes[0], BattleUnit.Status.POISON, 1)
+	sim.lose_hp(foes[0], HIGH_HP * 10, "Test")
 	t.check(not surged(tick(sim), CardData.Element.DARK), "one death is not enough")
-	sim.lose_hp(foes[1], HIGH_HP * 10, "Poison")
+	sim.add_status(foes[1], BattleUnit.Status.POISON, 1)
+	sim.lose_hp(foes[1], HIGH_HP * 10, "Test")
 	var events := tick(sim)
 	t.check(surged(events, CardData.Element.DARK) and sim.is_holding(hero), "Soul Rush readies the SKILL")
 

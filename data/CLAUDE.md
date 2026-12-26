@@ -21,8 +21,8 @@ All content is Resources (`.tres`); numbers live in `data/rules.tres` (`GameRule
 - Everything has an element except relics and charms: Earth (was Nature), Lightning, Fire, Water, Light, Dark (was Shadow). The number in a `.tres` is the enum value: 1 Water, 2 Earth, 3 Fire, 4 Dark, 5 Light, 6 Lightning (saves and old files keep working).
 - "Nature" now only means the hero type (Nature or Mech). A JSON file with the old element names still imports (`ContentJson.OLD_ELEMENTS`).
 - Block: a source always gives 1 (`BlockEffect` has no amount), a unit holds at most `rules.max_block` (3). Let an upgrade give something else. Every encounter needs an enemy with a skill (tested).
-- Scale of flat numbers: a hero has about 80-200 HP, a spell does 20-80 damage at level 1. A point of Burn, Poison,
-  Regen or Thorns is worth `BattleUnit.BURN_POWER` 3, `POISON_POWER` 1, `REGEN_POWER` 2, `THORNS_POWER` 1. Block is a number of skills stopped, always 1 per source; enemies only with a hard shell. Keep that scale in new content; effect amounts may have one decimal, texts show whole numbers.
+- Scale of flat numbers: a hero has about 80-200 HP, a spell does 20-80 damage at level 1. A point of Burn,
+  Regen or Thorns is worth `BattleUnit.BURN_POWER` 3, `REGEN_POWER` 2, `THORNS_POWER` 1. Poison is turns without healing (at most 5), never damage. Block is a number of skills stopped, always 1 per source; enemies only with a hard shell. Keep that scale in new content; effect amounts may have one decimal, texts show whole numbers.
 - Never rename a card id without `REPLACED_CARDS`.
 - Every enemy attack number lives in `data/run_plans/` per world; attack never drops from a world into the next.
 - After adding a hero move run `scripts/dev/fx_list_cli.gd`; a SKILL also needs `data/perks/skill_<id>.tres`.

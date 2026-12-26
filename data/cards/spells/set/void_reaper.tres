@@ -1,39 +1,35 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
-[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="terms_apply_status_effect"]
 
-[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
-[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
-[ext_resource type="Texture2D" path="res://art/cards/spells/void_reaper.png" id="a"]
-[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="damage_effect"]
-[ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="stat_mod_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e_base"]
+[ext_resource type="Script" path="res://scripts/data/effects/remove_block_effect.gd" id="x0"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="x1"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="card"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/void_reaper.png" id="art"]
 
 [sub_resource type="Resource" id="E0"]
-script = ExtResource("damage_effect")
-amount = 41
-per_level = 41
+script = ExtResource("x0")
 target = 2
-strip_block = true
 
-[sub_resource type="Resource" id="Terms_1"]
-script = ExtResource("terms_apply_status_effect")
-status = 10
-turns = 2.0
-turns_per_level = 0.2
+[sub_resource type="Resource" id="E1"]
+script = ExtResource("x1")
+amount = 30
+hits = 1
+per_level = 14
 target = 2
 
 [resource]
-script = ExtResource("c")
+script = ExtResource("card")
 id = &"void_reaper"
 display_name = "Void Reaper"
-element = 4
-combo_type = 2
-rarity = 4
 unlocked_by_default = false
 unlock_cost_gems = 50
+flavor_text = "Swings a dark-energy scythe that cuts away every Block."
+element = 4
+combo_type = 2
+rarity = 0
 cost = 2
-art = ExtResource("a")
-flavor_text = "Swings a dark-energy scythe that ignores Block and makes the target take more damage."
+art = ExtResource("art")
 spell_group = 1
-effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("Terms_1")])
-aim_radius = 0.9
-aim_shape = 1
+effects = Array[ExtResource("e_base")]([SubResource("E0"), SubResource("E1")])
+aim_shape = 0
+aim_radius = 2.3

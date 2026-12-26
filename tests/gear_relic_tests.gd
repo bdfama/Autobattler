@@ -96,7 +96,7 @@ func _test_stats() -> void:
 	var plain := _hero("")
 	t.check(_hero("arcane_mind").skill_magic == plain.skill_magic + 20, "Arcane Mind: 10 MAGIC per hero level")
 	var reckless := _off_zone("reckless_blood")
-	t.check(reckless.attack == _off_zone("").attack + 28 and reckless.mod_of("hurt") == 6.0, "Reckless Blood: ATTACK and hurt per hero level")
+	t.check(reckless.attack == _off_zone("").attack + 16 and reckless.mod_of("hurt") == 6.0, "Reckless Blood: ATTACK and hurt per hero level")
 	t.check(_hero("glass_heart").skill_magic == plain.skill_magic * 2 and _hero("glass_heart").max_hp == plain.max_hp / 2, "Glass Heart")
 	var stone := _hero("duality_stone")
 	t.check(stone.attack == plain.attack + plain.skill_magic and stone.skill_magic == stone.attack, "Duality Stone")

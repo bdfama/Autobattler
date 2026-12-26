@@ -1,23 +1,27 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_eff"]
-[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="2_card"]
-[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="damage_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e_base"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="x0"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="card"]
 [ext_resource type="Texture2D" path="res://art/cards/spells/strike.png" id="art"]
 
-[sub_resource type="Resource" id="Effect_0"]
-script = ExtResource("damage_effect")
-amount = 22
-per_level = 12
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("x0")
+amount = 20
+hits = 1
+per_level = 9
+target = 0
 
 [resource]
-script = ExtResource("2_card")
+script = ExtResource("card")
 id = &"strike"
 display_name = "Strike"
+for_class = &"warrior"
+flavor_text = "The first thing David ever learned. It still works."
 element = 0
 combo_type = 1
+rarity = 0
+cost = 1
 art = ExtResource("art")
-effects = Array[ExtResource("1_eff")]([SubResource("Effect_0")])
-for_class = &"warrior"
 spell_group = 1
-flavor_text = "The first thing David ever learned. It still works."
+effects = Array[ExtResource("e_base")]([SubResource("E0")])

@@ -284,7 +284,7 @@ func _cast_stoke(core: FusionRules, sim: BattleSim, made: Dictionary) -> void:
 		return
 	_show(core, sim, made, [foe])
 	if foe.get_status(BattleUnit.Status.BURN) > 0:
-		sim.add_status(foe, BattleUnit.Status.BURN, foe.get_status(BattleUnit.Status.BURN))
+		StatusRules.double_burn(sim, foe, foe.get_status(BattleUnit.Status.BURN))
 
 
 func _cast_pyroclast(core: FusionRules, sim: BattleSim, made: Dictionary) -> void:
@@ -343,7 +343,7 @@ func _cast_overdrive(core: FusionRules, sim: BattleSim, made: Dictionary) -> Arr
 	if foe == null:
 		return []
 	_show(core, sim, made, [foe])
-	_pay_hp(sim, unit, made["data"].value("cost"), "Overdrive")
+	_pay_hp(sim, unit, made["data"].value("cost"), "Redline")
 	_attack_now(sim, unit, maxi(int(unit.hits_per_turn()), 1), foe)
 	return [foe]
 
@@ -625,7 +625,7 @@ func _cast_frost_shard(core: FusionRules, sim: BattleSim, made: Dictionary) -> A
 
 
 func _cast_holy_ray(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array[BattleUnit]:
-	return _bolt(core, sim, made, BattleUnit.Status.SHOCK, 1)
+	return _bolt(core, sim, made, BattleUnit.Status.BLIND, 1)
 
 
 func _cast_shadow_bolt(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array[BattleUnit]:
@@ -648,7 +648,7 @@ func _cast_night_kiss(core: FusionRules, sim: BattleSim, made: Dictionary) -> Ar
 	if foe == null:
 		return []
 	_show(core, sim, made, [foe])
-	sim.add_status(foe, BattleUnit.Status.POISON, _amount(made, "poison_power"))
+	sim.add_status(foe, BattleUnit.Status.POISON, int(made["data"].value("poison")))
 	sim.add_status(foe, BattleUnit.Status.WEAK, int(made["data"].value("weak")))
 	return [foe]
 
@@ -658,9 +658,8 @@ func _cast_wither(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array[
 	if foe == null:
 		return []
 	_show(core, sim, made, [foe])
-	var poison := foe.get_status(BattleUnit.Status.POISON)
-	if poison > 0:
-		core._dual(sim, made, [foe] as Array[BattleUnit], roundi(poison * made["data"].value("times")), false)
+	var amount := _amount(made, "damage_power") * (2 if StatusRules.is_poisoned(foe) else 1)
+	core._dual(sim, made, [foe] as Array[BattleUnit], amount, false)
 	return [foe]
 
 
@@ -1034,8 +1033,9 @@ func _cast_sanctuary(core: FusionRules, sim: BattleSim, made: Dictionary) -> voi
 func _cast_purify(core: FusionRules, sim: BattleSim, made: Dictionary) -> void:
 	_show(core, sim, made, _team(sim))
 	for hero in _team(sim):
-		var gone := BattleSim.DEBUFF_STATUSES.filter(func(s: int) -> bool: return hero.get_status(s as BattleUnit.Status) > 0).size() \
-			+ int(hero.stun_ticks > 0)
+		var gone := int(hero.stun_ticks > 0)
+		for status: BattleUnit.Status in BattleSim.DEBUFF_STATUSES:
+			gone += int(status != BattleUnit.Status.POISON and hero.get_status(status) > 0)
 		sim.cleanse(hero)
 		if gone > 0:
 			sim.heal(hero, _amount(made, "heal_power") * gone, made["unit"])
@@ -1063,14 +1063,18 @@ func ignite(sim: BattleSim, cells: Array[Vector2i], unit: BattleUnit) -> void:
 
 
 func _burn_ground(sim: BattleSim) -> void:
-	var burn := GROUND_BURN * (2 if sim.relic_rules != null and sim.relic_rules.has(&"hellmouth") else 1)
+	var doubled := sim.relic_rules != null and sim.relic_rules.has(&"hellmouth")
 	for foe in _foes(sim):
 		if _ground.has(foe.cell) and not sim.finished:
 			var previous := [sim._caster, sim._source]
 			sim._caster = _ground[foe.cell]["unit"]
 			sim._source = {}
 			ground_burns = true
-			sim.add_status(foe, BattleUnit.Status.BURN, burn)
+			if doubled: # Hellmouth's second half never takes Burn above the cap.
+				StatusRules.add_burn_capped(sim, foe, GROUND_BURN * 2,
+					maxi(BattleUnit.BURN_DOUBLE_CAP, foe.get_status(BattleUnit.Status.BURN) + GROUND_BURN))
+			else:
+				sim.add_status(foe, BattleUnit.Status.BURN, GROUND_BURN)
 			ground_burns = false
 			sim._caster = previous[0]
 			sim._source = previous[1]

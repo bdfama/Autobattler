@@ -359,6 +359,8 @@ func _area_words() -> String:
 			return "in the row"
 		CardData.AimShape.COLUMN:
 			return "in the column"
+		CardData.AimShape.CROSS:
+			return "in the cross"
 		CardData.AimShape.CONE:
 			return "in the cone"
 	return "in the circle"
@@ -512,7 +514,7 @@ func _mark(units: Array[BattleUnit]) -> void:
 	for id: String in _tokens:
 		(_tokens[id] as UnitToken).set_aimed(ids.has(id), tint)
 	_you_bar.set_highlight(ids.has(sim.commander.id) or _picks().has(sim.commander)
-		or (card != null and DavidHeal.can(sim, card)))
+		or (card != null and _aimed() and DavidTarget.can(sim, card)))
 
 
 ## True if the card or skill goes on one unit instead of on the field.
@@ -542,10 +544,10 @@ func _tile_target(point: Vector2) -> BattleUnit:
 	return unit if unit != null and tile_valid(unit) else null
 
 
-## A heal for one hero with an area, held over your figure or plate: it can go on You (DavidHeal).
+## A heal for one hero with an area, held over your figure or plate: it can go on You (DavidTarget).
 ## Click-picked heals have You among _picks() already.
 func _on_david(point: Vector2) -> bool:
-	return card != null and _aimed() and _you_bar.covers(point) and DavidHeal.can(sim, card)
+	return card != null and _aimed() and _you_bar.covers(point) and DavidTarget.can(sim, card)
 
 
 ## A clicked card without an area or target can be played on your figure or plate as well.

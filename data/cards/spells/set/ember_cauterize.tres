@@ -1,32 +1,40 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
-[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
-[ext_resource type="Texture2D" path="res://art/cards/spells/ember_cauterize.png" id="a"]
-[ext_resource type="Script" path="res://scripts/data/effects/cleanse_effect.gd" id="cleanse_effect"]
-[ext_resource type="Script" path="res://scripts/data/effects/heal_effect.gd" id="heal_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e_base"]
+[ext_resource type="Script" path="res://scripts/data/effects/cleanse_effect.gd" id="x0"]
+[ext_resource type="Script" path="res://scripts/data/effects/heal_effect.gd" id="x1"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="x2"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="card"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/ember_cauterize.png" id="art"]
 
 [sub_resource type="Resource" id="E0"]
-script = ExtResource("cleanse_effect")
+script = ExtResource("x0")
 count = 0
+per_level = 0
 target = 10
-only = Array[int]([0, 1])
 
 [sub_resource type="Resource" id="E1"]
-script = ExtResource("heal_effect")
-amount = 44
-per_level = 14
+script = ExtResource("x1")
+amount = 10.0
+per_level = 5.0
+target = 10
+
+[sub_resource type="Resource" id="E2"]
+script = ExtResource("x2")
+status = 0
+stacks = 5
+per_level = 1
 target = 10
 
 [resource]
-script = ExtResource("c")
+script = ExtResource("card")
 id = &"ember_cauterize"
 display_name = "Ember Cauterize"
+flavor_text = "Burns away Poison/Bleed and restores HP."
 element = 3
+combo_type = 0
 rarity = 2
 cost = 1
-art = ExtResource("a")
-flavor_text = "Burns away Poison/Bleed and restores HP."
+art = ExtResource("art")
 spell_group = 2
-effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1")])
-aim_radius = 0.8
+effects = Array[ExtResource("e_base")]([SubResource("E0"), SubResource("E1"), SubResource("E2")])
