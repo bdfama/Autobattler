@@ -309,7 +309,10 @@ static func swap_boss(run: Node) -> bool:
 		if node.type == MapNode.Type.BOSS:
 			var boss := CardDB.final_boss_encounter(new_id)
 			node.encounter = EternalPattern.with_boss(node.encounter, boss) if run.is_eternal() else boss
-			RunPassives.draw(run, node)
+			if run.is_eternal():
+				EternalPattern.draw_passives(run, node)
+			else:
+				RunPassives.draw(run, node)
 	roll_bans(run)
 	run.changed.emit()
 	return true

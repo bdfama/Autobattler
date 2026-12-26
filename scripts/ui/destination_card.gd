@@ -95,6 +95,7 @@ func _fit() -> void:
 			_to_tooltip.bind("OpeningTrick/*/Text")])
 	if elites:
 		steps.append_array([_to_tooltip.bind("Hunters"), _to_tooltip.bind("Enemies")])
+	steps.append(_to_tooltip.bind("ElitePassives")) # The tooltip always has them with their texts.
 	for step in steps:
 		# Not column.size: a Control grows to its minimum size on its own.
 		if column.get_combined_minimum_size().y <= room():
@@ -228,9 +229,9 @@ func _add_elite_passives(column: VBoxContainer) -> void:
 	list.add_theme_constant_override("separation", 0)
 	list.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for key: String in ["opening", "main"]:
-		if key == "main" and node.type == MapNode.Type.BOSS:
-			continue
 		for found in PassiveLines.of_round(node, key):
+			if key == "main" and node.type == MapNode.Type.BOSS and not found["elite"]:
+				continue
 			var line := _line("%s: %s" % [found["unit"].display_name, PassiveLines.names(found["rows"])], 15, ThreatPanel.TRICK_INK)
 			line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			line.custom_minimum_size.x = INNER

@@ -67,8 +67,7 @@ func _test_counts() -> void:
 					if not _fits(node, part[0], encounter, wanted):
 						bad.append([p_seed, world, node.index, part[0]])
 			state.start_next_act()
-		if state.map.any(func(node: MapNode) -> bool: return not node.passives.is_empty()):
-			bad.append([p_seed, "eternal"])
+		# Eternal fills its own (EternalPattern, eternal_run_tests.gd).
 	t.check(bad.is_empty(), "passives: counts per node: %s" % [bad])
 
 

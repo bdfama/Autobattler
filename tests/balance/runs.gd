@@ -597,6 +597,14 @@ func go():
 		for id in OS.get_environment("CARDS").split(",", false): run.acquire(db.get_card(StringName(id)))
 		take_picks()
 		while run.active and run.act <= (int(OS.get_environment("MAXACT")) if OS.has_environment("MAXACT") else run.rules.worlds_per_run):
+			if run.is_eternal() and run.current_node < 0 and run.act == run.rules.worlds_per_run + 1 and OS.get_environment("FULL") == "1":
+				var levels = load("res://scripts/autoload/run_levels.gd")
+				for h in run.heroes(): # Everyone at the top, the choices of each level made.
+					while h.level < levels.card_cap(run, h): levels.level_hero(run, h); level_ups()
+				if OS.has_environment("RELICS"): # That many, the last ones out or random ones in.
+					while run.relics.size() > int(OS.get_environment("RELICS")): run.relics.pop_back()
+					for r in run.random_relics(int(OS.get_environment("RELICS")) - run.relics.size()): run.add_relic(r)
+				print("FULL heroes %d relics %d items %d" % [run.heroes().size(), run.relics.size(), run.bag().size() + run.heroes().reduce(func(a, h): return a + h.items.size(), 0)])
 			var opts: Array = run.available_nodes()
 			var hurt := 0.0
 			for h in run.heroes(): hurt += h.wound
@@ -619,6 +627,7 @@ func go():
 			take_picks()
 			level_ups()
 		if plan != null: plan.report(run_seed)
+		if run.is_eternal(): print("ETERNAL ", run.eternal_score() + 1) # The fight it fell in.
 		reached.append(run.total_floor()); gold.append(run.gold)
 		cleared += int(run.act > run.rules.worlds_per_run)
 		if OS.get_environment("RUNLOG") == "1": print_run()

@@ -169,6 +169,7 @@ func _initialize() -> void:
 	if _mine(): await load("res://tests/detonate_say_tests.gd").new(self).run() # detonate_say: HaloWisp on a Detonate
 	if _mine(): load("res://tests/surge_tests.gd").new(self).run() # surge: element surges
 	if _mine(): await load("res://tests/round_ui_tests.gd").new(self).run() # round_ui: banner, peek, both rounds
+	if _mine(): await load("res://tests/eternal_panel_ui_tests.gd").new(self).run() # eternal_panel_ui: panels stay clear of the bench and buttons
 	if _mine(): await load("res://tests/surge_ui_tests.gd").new(self).run() # surge_ui: banner, pictures, glow
 	if _mine(): await _with_templates(func() -> void: await preload("res://tests/pick_tests.gd").new(self).run())
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/mage_battle_tests.gd").new(self).run())
