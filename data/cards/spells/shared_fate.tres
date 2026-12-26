@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/symbiotic_tether.png" id="a"]
+[ext_resource type="Script" path="res://scripts/data/effects/legend_effect.gd" id="l"]
+
+[sub_resource type="Resource" id="Legend"]
+script = ExtResource("l")
+kind = 5
+
+[resource]
+script = ExtResource("c")
+id = &"shared_fate"
+display_name = "Shared Fate"
+element = 1
+combo_type = 1
+rarity = 3
+cost = 2
+art = ExtResource("a")
+flavor_text = "What is yours is his."
+effects = Array[ExtResource("e")]([SubResource("Legend")])
+fixed_level = true
+for_class = &"warrior"

@@ -57,7 +57,7 @@ static func of_hero_skill(unit: UnitData, index: int, level: int) -> Array[Dicti
 		var text := "+%d%%" % amount if buff == HeroSkill.Buff.CRIT else "+%d" % amount
 		parts.append(_part(BUFF_ICONS[buff], text, RulesText.BLOCK if buff == HeroSkill.Buff.BLOCK else RulesText.VALUE,
 			"" if own else support))
-	if skill.has("cleanse") and status != HeroSkill.NO_STATUS and status != BattleUnit.Status.POISON:
+	if skill.has("cleanse") and status != HeroSkill.NO_STATUS:
 		parts.append(_part("", "no %s" % BattleUnit.STATUS_NAMES[status], RulesText.HEAL))
 	return parts
 
