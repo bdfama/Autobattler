@@ -104,15 +104,17 @@ func _test_fallen() -> void:
 	t.check(line != null and line.text == words, "a line over the place says what felled the hero")
 	t.check(_screen._log.get_parsed_text().contains(words), "the log has the same words")
 	var shows: Control = _screen.find_child("Fallen", true, false)
-	var chip := func() -> Node: return shows.find_child("Chip_%s" % _hero.id, true, false)
-	t.check(chip.call() != null, "a chip appears")
+	var said := func() -> String: return shows.words(_hero.id)
+	_screen._process(0.0)
+	var tile: Control = _screen._panels.allies.tile_of(_hero.id)
+	t.check(said.call() == words and tile != null and tile.fallen == words, "its tile stays and says it too")
 	_sim.turn += 1
 	_sim.planning = true
 	shows.sync()
-	t.check(chip.call() != null, "it stays through the next planning")
+	t.check(said.call() != "", "it stays through the next planning")
 	_sim.planning = false
 	shows.sync()
-	t.check(chip.call() == null, "and goes when that turn is fought")
+	t.check(said.call() == "", "and goes when that turn is fought")
 	var event := {"type": "died", "unit": "x", "by": "", "cause": "Ember"}
 	t.check(shows.line_of(event) == "Killed by Ember", "without a killer it names the cause")
 	_close()

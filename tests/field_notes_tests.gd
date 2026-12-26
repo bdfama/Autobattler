@@ -1,7 +1,6 @@
 extends RefCounted
 ## Davy's notes on the battle field: charge blocks, statuses as icons on the You bar, zone
-## names only while a hero moves, the rail below the boss rule and as a target, and the hover
-## outline. Part of tests/run_tests.gd. UI scripts need the autoloads, so they are loaded here.
+## names only while a hero moves, and the hover outline. Part of tests/run_tests.gd. UI scripts need the autoloads, so they are loaded here.
 
 var t ## The test run: check(), card() and the battle screen helpers.
 var _screen: Control
@@ -19,8 +18,6 @@ func run() -> void:
 	await _test_token_bars()
 	await _test_you_statuses()
 	await _test_zone_names()
-	await _test_boss_rail()
-	await _test_rail_targets()
 	await _test_hover()
 	t.lib.rules.recipes_enabled = recipes
 
@@ -43,24 +40,6 @@ func _fight(count: int) -> void:
 	for unit: BattleUnit in _screen.sim.units:
 		unit.max_hp = 100000
 		unit.hp = 100000
-
-
-## The same fight against the boss of the world.
-func _boss_fight(count: int) -> void:
-	await _prepare(count)
-	_screen.free()
-	var run: Node = t.root.get_node("RunState")
-	for id: int in run.map.size():
-		if run.map[id].type == MapNode.Type.BOSS:
-			run.current_node = id
-			run.map[id].opening = null # One round: the boss rule shows from the start.
-			break
-	run.act = 6 # Room for the whole team.
-	_screen = load("res://scenes/screens/battle.tscn").instantiate()
-	t.root.add_child(_screen)
-	await t.process_frame
-	_screen.set_process(false)
-	_screen._start_fight()
 
 
 func _close() -> void:
@@ -149,72 +128,6 @@ func _test_zone_names() -> void:
 	_close()
 
 
-func _test_boss_rail() -> void:
-	await _boss_fight(7)
-	var rail = _screen._rail
-	var panel = _screen._boss_rule
-	t.check(panel != null and rail.units.size() == 7, "a boss fight with seven heroes")
-	_screen._threat._place_side_panels()
-	var check := func(label: String) -> void:
-		var clear: bool = rail.units.all(func(u: BattleUnit) -> bool:
-			var rect: Rect2 = rail.tile_of(u).get_global_rect()
-			return rect.position.y >= panel.bottom() and rect.end.y <= 414.0 and rect.end.x <= 1280.0 \
-				and not rect.intersects(_screen._stats.get_global_rect()))
-		t.check(clear, "%s: the rail is below the boss rule, above the slot and beside the monitor" % label)
-	_screen._stats.visible = true
-	check.call("text")
-	panel.show_status({"id": &"dizzying_dust", "count": 2, "cards": 7, "elements": []})
-	_screen._threat._place_side_panels()
-	check.call("state")
-	var others: Array[BattleUnit] = []
-	others.assign(range(5).map(func(i: int) -> BattleUnit:
-		var unit := BattleUnit.new()
-		unit.id = "extra%d" % i
-		unit.data = _screen.sim.units[0].data
-		return unit))
-	rail.refresh(_screen.sim, _screen._rail_rows, false, others)
-	_screen._threat._place_side_panels()
-	check.call("twelve tiles")
-	t.check(rail.size.x > 130.0, "in two columns")
-	_close()
-
-
-func _test_rail_targets() -> void:
-	await _fight(3)
-	var sim: BattleSim = _screen.sim
-	var rail = _screen._rail
-	var aim = _screen._aim
-	var hero: BattleUnit = sim.units[1]
-	hero.max_mana = 0 # No active skill, so no row of its own.
-	hero.hp = 10
-	_screen.hand.clear()
-	_screen.energy = 10
-	_screen.hand.append(CardInstance.new(t.card("genesis_flood")))
-	_screen.hand.append(CardInstance.new(t.card("fireball")))
-	_screen._refresh_hand()
-	t.check(rail.tile_of(hero) == null, "no tile without a skill")
-	aim.start(_screen.hand[0], false)
-	var tile: Control = rail.tile_of(hero)
-	t.check(tile != null and aim.tile_valid(hero) and tile.aim_state == 1, "while aiming a heal every hero has a glowing tile")
-	var at := tile.get_global_rect().get_center()
-	aim.handle(t._motion(at))
-	t.check(aim.focus() == hero or aim.aim_spot() == Vector2(hero.cell), "the pointer on the tile aims at the hero")
-	t.check(_screen._tokens[hero.id].get("_aimed"), "with its mark on the field")
-	aim.handle(t._button(at, true))
-	aim.handle(t._button(at, false))
-	t.check(not aim.active() and _screen.hand.size() == 1 and hero.hp > 10, "a click on the tile casts on the hero")
-	t.check(rail.tile_of(hero) == null, "and the plain tile leaves")
-	aim.start(_screen.hand[0], false)
-	t.check(rail.units.all(func(u: BattleUnit) -> bool: return rail.tile_of(u).aim_state == -1), "for an attack the hero tiles are dim")
-	at = rail.tile_of(hero).get_global_rect().get_center()
-	aim.handle(t._button(at, true))
-	aim.handle(t._button(at, false))
-	t.check(aim.active() and _screen.hand.size() == 1, "and a click there casts nothing")
-	aim.cancel()
-	t.check(rail.units.all(func(u: BattleUnit) -> bool: return rail.tile_of(u).aim_state == 0), "nothing marked afterwards")
-	_close()
-
-
 func _test_hover() -> void:
 	await _fight(2)
 	var sim: BattleSim = _screen.sim
@@ -225,9 +138,9 @@ func _test_hover() -> void:
 	var target: Dictionary = _screen._look.hover_target(cell)
 	t.check(target.get("token") == token and _screen._look.hover_target(token).get("token") == token, "the cell and the body name the unit a click opens")
 	_screen._look.light(target)
-	t.check(token.is_hovered() and _screen._rail.tile_of(hero).is_hovered(), "token and rail tile light up together")
+	t.check(token.is_hovered() and _screen._panels.allies.tile_of(hero.id).is_hovered(), "token and hero tile light up together")
 	_screen._look.light(_screen._look.hover_target(_screen._tokens[foe.id]))
-	t.check(_screen._tokens[foe.id].is_hovered() and not token.is_hovered() and not _screen._rail.tile_of(hero).is_hovered(),
+	t.check(_screen._tokens[foe.id].is_hovered() and not token.is_hovered() and not _screen._panels.allies.tile_of(hero.id).is_hovered(),
 			"one unit at a time")
 	_screen._look.light(_screen._look.hover_target(_screen._portrait))
 	t.check(_screen._you_bar.is_hovered() and _screen._portrait.is_hovered() and not _screen._tokens[foe.id].is_hovered(),
@@ -238,12 +151,7 @@ func _test_hover() -> void:
 	_screen._fx_hold = true
 	t.check(_screen._look.hover_target(_screen._tokens[foe.id]).is_empty(), "no light when a click does nothing")
 	_screen._fx_hold = false
-	t.check(_screen._look.hover_target(_screen._rail.tile_of(hero)).is_empty(), "a charging tile does nothing on a click")
-	sim.gain_mana(hero, 1000)
-	_screen._play._apply_events(sim.take_events())
-	t.step(sim)
-	_screen._after_events()
-	t.check(_screen._look.hover_target(_screen._rail.tile_of(hero)).get("unit") == hero, "a ready one does")
+	t.check(_screen._look.hover_target(_screen._panels.allies.tile_of(hero.id)).get("unit") == hero, "a hero tile opens its hero")
 	_close()
 	await _prepare(2)
 	var placed: Control = _screen._board.token_on(Vector2i(0, 6))

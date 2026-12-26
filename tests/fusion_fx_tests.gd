@@ -163,6 +163,8 @@ func _test_spirit_token() -> void:
 	sim.take_events()
 	sim.fusion_rules = FusionRules.new() # Only there with a merged hero.
 	var spirit: BattleUnit = sim.fusion_rules.summon(sim, "Spirit", CardData.Element.EARTH, Vector2(3, 5), 30, 5)
+	# The forecast plays the turn, so it can attack: it needs an owner like every real summon.
+	spirit.flags["cast"] = {"unit": sim.units[0], "magic": false, "source": FightSources.source(&"spell", &"test", "Test", sim.units[0])}
 	var id := spirit.id
 	var early: Array[Dictionary] = [{"type": "move", "unit": id, "cell": spirit.cell}, {"type": "attack", "unit": id, "target": id},
 		{"type": "damage", "source": id, "target": id, "amount": 1, "hp": 29}, {"type": "died", "unit": id}]

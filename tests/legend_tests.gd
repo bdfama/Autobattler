@@ -21,6 +21,7 @@ func run() -> void:
 	_test_deja_vu()
 	_test_prism_night()
 	_test_army()
+	_test_texts()
 	_test_reckoning()
 	_test_shared_fate()
 	_test_shared_bot()
@@ -75,7 +76,7 @@ func _test_stolen_hour() -> void:
 	var mana := foe.mana
 	sim._take_events()
 	var card := _card(LegendEffect.Kind.STOLEN_HOUR)
-	t.check(card.data.effects[0].describe(0).ends_with("The enemies miss their turn."), "Stolen Hour text")
+	t.check(card.data.effects[0].describe(0).ends_with("The enemies miss their turn"), "Stolen Hour text")
 	t.check(sim.play_spell(card), "Stolen Hour is played")
 	var events := sim.take_events()
 	t.check(events.filter(func(e: Dictionary) -> bool: return e["type"] == "end_turn_request").size() == 1, "it asks to end the turn")
@@ -170,6 +171,12 @@ func _test_prism_night() -> void:
 	t.check(sim.legends.prism.active(sim) and mult.prism, "and the next turn")
 	_run_turn(sim)
 	t.check(not sim.legends.prism.active(sim) and not mult.prism, "then over")
+
+
+func _test_texts() -> void:
+	for id: StringName in [&"stolen_hour", &"deja_vu", &"prism_night", &"army_of_the_fallen", &"reckoning", &"shared_fate"]:
+		var text: String = t.lib.cards[id].build_description(1)
+		t.check(not text.contains("..") and text.ends_with("."), "%s ends with one period: %s" % [id, text])
 
 
 func _test_army() -> void:

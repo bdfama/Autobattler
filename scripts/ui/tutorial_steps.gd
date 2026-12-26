@@ -192,7 +192,7 @@ static func _fight() -> Array[Dictionary]:
 			"avoid": func(s: Node) -> Array: return [_field(), HEADER, s.get("_foe_list"), s.get("_mult_view")] + _cards_of(s),
 			"options": func(s: Node) -> Array: return _cards_of(s) + [HEADER]},
 		{"id": &"f_plans", "on": ["battle"], "title": "Enemy plans",
-			"text": func(_s: Node) -> String: return "The list at the left and the icons over the enemies show what they will do this turn. An enemy tagged %s goes for you. At 0 HP your run is over. Click an enemy to read it." % PlayerClassData.you_name(),
+			"text": func(_s: Node) -> String: return "The list and the icons show what enemies do this turn. %s tag: it goes for you. The tag on a hero is what it loses. At 0 HP your run is over. Click an enemy to read it." % PlayerClassData.you_name(),
 			"when": func(s: Node) -> bool: return _planning(s),
 			"target": func(s: Node) -> Array: return _enemies(s)},
 		{"id": &"f_recipe", "on": ["battle"], "title": "Recipes", "do": true,

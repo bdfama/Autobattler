@@ -26,7 +26,7 @@ func run() -> void:
 	t.lib.rules.recipes_enabled = true
 	await _test_recipe_slot()
 	await _test_card_zoom()
-	await _test_rail_hand_rail()
+	await _test_tile_hand_tile()
 	await _test_outcomes_and_strips()
 	await _test_range_states()
 	await _test_player_skills_and_jump()
@@ -408,19 +408,19 @@ func _test_curses() -> void:
 	await _close()
 
 
-func _test_rail_hand_rail() -> void:
+func _test_tile_hand_tile() -> void:
 	await _open({Vector2i(3, 6): CardInstance.new(t.card("aegis_01"), 2), Vector2i(2, 6): CardInstance.new(t.card("aegis_01"), 2)})
 	_give([])
 	var sim: BattleSim = _screen.sim
-	var rail = _screen._rail
+	var rail = _screen._panels.allies
 	var view = _screen._hand_view
 	var first: BattleUnit = sim.units[0]
 	var second: BattleUnit = sim.units[1]
 	sim.add_mana(first, first.max_mana / 2)
 	_apply()
-	var tile = rail.tile_of(first)
-	t.check(tile != null and tile.name == "Rail_%s" % first.id and not tile.in_hand
-			and tile.time_text() in ["1 turn", "2 turns"] and tile.blocks >= 1, "a charging tile says how many turns")
+	var tile = rail.tile_of(first.id)
+	t.check(tile != null and tile.name == "Ally_%s" % first.id and not tile.in_hand
+			and tile.time_text() in ["1 turn", "2 turns"], "a charging tile says how many turns")
 	t.check(view.cards().is_empty(), "nothing in the hand yet")
 	sim.gain_mana(first, 1000)
 	_apply()
@@ -438,7 +438,7 @@ func _test_rail_hand_rail() -> void:
 	_screen._aim.cancel()
 	t.check(_screen.cast_skill(second), "play it")
 	t.check(view.cards().size() == 1 and view.cards()[0].unit == first and view.cards()[0].count == 1
-			and not rail.tile_of(second).in_hand, "the tile charges again")
+			and not rail.tile_of(second.id).in_hand, "the tile charges again")
 	_key(KEY_1)
 	t.check(_screen._aim.skill == first, "key 1 aims the skill")
 	var best := sim.best_skill_aim(first)
@@ -709,9 +709,9 @@ func _test_queued_skill() -> void:
 	t.check(_screen.cast_skill(hero), "play the skill")
 	_screen._show_turn()
 	var token = _screen._tokens[hero.id]
-	var tile = _screen._rail.tile_of(hero)
+	var tile = _screen._panels.allies.tile_of(hero.id)
 	var area: Node = _screen._board.find_child("QueuedArea", true, false)
-	t.check(sim.is_queued(hero) and token.is_marked_queued() and tile.queued and tile.time_text() == "After\nEnd turn", "a played skill is marked on the hero and the rail")
+	t.check(sim.is_queued(hero) and token.is_marked_queued() and tile.queued and tile.time_text() == "After End turn", "a played skill is marked on the hero and its tile")
 	t.check(sim.skill_aim(hero).is_empty() or (area != null and area.visible), "its area stays softly visible")
 	_screen.end_turn()
 	for i in 30:
@@ -945,7 +945,7 @@ func _test_card_zoom() -> void:
 			and _text_of(zoom).contains("Ready "), "a skill card large, with caster and turns: %s" % _text_of(zoom))
 	_shut(zoom, MOUSE_BUTTON_LEFT)
 	t.check(not zooms.is_open(), "a click closes it")
-	var rail_tile = _screen._rail.tile_of(unit)
+	var rail_tile = _screen._panels.allies.tile_of(unit.id)
 	var press: InputEventMouseButton = t._button(rail_tile.get_global_rect().get_center(), true)
 	press.button_index = MOUSE_BUTTON_RIGHT
 	for tile: Control in [rail_tile, _screen._player_tiles.get_node("PlayerSkill_0")]:

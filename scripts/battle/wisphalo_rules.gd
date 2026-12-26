@@ -78,7 +78,6 @@ func strike(sim: BattleSim) -> void:
 			continue
 		if yours and (spared or blessed):
 			continue
-		DeathRules.note_blow(unit, null, CAUSE)
 		if unit.is_boss:
 			sim._drop_hp(unit, _share(unit, amount * BOSS_SHARE))
 		elif last:
@@ -89,6 +88,7 @@ func strike(sim: BattleSim) -> void:
 			sim._cheat_death(unit)
 		hit.append(unit)
 		lost[unit] = maxi(before - unit.hp, 0)
+		DeathRules.note_blow(unit, null, CAUSE, lost[unit])
 		unit.stats["taken"] += lost[unit]
 	ending = amount
 	if not sim._enemies_left() and (sim.round_rules == null or not sim.round_rules.pending()):

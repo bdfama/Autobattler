@@ -33,8 +33,8 @@ var can_play_skill: Callable
 var can_play: Callable
 ## True where the UI lies over the board: func(point) -> bool.
 var covered: Callable
-## Its tiles count as the hero itself while aiming.
-var rail: ChargeRail
+## Your heroes' tiles: they count as the hero itself while aiming.
+var allies: AllyList
 ## The enemy list: its tiles count as the enemy while aiming.
 var foes: EnemyList
 ## Your own skills lie over your plate: a press on them is theirs.
@@ -548,7 +548,7 @@ func _picks() -> Array[BattleUnit]:
 	return sim.skill_picks(skill) if skill != null else sim.card_picks(card)
 
 
-## Whether the card or skill being aimed can be cast through the rail tile of `unit`.
+## Whether the card or skill being aimed can be cast through the tile of `unit`.
 func tile_valid(unit: BattleUnit) -> bool:
 	if not active() or unit == null or not unit.is_alive():
 		return false
@@ -563,9 +563,11 @@ func tile_valid(unit: BattleUnit) -> bool:
 	return not _targets(Vector2(unit.cell), unit).is_empty()
 
 
-## The unit of the rail or enemy tile at `point`, or null.
+## The unit of the hero or enemy tile at `point`, or null.
 func _listed(point: Vector2) -> BattleUnit:
-	var unit := rail.unit_at(point) if rail != null else null
+	if _hand.covers(point): # A card flying from its tile is still the card.
+		return null
+	var unit := allies.unit_at(point) if allies != null else null
 	return unit if unit != null or foes == null else foes.unit_at(point)
 
 

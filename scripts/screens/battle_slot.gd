@@ -28,6 +28,7 @@ func _add_slot() -> void:
 	screen._slot.brew_requested.connect(brew_slot)
 	screen.add_child(screen._slot)
 	screen.move_child(screen._slot, screen._hand_view.get_index()) # The hand lies over it.
+	screen._panels.add_slot(screen._slot)
 
 
 ## The slot takes cards during your whole turn.
