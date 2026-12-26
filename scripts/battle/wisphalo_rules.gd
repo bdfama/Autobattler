@@ -102,7 +102,7 @@ func strike(sim: BattleSim) -> void:
 			continue
 		unit.flags.erase("wake")
 		if unit.flags.has("taken"):
-			sim.fusion_rules.give_back(sim, unit)
+			sim.wisp_cards.summons(sim).give_back(sim, unit)
 		sim._on_died(unit)
 	ending = 0
 	var won := not sim._enemies_left() and (sim.round_rules == null or not sim.round_rules.pending())

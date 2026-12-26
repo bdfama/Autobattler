@@ -229,6 +229,10 @@ func _click(pressed: bool) -> void:
 	if pressed and tile != null and tile != skill and not tile_valid(tile) and not can_play_skill.call(tile):
 		get_viewport().set_input_as_handled()
 		return
+	if pressed and _wrong_mob(_point):
+		get_viewport().set_input_as_handled()
+		refused.emit("Only a mob: no Elite, no boss.")
+		return
 	var usable := _focus_at(_point) != null if _wants_target() else _on_field(_point) or _on_david(_point) or _plain_on_you(_point)
 	if pressed:
 		if usable:
@@ -255,7 +259,10 @@ func _drop() -> void:
 	if _wants_target():
 		focus = _focus_at(_point)
 		if focus == null:
+			var wrong := _wrong_mob(_point)
 			cancel()
+			if wrong:
+				refused.emit("Only a mob: no Elite, no boss.")
 			return
 	elif _on_david(_point):
 		cancel()
@@ -310,6 +317,8 @@ func hint() -> String:
 	var title: String = sim.next_cast(skill)["name"] if skill != null else card.data.display_name
 	if _wants_target():
 		var under := _focus_at(_point)
+		if under == null and _charms():
+			return "%s a mob to charm it: no Elite, no boss (right click: cancel)." % ("Release on" if _dragging else "Click")
 		if under != null:
 			return "%s to cast %s on %s." % [verb, title, "You" if under.is_commander else under.display_name]
 		return "%s %s to cast %s (%sright click: cancel)." % ["Release on" if _dragging else "Click", _pick_words(), title,
@@ -611,6 +620,19 @@ func _aim_at(point: Vector2) -> Vector2:
 	return BoardView.point_to_aim(_board.get_global_transform_with_canvas().affine_inverse() * point)
 
 
+## Sexy HaloWisp is being aimed: it takes only the mob that is clicked.
+func _charms() -> bool:
+	return card != null and WispCards.is_charm(card)
+
+
+## A charm held over an enemy that can't be picked: no other mob is taken instead.
+func _wrong_mob(point: Vector2) -> bool:
+	if not _charms() or covered.call(point):
+		return false
+	var under := _unit_at(point, sim.living(BattleSim.Team.ENEMY))
+	return under != null and not _picks().has(under)
+
+
 ## The unit a click here picks. Beside the units, but on the field, the nearest enemy.
 func _focus_at(point: Vector2) -> BattleUnit:
 	var picks := _picks()
@@ -624,6 +646,8 @@ func _focus_at(point: Vector2) -> BattleUnit:
 	var foes: Array[BattleUnit] = []
 	foes.assign(picks.filter(func(u: BattleUnit) -> bool: return u.team == BattleSim.Team.ENEMY))
 	picks.erase(sim.commander)
+	if _wrong_mob(point):
+		return null
 	var found := _unit_at(point, picks)
 	if found == null and not foes.is_empty() and _board.cell_at(point) != Vector2i(-1, -1):
 		found = sim._closest_to(foes, _aim_at(point))

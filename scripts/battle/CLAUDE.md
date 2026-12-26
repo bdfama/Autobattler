@@ -57,6 +57,8 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
 - Rules, one file each (`*_rules.gd`, e.g. `round_rules.gd`): `team_mult.gd`, recipe, ultimate, player_skill,
   round (two rounds), relic (+`element_relics`, `relic_points`), bond (+`bond_more`), boss (+`boss_skills`), ban, trick, linger, totem, perk, mark, wisphalo,
   gold, shield (+`world_growth`: enemy Thorns/Burn damage and card Shield x`card_power`), bench (`set_bench`, only before the first End turn), hero (+`hero_moves`), fusion (+`fusion_set`, `fusion_nature`, `fusion_mech`).
+- `wisp_cards.gd` (HaloWisp Legendaries, `sim.wisp_cards`, always there; effect `halowisp_effect.gd`; `summons(sim)` runs
+  summoned units also without `fusion_rules`).
 - `david_target.gd` (cards for one hero that wait for a click, David included).
 - `skill_lines.gd` (element line of a damaging SKILL), `skill_cards.gd` (a SKILL counts as a card, first cast only), `live_damage.gd`,
   `element_surges.gd` (one big effect per element, once per fight, David only; thresholds are never shown).

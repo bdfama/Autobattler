@@ -19,6 +19,8 @@
   3x3 1.6, "all" 3.7 (a whole side when aimed at its middle), row or column 0.9 = two lines.
 - Offers: `spell_offer_share`, `card_rarity_weights` and `known_spell_share` in `GameRules`. A low `known_spell_share` costs the Mage wins:
   spells you own then hardly level up. Measure spells with `tests/balance/spells.py`.
+- HaloWisp Legendaries (`HaloWispEffect`, rules in `scripts/battle/wisp_cards.gd`): Bridges with `fixed_level` (no level-ups,
+  no merges); `once_per_run` cards leave the deck when played. Their pool is every spell of the class (`RunMap.prepare_sim`).
 
 ## Card pattern of David (Davy, 26 Dec)
 - One clear thing per card, a named status instead of loose numbers, small round numbers. One target = you click it; otherwise a row, circle, cross or everybody.

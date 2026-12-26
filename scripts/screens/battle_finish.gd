@@ -35,6 +35,7 @@ func _fallen_heroes() -> Array[CardInstance]:
 
 func _end_battle(event: Dictionary) -> void:
 	screen.phase = BattleScreen.Phase.DONE
+	BattleWisp.of(screen).end_fight()
 	screen._aim.cancel()
 	screen._look.close_enemy()
 	screen._look._clear_preview()
@@ -139,9 +140,10 @@ func _advance_outro(delta: float) -> void:
 		skip_outro()
 
 
-## HaloWisp says or still has to say something about the last blow (PERFECT, a cheer, a Detonate).
+## HaloWisp says or still has to say something about the last blow (PERFECT, a cheer, a Detonate), or a
+## Legendary card of his still plays.
 func wisp_speaks() -> bool:
-	return screen._wisp.speaks()
+	return screen._wisp.speaks() or BattleWisp.of(screen).busy()
 
 
 ## Ends the wait after a fight and shows the Victory screen.
@@ -158,4 +160,5 @@ func skip_outro() -> void:
 	screen._boss_fx.clear()
 	screen._ultimate.clear()
 	screen._wisp.clear()
+	BattleWisp.of(screen).clear()
 	show_panel.call()

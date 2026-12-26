@@ -8,6 +8,9 @@ extends RefCounted
 static func card_refusal(sim: BattleSim, card: CardInstance) -> String:
 	if sim.trick_rules != null and sim.trick_rules.frozen.has(card):
 		return "Frozen this turn"
+	var wisp := sim.wisp_cards.refusal(sim, card)
+	if wisp != "":
+		return wisp
 	if not card.data.moves.is_empty():
 		var refusal := sim.fusion_rules.moves.refusal(sim, card) if sim.fusion_rules != null else "This hero is not in the fight"
 		if refusal != "":
@@ -51,6 +54,8 @@ static func extra_cost(sim: BattleSim, card: CardInstance) -> int:
 		return 0
 	if sim.relic_rules != null and sim.relic_rules.has(&"weightless"):
 		return -card.get_cost()
+	if sim.wisp_cards.costs.has(card):
+		return int(sim.wisp_cards.costs[card]) - card.get_cost()
 	var extra := sim.trick_rules.extra_cost() if sim.trick_rules != null else 0
 	return extra if card.data.moves.is_empty() or sim.fusion_rules == null else extra + sim.fusion_rules.moves.extra_cost(sim, card)
 
