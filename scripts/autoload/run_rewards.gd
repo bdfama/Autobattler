@@ -163,7 +163,6 @@ static func finish_battle(run: Node, winner: String, player_hp: int, downed: Arr
 		if run.map[run.current_node].floor_index == run.act_floors() - 1:
 			var spells := RunMap.spells_ahead(run)
 			run.pending_next_act = true
-			run.card_raise = not eternal and not CardRaise.raisable(run).is_empty()
 			if spells:
 				for i in run.rules.boss_spells:
 					run._queue_pick(&"deck_spell", &"boss")["world"] = run.act
@@ -186,7 +185,6 @@ static func finish_battle(run: Node, winner: String, player_hp: int, downed: Arr
 ## Nothing is handed out, and nothing from before is left waiting.
 static func _skip_rewards(run: Node) -> void:
 	run._drop_free_offers()
-	run.card_raise = false
 	run.chest_turns = 0
 	run.chest_seconds = 0.0
 	run.chest_par_turns = 0

@@ -612,7 +612,6 @@ func go():
 				run.pending_relic_choice = false
 			elif scr == "rewards" or scr == "shop":
 				take_free(run.open_rewards())
-				if plan != null: plan.raise()
 				run.leave_rewards()
 				take_picks()
 				shop()

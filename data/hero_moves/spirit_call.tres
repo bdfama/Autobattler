@@ -13,4 +13,4 @@ pick = 0
 combo_type = 0
 cost = 1
 description = "A spirit fights for you for {turns} turns: {hp} HP {hp_sum}, {bite} ATTACK {bite_sum}."
-values = {"hp_power": 4.0, "bite_power": 1.0, "turns": 2.0}
+values = {"hp_power": 2.7, "bite_power": 1.0, "turns": 2.0}

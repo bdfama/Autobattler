@@ -81,7 +81,6 @@ func _test_offers() -> void:
 	_die(hero)
 	state.buy_back(hero)
 	t.check(state.max_level_of(hero.data) == 2 and not state.can_acquire(hero.data), "top level 2")
-	t.check(not state.raisable().has(hero), "no free level from a world boss")
 	state.acquire(hero.data)
 	state.level_hero(hero)
 	t.check(hero.level == 2, "not by acquire or a level")

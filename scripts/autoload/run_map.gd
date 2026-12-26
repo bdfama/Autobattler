@@ -376,7 +376,7 @@ static func available_nodes(run: Node) -> Array[int]:
 ## The choices the map still holds, so it can announce them: node index -> Array of
 ## {"id": StringName} for every node still reachable (from `from` if that is one of
 ## available_nodes()); nodes without choices are left out. Ids, in this order: &"slot" or &"spells",
-## &"totem", &"relic", &"reward" (also "count": picks) or &"raise" (a boss, classes that place heroes).
+## &"totem", &"relic", &"reward" (also "count": picks).
 ## Changes nothing, no rng.
 static func choices_ahead(run: Node, from: int = -1) -> Dictionary:
 	var result := {}
@@ -405,9 +405,8 @@ static func choices_ahead(run: Node, from: int = -1) -> Dictionary:
 				add.call(&"totem")
 		if boss:
 			add.call(&"relic")
-		if boss and run.places_heroes():
-			add.call(&"raise")
-		elif node.is_battle() and not elite:
+		# After a boss, classes that place heroes get no card.
+		if node.is_battle() and not elite and not (boss and run.places_heroes()):
 			add.call(&"reward")
 			list.back()["count"] = 1
 		if not list.is_empty():

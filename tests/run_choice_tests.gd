@@ -38,7 +38,7 @@ func _test_choices() -> void:
 	t.check(state.choices_ahead() == choices and not choices.has(-1), "the same every time")
 	t.check(_ids(choices, 0) == [&"reward"] and choices[0].back()["count"] == 1, "a fight: one card")
 	t.check(_ids(choices, 1) == [], "the Epic: %s" % [_ids(choices, 1)])
-	t.check(_ids(choices, 2) == [&"slot", &"relic", &"raise"], "a boss: %s" % [_ids(choices, 2)])
+	t.check(_ids(choices, 2) == [&"slot", &"relic"], "a boss: %s" % [_ids(choices, 2)])
 	t.check(state.choices_ahead(0) == choices and state.choices_ahead(2) == choices, "a node that isn't available is ignored")
 	t.check(state.places_to_hero_pick() == 3, "three fights to the next slot")
 	state.current_node = 1

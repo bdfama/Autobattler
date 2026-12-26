@@ -300,7 +300,7 @@ func _test_slots() -> void:
 	t.check(slots == [1, 3, 3, 3, 3, 3, 3], "the hero slots: %s" % [slots])
 
 
-## After a world's boss: David gets the slot, a relic and one raise; Gwyn keeps his spell and cards.
+## After a world's boss: David gets the slot, a relic; Gwyn keeps his spell and cards.
 func _test_boss_rewards() -> void:
 	var ids := func(node: int) -> Array:
 		return run_state.choices_ahead().get(node, []).map(func(c: Dictionary) -> StringName: return c["id"])
@@ -311,14 +311,14 @@ func _test_boss_rewards() -> void:
 		run_state.start_run(player, 31)
 		run_state.pending_picks.clear()
 		var boss: Array = ids.call(2)
-		t.check(boss == [&"slot", &"relic", &"raise"] if david else boss == [&"spells", &"totem", &"relic", &"reward"],
+		t.check(boss == [&"slot", &"relic"] if david else boss == [&"spells", &"totem", &"relic", &"reward"],
 			"%s: the boss announces %s" % [player.id, boss])
 		var slots: int = run_state.board_limit()
 		_win(MapNode.Type.BOSS, 2)
 		var free: Array = kinds.call()
 		t.check(free.count(&"relic") == 1 and free.has(&"card") != david, "%s: the free offers %s" % [player.id, free])
-		t.check(run_state.card_raise and _kinds() == ([] if david else [&"deck_spell"]),
-			"%s: one raise, picks %s" % [player.id, _kinds()])
+		t.check(_kinds() == ([] if david else [&"deck_spell"]),
+			"%s: picks %s" % [player.id, _kinds()])
 		if david:
 			t.check(run_state.board_limit() == slots + db.library.rules.boss_slots[0], "and the slots")
 	run_state.pending_picks.clear()
@@ -337,7 +337,7 @@ func _enter_eternal(player: PlayerClassData, p_seed: int) -> void:
 func _holdings() -> Array:
 	return [run_state.deck.map(func(c: CardInstance) -> Array: return [c.data.id, c.level]), run_state.relics.duplicate(),
 		run_state.fallen.size(), run_state.pending_picks.size(), run_state.totem_offer.size(), run_state.board_limit(),
-		run_state.boss_chest, run_state.card_raise, run_state.pending_relic_choice, run_state.has_pending_level_up(),
+		run_state.boss_chest, run_state.pending_relic_choice, run_state.has_pending_level_up(),
 		run_state.chest_turns, run_state.chest_par_turns, run_state.chest_seconds]
 
 
@@ -913,9 +913,6 @@ func _test_upgrades() -> void:
 	var copies: Array = run_state.copies_of(strike)
 	t.check(copies.size() == 1 and copies.all(func(c: CardInstance) -> bool: return c.level == 2), "an upgrade counts for every copy")
 	t.check(run_state.pending_level_ups.is_empty(), "David picks no perk for it")
-	run_state.card_raise = true
-	t.check(run_state.raise_card(run_state.find_instance(t.card("fire_strike"))) != "" and run_state.pending_level_ups.is_empty(),
-		"nor for the free level after a boss")
 	var perks: Array[PerkData] = [t.lib.perks[&"spell_insight"]] # From an old save.
 	for c: CardInstance in copies:
 		c.perks.assign(perks)
