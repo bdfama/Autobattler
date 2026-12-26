@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/encounter_slot.gd" id="slot_script"]
+[ext_resource type="Script" path="res://scripts/data/encounter_data.gd" id="enc_script"]
+[ext_resource type="Resource" path="res://data/units/enemies/elite_healer_light.tres" id="unit_elite_healer_light"]
+[ext_resource type="Resource" path="res://data/units/enemies/dawn_lion.tres" id="unit_dawn_lion"]
+[ext_resource type="Resource" path="res://data/units/enemies/seraph_archer.tres" id="unit_seraph_archer"]
+[ext_resource type="Resource" path="res://data/tricks/taxer.tres" id="trick_taxer"]
+
+[sub_resource type="Resource" id="elite_healer_light_slot_1_elite_healer_light"]
+script = ExtResource("slot_script")
+unit = ExtResource("unit_elite_healer_light")
+level = 2
+cell = Vector2i(3, 0)
+
+[sub_resource type="Resource" id="elite_healer_light_slot_2_dawn_lion"]
+script = ExtResource("slot_script")
+unit = ExtResource("unit_dawn_lion")
+cell = Vector2i(2, 3)
+
+[sub_resource type="Resource" id="elite_healer_light_slot_3_seraph_archer"]
+script = ExtResource("slot_script")
+unit = ExtResource("unit_seraph_archer")
+cell = Vector2i(5, 1)
+
+[resource]
+script = ExtResource("enc_script")
+id = &"elite_healer_light"
+display_name = "Elite Healer"
+kind = 1
+champion = true
+trick = ExtResource("trick_taxer")
+enemies = Array[ExtResource("slot_script")]([SubResource("elite_healer_light_slot_1_elite_healer_light"), SubResource("elite_healer_light_slot_2_dawn_lion"), SubResource("elite_healer_light_slot_3_seraph_archer")])
+gold_min = 35
+gold_max = 50

@@ -1,0 +1,47 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="effect_script"]
+[ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="unit_script"]
+[ext_resource type="Script" path="res://scripts/data/effects/cleanse_effect.gd" id="cleanse_script"]
+[ext_resource type="Script" path="res://scripts/data/effects/heal_effect.gd" id="heal_script"]
+[ext_resource type="Script" path="res://scripts/data/effects/corrupt_effect.gd" id="corrupt_script"]
+[ext_resource type="Texture2D" path="res://art/units/elite_healer_water/south.png" id="art_tex"]
+
+[sub_resource type="Resource" id="elite_healer_water_cleanse_all"]
+script = ExtResource("cleanse_script")
+count = 0
+per_level = 0
+target = 4
+
+[sub_resource type="Resource" id="elite_healer_water_heal_all"]
+script = ExtResource("heal_script")
+amount = 6
+per_level = 0
+target = 4
+grows = true
+
+[sub_resource type="Resource" id="elite_healer_water_strip_blessings"]
+script = ExtResource("corrupt_script")
+weak_turns = 0
+and_you = true
+per_level = 0
+target = 2
+
+[resource]
+script = ExtResource("unit_script")
+id = &"elite_healer_water"
+display_name = "Elite Healer"
+element = 1
+art = ExtResource("art_tex")
+board_scale = 1.5
+unit_class = 6
+preferred_zone = 2
+max_hp = 260
+attack = 14
+attack_interval = 1.4
+attack_range = 4
+ability_name = "Absolution"
+ability_mana = 90
+ability_effects = Array[ExtResource("effect_script")]([SubResource("elite_healer_water_cleanse_all"), SubResource("elite_healer_water_heal_all")])
+second_ability_name = "Strip Blessings"
+second_ability_effects = Array[ExtResource("effect_script")]([SubResource("elite_healer_water_strip_blessings")])

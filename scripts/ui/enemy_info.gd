@@ -94,6 +94,10 @@ func setup(sim: BattleSim, unit: BattleUnit, picture: Texture2D, fighting: bool)
 		column.add_child(RulesText.create(ability["text"], unit.element, TEXT, 15))
 		if ready_line != "":
 			column.add_child(UiKit.label(ready_line, 15, UiKit.GOLD))
+		var after := EnemyPlans.other_ability_text(unit)
+		if after != "":
+			column.add_child(UiKit.heading("Next: %s" % unit.other_ability_name, 16, UiKit.SKILL_COLOR.lightened(0.3)))
+			column.add_child(RulesText.create(after, unit.element, TEXT, 15))
 	else:
 		_skill_list(column, unit, ability, ready_line, extra)
 	for effect in unit.data.on_hit_effects:
