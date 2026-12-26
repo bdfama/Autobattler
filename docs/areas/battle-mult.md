@@ -22,11 +22,16 @@
 - Measure the meter with `python3 tests/balance/meter.py` (~40 s).
 
 ## Secret recipes (`RecipeRules` = `sim.recipes`, off until `use_recipes`; spec `docs/handoff/recipes.md`)
-- `slot_card` / `slot_skill` fill 4 places. While `can_change()` (planning, no plan) `take_back` and `move(from, to)` work, also when `is_full()`. `seal()` fixes `pending()` (only rng: the wheel part); `brew()` seals first and carries it out. A waiting brew is dropped when the fight ends.
+- The recipe is a special built up over the run (Davy, 26 Dec). `slot_card` / `slot_skill` fill 4 places, at most one entry per turn (also after a brew; `slot_wait()`). Entries hold "turn" (0 = carried over).
+- While `can_change()` (planning, no plan) `move(from, to)` always works; `take_back` only for the card of this turn (`can_take_back`), which frees the turn. Older entries are locked in.
+- A full slot waits: End turn does not brew. `can_brew()` = full, `can_change()` and no slot refusal (Closed Book). `seal()` fixes `pending()` (only rng: the wheel part); `brew()` seals first and carries it out.
+- The end of a fight drops only the plan. `carried()` copies the slot, `load_slot(entries)` puts it back before `start()` and recomputes the worth of cards. A card in the slot is not in the fight deck.
+- PERFECT (`plan["perfect"]`, also on the `recipe` event): right order and `plan["mult"]` >= `recipe_perfect_mult`; `brew()` emits `perfect` once (`BlowLimit.say_perfect`), else the blow limit decides as for any card.
+- `nothing_left_to_do`: only a full slot that can be brewed (or a sealed one) is something to do.
 - A card or skill without damage (and every curse) is worth `recipe_card_worth` + `recipe_card_worth_per_level` per level above 1. Recipe hits times `recipe_act_power` of the act (last value later), a miss not.
-- Curses go in only while `can_burn` (Mult >= `recipe_burn_mult`); plan and `recipe` event carry `burned`, the caller removes those cards from the run (`RunState.remove_card`) instead of `put_away`. Unbrewed ones stay.
+- Curses go in only while `can_burn` (Mult >= `recipe_burn_mult`); plan and `recipe` event carry `burned`, the caller removes those cards from the run (`RunState.remove_card`) instead of `put_away`. Unbrewed ones stay in the slot.
 - `RecipeData.matches(elements)` per card: 2 right place, 1 in the recipe, 0 not. `RecipeBook.note_brew(elements)` hints only when the first three are right and the last is wrong (`near`, `new_hint`).
 - A recipe hits through `deal_damage` with the pre-Mult amount and `_mult_override` (Mult + `recipe_mult`), element = most common of its order, `_no_marks`; then `mult.end_brew(next_mult)`, then help for your side, `charge_heroes` last.
 - Right elements in the wrong order: `recipe_wrong_order` of the damage (`plan["order"]`), effects stay. Everything else is a miss (`recipe_miss_share`, event id "").
 - No levels or upgrade pages: every recipe has one fixed strength, its `power` times `RecipeRules.STRENGTH` (1.25).
-- A miss hits the enemy with most HP and keeps Mult and combo. Events `recipe`; source kind `recipe`. The bot brews in `BattleBot.play_skills`; `pick_slot` chooses cards.
+- A miss hits the enemy with most HP and keeps Mult and combo. Events `recipe`; source kind `recipe`. The bot brews in `BattleBot.play_skills` only from `DETONATE_FROM` Mult on or when a boss wants a Detonate; `pick_slot` chooses one card per turn, which goes to the discard after the brew.

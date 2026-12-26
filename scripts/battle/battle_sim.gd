@@ -712,7 +712,7 @@ func _enemies_left() -> bool:
 ## True when only waiting is left: no living heroes, no companions, You have no gear that fights
 ## and no card in `hand` can be cast, now or once enough energy has come in. A frozen card comes back.
 func nothing_left_to_do(hand: Array[CardInstance]) -> bool:
-	if finished or recipes.is_full() or recipes.is_waiting() or _you_fights or not player_skills.is_empty() or _has_fighters() \
+	if finished or recipes.holds_fight() or _you_fights or not player_skills.is_empty() or _has_fighters() \
 			or companions.any(func(u: BattleUnit) -> bool: return u.max_mana > 0):
 		return false
 	for card in hand:
@@ -810,7 +810,7 @@ func _finish(p_winner: String) -> void:
 	linger_rules.clear(self)
 	finished = true
 	winner = p_winner
-	recipes.drop()
+	recipes.drop_plan()
 	if perk_rules != null:
 		perk_rules.on_finish(self)
 	if trick_rules != null:

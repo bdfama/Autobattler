@@ -147,11 +147,13 @@ func _brew(elements: Array) -> BattleSim:
 	recipe.power = 0.5
 	sim.use_recipes([recipe] as Array[RecipeData])
 	sim.use_gold(6, 2)
+	var entries: Array[Dictionary] = []
 	for element: int in elements:
 		var card := _spell(1)
 		card.data.element = element as CardData.Element
-		card.data.gold_in_recipe = 11 if sim.recipes.slot.is_empty() else 0
-		sim.recipes.slot_card(card)
+		card.data.gold_in_recipe = 11 if entries.is_empty() else 0
+		entries.append({"name": "", "element": element, "worth": 0, "art": null, "card": card})
+	sim.recipes.load_slot(entries)
 	sim.recipes.brew()
 	return sim
 
