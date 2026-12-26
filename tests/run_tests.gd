@@ -169,6 +169,7 @@ func _initialize() -> void:
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/mage_battle_tests.gd").new(self).run())
 	if _mine(): await _with_templates(func() -> void: await preload("res://tests/fight_screen_tests.gd").new(self).run())
 	if _mine(): await load("res://tests/prep_screen_tests.gd").new(self).run() # prep: equip screen and hero row
+	if _mine(): await _with_templates(func() -> void: await load("res://tests/pickup_ui_tests.gd").new(self).run()) # pickup: a click only picks a card or skill up
 	if _mine(): await load("res://tests/bench_ui_tests.gd").new(self).run() # bench ui
 	if _mine(): await _with_templates(func() -> void: await load("res://tests/field_notes_tests.gd").new(self).run()) # field notes
 	if _mine(): await load("res://tests/plate_merge_tests.gd").new(self).run() # plate and merge
@@ -2333,15 +2334,18 @@ func _test_player_skill_bar() -> void:
 	sim._player_charge[1] = sim.player_skills[1].data.player_charge_turns()
 	screen.call("_after_events")
 	check(bar.is_ready(0) and bar.is_ready(1), "they fill up")
+	var aimer: Node = screen.get("_aim")
 	_key(KEY_W)
-	_key(KEY_W) # The first press waits for a hero, the second leaves the choice to the skill.
-	check(not sim.player_skill_cards()[1]["ready"] and not bar.is_ready(1), "W plays the second")
+	check(aimer.active() and sim.player_skill_cards()[1]["ready"] and bar.is_ready(1), "W picks the second up")
+	_key(KEY_W)
+	check(not sim.player_skill_cards()[1]["ready"] and not bar.is_ready(1), "W again plays it")
 	for foe: BattleUnit in sim.living(BattleSim.Team.ENEMY):
 		foe.max_hp = 100000
 		foe.hp = 100000
 		foe.block = 0
 	sim.living(BattleSim.Team.ENEMY)[0].cell = Vector2i(0, 8)
-	check(screen.play_player_skill(0) and not sim.player_skill_cards()[0]["ready"], "the Detonate goes off at once, without aiming")
+	check(screen.play_player_skill(0) and aimer.active() and sim.player_skill_cards()[0]["ready"], "one press only picks the Detonate up")
+	check(screen.play_player_skill(0) and not sim.player_skill_cards()[0]["ready"], "the second sets it off, without aiming")
 	check(sim.living(BattleSim.Team.ENEMY).all(func(u: BattleUnit) -> bool: return u.hp < u.max_hp), "and hits the whole field, your half too")
 	screen.free()
 
@@ -5486,8 +5490,13 @@ func _test_skill_aiming() -> void:
 			entry["index"] = index
 			break
 	screen._play._apply_events(sim.take_events())
-	check(sim.skill_aim(hero).is_empty() and screen.play_skill(hero) and not aimer.active() and not sim.is_holding(hero),
-			"a skill without a shape plays at once")
+	check(sim.skill_aim(hero).is_empty() and screen.play_skill(hero) and aimer.active() and sim.is_holding(hero),
+			"a skill without a shape is picked up first")
+	screen.play_skill(hero)
+	if aimer.active(): # One that needs a unit stays held.
+		check(not sim.skill_picks(hero).is_empty() and sim.is_holding(hero), "and waits for its unit")
+	else:
+		check(not sim.is_holding(hero), "and the second press plays it")
 	screen.free()
 	run.deck.clear()
 

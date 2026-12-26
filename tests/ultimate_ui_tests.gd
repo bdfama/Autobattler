@@ -80,6 +80,11 @@ func _foes() -> Array[BattleUnit]:
 	return _sim.living(BattleSim.Team.ENEMY)
 
 
+## Picks the own skill up and presses again: a plain one is played.
+func _play(index: int) -> bool:
+	return _screen.play_player_skill(index) and _screen.play_player_skill(index)
+
+
 func _frames(count: int, seconds: float = 0.05) -> void:
 	for i in count:
 		_screen._process(seconds)
@@ -165,7 +170,7 @@ func _test_show() -> void:
 	var show = _screen._ultimate
 	var foe := _foes()[0]
 	var full := _bar(foe)
-	t.check(_screen.play_player_skill(0) and show.active() and _screen._busy(), "an ultimate stops time")
+	t.check(_play(0) and show.active() and _screen._busy(), "an ultimate stops time")
 	t.check(foe.hp < foe.max_hp and _bar(foe) == full, "the sim is done, the bar waits for the hit")
 	t.check(show._plate.get_node("SkillName").text == "Dragonfall" and show._plate.get_node("Stage").text == "Awakened III", "its name and awakening")
 	t.check(show.dim_amount() == 0.0 and not _screen.end_turn() and not _screen.play_player_skill(1), "nothing else can be done")
@@ -218,7 +223,7 @@ func _test_show_order() -> void:
 func _test_skip_and_end() -> void:
 	for skipped: bool in [false, true]:
 		await _open(&"warrior", ["commanders_strike", "rally"], HEROES, 2, 10)
-		_screen.play_player_skill(0)
+		_play(0)
 		t.check(_sim.finished and _screen._ultimate.active() and _screen.phase == _screen.Phase.FIGHT, "the last blow is still to be seen")
 		_frames(5)
 		if skipped:
@@ -231,7 +236,7 @@ func _test_skip_and_end() -> void:
 		t.check(_screen.get_node_or_null("VictoryPanel") != null, "and the Victory screen comes")
 		_close()
 	await _open(&"warrior", ["commanders_strike", "rally"], HEROES)
-	_screen.play_player_skill(0)
+	_play(0)
 	_frames(4)
 	_close() # Left in the middle: no errors.
 
@@ -239,7 +244,7 @@ func _test_skip_and_end() -> void:
 func _test_starfall_length() -> void:
 	await _open(&"mage", ["meteor", "echo"], {}, 4)
 	_sim.ultimates.cards = 20
-	_screen.play_player_skill(0)
+	_play(0)
 	var show = _screen._ultimate
 	var steps: Array = show.steps
 	t.check(steps.size() == 20 and steps[-1]["kind"] == &"moon", "20 of them, the last is the moon: %d" % steps.size())
@@ -322,7 +327,7 @@ func _test_aims() -> void:
 func _test_marks() -> void:
 	await _open(&"mage", ["meteor", "arcane_barrier"])
 	var marks = _screen._own_marks
-	_screen.play_player_skill(1)
+	_play(1)
 	_frames(1)
 	t.check(marks.mirror, "the moon hangs around You")
 	var foe := _foes()[0]
@@ -333,13 +338,13 @@ func _test_marks() -> void:
 	_close()
 	await _open(&"warrior", ["last_order", "iron_thorns"], HEROES)
 	marks = _screen._own_marks
-	_screen.play_player_skill(1)
+	_play(1)
 	_frames(1)
 	t.check(marks.taunting and _screen.get_node("Banner").text == "COME AT ME!", "David calls them")
 	var hero: BattleUnit = _sim.living(BattleSim.Team.PLAYER)[0]
 	_sim.lose_hp(hero, 9999999, "Test", null, false)
 	_screen._play._apply_events(_sim.take_events())
-	_screen.play_player_skill(0)
+	_play(0)
 	t.check(_screen._ultimate.steps[0]["kind"] == &"rise" and _screen._tokens[hero.id].modulate.a < 1.01, "the fallen rises")
 	_play_out()
 	_frames(1)
