@@ -27,8 +27,7 @@ func _test_name_and_portrait() -> void:
 	picture.free()
 	var bar := YouBar.new().setup()
 	bar.show_hp(100, 100, 0)
-	t.check(bar.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text.begins_with("David")),
-		"HP bar says David")
+	t.check(bar.tooltip_text.begins_with("David"), "HP bar says David")
 	bar.free()
 
 

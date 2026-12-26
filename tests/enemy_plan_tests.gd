@@ -123,7 +123,7 @@ func _test_screen() -> void:
 	t.check(screen._intent_lines.arrows.is_empty(), "no arrows without a mouse on somebody")
 	var first: String = plans.keys()[0]
 	screen._look.show_enemy(first)
-	t.check(screen._info.find_child("ThisTurn", true, false) != null, "the enemy panel says what it does this turn")
+	t.check(screen._team.details.enemy_info().find_child("ThisTurn", true, false) != null, "the enemy panel says what it does this turn")
 	screen._look.close_enemy()
 	screen.queue_free()
 	await t.process_frame

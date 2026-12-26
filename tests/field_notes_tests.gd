@@ -229,8 +229,8 @@ func _test_hover() -> void:
 	_screen._look.light(_screen._look.hover_target(_screen._tokens[foe.id]))
 	t.check(_screen._tokens[foe.id].is_hovered() and not token.is_hovered() and not _screen._rail.tile_of(hero).is_hovered(),
 			"one unit at a time")
-	_screen._look.light(_screen._look.hover_target(_screen._you_figure))
-	t.check(_screen._you_bar.is_hovered() and _screen._you_figure.is_hovered() and not _screen._tokens[foe.id].is_hovered(),
+	_screen._look.light(_screen._look.hover_target(_screen._portrait))
+	t.check(_screen._you_bar.is_hovered() and _screen._portrait.is_hovered() and not _screen._tokens[foe.id].is_hovered(),
 			"You's figure and bar")
 	t.check(_screen._look.hover_target(_screen._turn).is_empty() and _screen._look.hover_target(null).is_empty(), "nothing under a panel")
 	_screen._look.light({})

@@ -224,7 +224,7 @@ func show_sealed(element: int) -> void:
 		return
 	_seal = HBoxContainer.new()
 	_seal.name = "Sealed"
-	_seal.position = Vector2(0, 98)
+	_seal.position = Vector2(330, 8) # Past the number and the trail; the enemy list is below.
 	_seal.mouse_filter = Control.MOUSE_FILTER_PASS
 	_seal.tooltip_text = "%s is sealed: its cards can't be played and add no Mult." % CardData.element_name(element as CardData.Element)
 	_seal.add_theme_constant_override("separation", 6)
@@ -295,7 +295,7 @@ static func breakdown(total: float, rows: Array) -> String:
 static func element_icon(element: int, side: int) -> TextureRect:
 	var rect := TextureRect.new()
 	rect.texture = load("res://art/cards/skill_icon_%s.png" % CardData.element_name(element as CardData.Element).to_lower())
-	rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	rect.texture_filter = UiKit.picture_filter(rect.texture, side)
 	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	rect.custom_minimum_size = Vector2(side, side)

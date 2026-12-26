@@ -6,9 +6,9 @@ extends Control
 ## fight without marks. All dummies, drawn in code.
 
 const LOW_SHARE := 0.3 ## Below this share of your HP the edges pulse.
-const LINE_AT := Vector2(128, 534) ## Right of your figure, over the chips of the plate.
-const LINE_HEIGHT := 22.0
-const BADGE_HEIGHT := 17.0
+const LINE_AT := Vector2(118, 552) ## Right of your portrait, over the chips of the plate.
+const LINE_HEIGHT := 24.0
+const BADGE_HEIGHT := 20.0
 const FONT_SIZE := 15
 const EDGE := 56.0
 const PULSE_SECONDS := 2.2
@@ -27,10 +27,13 @@ var _line: String = ""
 var _deadly: bool = false
 var _low: bool = false
 var _time: float = 0.0
+## The one enemy whose badge shows, "" for none; null = all of them (BattlePreviews, a full field).
+var only: Variant = null
 
 
-## `tokens` is the screen's unit id -> UnitToken; `hint` makes room for the line.
-func setup(bar: YouBar, tokens: Dictionary, hint: Label, point: Callable) -> DangerView:
+## `tokens` is the screen's unit id -> UnitToken; `hint` makes room for the line; `arrow_layer`
+## lies under the hint and the plate.
+func setup(bar: YouBar, tokens: Dictionary, hint: Label, point: Callable, arrow_layer: IntentLines) -> DangerView:
 	name = "Danger"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -40,9 +43,7 @@ func setup(bar: YouBar, tokens: Dictionary, hint: Label, point: Callable) -> Dan
 	_hint_home = hint.position.y
 	_hint_height = hint.size.y
 	_point = point
-	_arrows = IntentLines.new()
-	_arrows.name = "MarkArrows"
-	add_child(_arrows)
+	_arrows = arrow_layer
 	return self
 
 
@@ -132,7 +133,7 @@ func _process(delta: float) -> void:
 func _place() -> void:
 	var list: Array[Dictionary] = []
 	for id in _marked:
-		list.append({"from": _point.call(id), "to": _point.call("player"), "skill": false, "calm": true})
+		list.append({"from": _point.call(id), "to": PlayerPortrait.GEM, "skill": false, "calm": true, "player": true})
 	_arrows.show_arrows(list)
 	_place_hint()
 	queue_redraw()
@@ -154,13 +155,15 @@ func _draw() -> void:
 	if _low:
 		_draw_edge(0.4 + 0.4 * pulse)
 	for id in _marked:
-		_draw_badge(id)
+		if only == null or id == only:
+			_draw_badge(id)
 	if _line != "":
 		var width := _width(_line) + 16.0
-		var box := Rect2(LINE_AT, Vector2(width, LINE_HEIGHT))
-		draw_rect(box, RED.darkened(0.35 - 0.3 * pulse) if _deadly else Color(0.16, 0.02, 0.03, 0.92))
-		draw_rect(box.grow(-0.5), Color("ffb0a0") if _deadly else RED, false, 2.0 if _deadly else 1.0)
-		_text(LINE_AT + Vector2(8, 16), _line, Color.WHITE)
+		var box := Rect2(LINE_AT, Vector2(width + 8.0, LINE_HEIGHT))
+		_tag(box)
+		if _deadly:
+			draw_rect(box.grow(1), Color(Color("ffb0a0"), 0.4 + 0.6 * pulse), false, 2.0)
+		_text(LINE_AT + Vector2(12, 17), _line, Color.WHITE)
 
 
 static func _enemies(count: int) -> String:
@@ -175,12 +178,11 @@ func _draw_badge(id: String) -> void:
 	var tag := token.find_child("Intent", true, false) as Control
 	var top: Vector2 = tag.global_position + Vector2(tag.size.x / 2.0, 0) if tag != null and tag.visible \
 		else token.over_bars()
-	var width := _width(_player) + 12.0
+	var width := _width(_player) + 18.0
 	var box := Rect2(Vector2(roundf(top.x - width / 2.0), maxf(top.y - BADGE_HEIGHT - 1.0, UiKit.HEADER_HEIGHT)),
 		Vector2(width, BADGE_HEIGHT))
-	draw_rect(box, RED.darkened(0.2))
-	draw_rect(box.grow(-0.5), Color("ffb0a0"), false, 1.0)
-	_text(box.position + Vector2(6, 14), _player, Color.WHITE)
+	_tag(box)
+	_text(box.position + Vector2(9, 15), _player, Color("ffe9dd"))
 
 
 ## Red that fades inwards; the top one starts under the header.
@@ -196,9 +198,15 @@ func _draw_edge(alpha: float) -> void:
 		draw_polygon(PackedVector2Array([out[i], out[j], into[j], into[i]]), PackedColorArray([full, full, none, none]))
 
 
+## The red tag of the art (tag.png).
+func _tag(box: Rect2) -> void:
+	draw_style_box(UiKit.panel_style().picture("tag"), box)
+
+
 func _width(text: String) -> float:
 	return UiKit.heading_font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
 
 
 func _text(at: Vector2, text: String, color: Color) -> void:
+	draw_string_outline(UiKit.heading_font(), at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, 4, UiKit.OUTLINE)
 	draw_string(UiKit.heading_font(), at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, color)

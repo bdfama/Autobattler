@@ -29,7 +29,7 @@ const LINE_COLOR := Color("ffe39a")
 ## Full popups of the game: they hide a step whose target lies under them.
 const POPUPS: Array[String] = ["PickScreen", "LevelUpPicker", "OfferPopup", "TeamScreen", "MergePopup",
 	"DeckPicker", "ElementsHelp", "SkillPicker", "SpellMergePicker", "FormChoice", "FreeChoice",
-	"RecipePagePicker", "EnemyInfo", "PackPicker", "RetrainPicker", "AwakeningPopup",
+	"RecipePagePicker", "PackPicker", "RetrainPicker", "AwakeningPopup",
 	"VictoryPanel", "EquipScreen"]
 const POPUP_NAMES: Array[String] = ["ChestShade", "CardRaise", "ConfirmGiveUp"]
 
@@ -78,6 +78,11 @@ static func begin() -> void:
 	SaveManager.set_last_class(warrior)
 	RunState.start_tutorial()
 	EventBus.go_to("map")
+
+
+## True while the step `id` is on screen.
+static func showing(id: StringName) -> bool:
+	return is_instance_valid(_current) and _current._step.get("id", &"") == id and _current._box.visible
 
 
 ## True on the box, so a click there is not also one on the field below it.

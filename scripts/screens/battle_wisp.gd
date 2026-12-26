@@ -127,14 +127,14 @@ func _put_on(entry: Dictionary) -> Control:
 		drunk = fx
 		fx.covered = _drunk_covered.bind(fx)
 	else:
-		fx.covered = func() -> bool: return screen._info != null or screen._popup_open()
+		fx.covered = func() -> bool: return screen._look.enemy_open() or screen._popup_open()
 	screen.add_child(fx, true)
 	return fx
 
 
 ## The small one hides under panels and beside a big show.
 func _drunk_covered(fx: Control) -> bool:
-	if screen._info != null or screen._popup_open():
+	if screen._look.enemy_open() or screen._popup_open():
 		return true
 	return fx.is_small() and (screen._team.selected != null or not _shows().is_empty())
 

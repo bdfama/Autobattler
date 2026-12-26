@@ -574,11 +574,11 @@ func _test_player_hp() -> void:
 	you.hp = 138
 	you.block = 1
 	_screen._refresh_from_commander()
-	var text: String = _screen._you_bar._label.text + " " + _screen._you_bar._hp_text.text
-	t.check(text == "David 99" and _screen._you_bar._hp.value == 99 and _screen._you_bar._hp.max_value == 100
-		and _screen._you_bar._shields.count == 1, "the You bar shows HP: %s" % text)
+	var bar: Control = _screen._you_bar
+	t.check(bar.hp_text() == "99" and bar.shown_hp() == 99 and bar.shown_max_hp() == 100
+		and bar.block_shown() == 1, "the name box shows HP: %s" % bar.hp_text())
 	_screen._play._on_hp_change("player", you.hp, -1, Color.WHITE)
-	var pops: Array = _screen._you_figure.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
+	var pops: Array = _screen._portrait.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
 	t.check(pops.has("-1"), "a hit under 1 HP pops as 1: %s" % [pops])
 	var panel: GDScript = load("res://scripts/ui/fight_stats_panel.gd")
 	var row: Dictionary = panel.in_hp({"unit": you, "taken": 14, "blocked": 1, "shield": 14})
@@ -649,8 +649,8 @@ func _test_turns() -> void:
 		_screen._process(0.1)
 	t.check(sim.planning and sim.turn == 2 and sim.tick == sim.turn_ticks() and not turn.button.disabled
 			and _screen.hand.size() > 2 and _screen.energy > 0 and _screen._hand_view.modulate == Color.WHITE, "then it is your turn again, with new cards")
-	var count: Label = _screen._hand_count
-	t.check(count.visible and count.text == "Hand %d/%d" % [_screen.deck.held(), t.lib.rules.max_hand_size], "the hand count: %s" % count.text)
+	var count: Label = _screen._plate.find_child("HandCount", true, false)
+	t.check(count.visible and count.text == "%d/%d" % [_screen.deck.held(), t.lib.rules.max_hand_size], "the hand count: %s" % count.text)
 	var drawn: CardInstance = _screen.deck.last_drawn[0]
 	t.check(_screen._hand_view.card_of(drawn).has_meta(&"flying"), "new cards come in")
 	while _screen.deck.held() < t.lib.rules.max_hand_size:
@@ -671,7 +671,7 @@ func _test_turns() -> void:
 	hit[0]["target"] = "player"
 	hit[0]["blocked"] = 14
 	_screen._play._apply_events(hit)
-	t.check(words.call(_screen._you_figure).has("Blocked 10"), "and over You, in HP")
+	t.check(words.call(_screen._portrait).has("Blocked 10"), "and over You, in HP")
 	_close()
 
 
@@ -867,11 +867,12 @@ func _test_enemy_info() -> void:
 	var foe: BattleUnit = sim.living(BattleSim.Team.ENEMY)[0]
 	foe.statuses[BattleUnit.Status.POISON] = 3
 	_screen._tokens[foe.id].clicked.emit()
-	var info: Control = _screen.get_node_or_null("EnemyInfo")
+	var details: Control = _screen._team.details
+	var info: Control = details.enemy_info()
 	t.check(info != null and info.find_child("Status%d" % BattleUnit.Status.POISON, true, false) != null
 			and info.find_child("Strongagainst", true, false) != null, "clicking an enemy tells about it")
 	_screen.end_turn()
-	t.check(_screen.get_node_or_null("EnemyInfo") == null, "ending the turn closes it")
+	t.check(details.shown() != &"enemy", "ending the turn closes it")
 	_screen._tokens[foe.id].clicked.emit()
 	var tick := sim.tick
 	_frame(0.5)
@@ -881,7 +882,7 @@ func _test_enemy_info() -> void:
 	escape.pressed = true
 	_screen._input(escape)
 	_frame(0.5)
-	t.check(_screen.get_node_or_null("EnemyInfo") == null and sim.tick > tick, "Escape closes it and the fight goes on")
+	t.check(details.shown() != &"enemy" and sim.tick > tick, "Escape closes it and the fight goes on")
 	for id: String in ["warrior", "sentinel", "assassin", "ranger", "mage", "cleric"]:
 		var sfx: Node = t.root.get_node("Sfx")
 		t.check(ResourceLoader.exists(sfx.path_for("attack_" + id, 0)) and ResourceLoader.exists(sfx.path_for("attack_" + id, 1)),
@@ -1172,8 +1173,7 @@ func _test_gold() -> void:
 	t.check(tip.contains("Fight reward: 20") and tip.contains("Bounty (%s): 10" % data.display_name)
 		and tip.contains("Recipes: 6\nCards: 4\nInterest: 3"), "the gold tooltip lists the parts: " + tip)
 
-	var heroes = load("res://scripts/ui/hero_panel.gd")
-	var details = heroes.new()
+	var details: Control = load("res://scripts/ui/details_panel.gd").new()
 	_screen.add_child(details)
 	details.show_hero(hero, unit)
 	var row: Node = details.find_child("GoldTrait", true, false)

@@ -12,6 +12,8 @@ const ENCOUNTERS: Array[StringName] = [&"goblins", &"goblin_heist", &"moth_empre
 const OPENINGS: Array[StringName] = [&"", &"goblins", &"stray_golem"]
 const BOSS := &"moth_empress"
 const BAN := &"toll"
+## Added to the start deck: the tutorial shows with it that a card can go on the Player.
+const CARD_FOR_YOU := &"dewdrop_mend"
 
 ## Start relic pick: relic -> the two cards that come with it.
 const START_RELICS := {
@@ -46,7 +48,7 @@ const MERGED_PASSIVES: Array[StringName] = [&"thick_bark", &"rising_tide"]
 ## The order the draw pile is in, per node: these first, every other card after them.
 const DRAW_ORDER: Array[Array] = [
 	[&"fire_strike", &"water_strike", &"fire_strike", &"tidal_guard", &"strike",
-		&"war_cry", &"water_strike", &"tidal_surge", &"fireball", &"war_cry",
+		&"dewdrop_mend", &"war_cry", &"water_strike", &"tidal_surge", &"fireball", &"war_cry",
 		&"berserk", &"plasma_bolt", &"tidal_surge", &"tidal_surge", &"fireball"],
 	[&"fire_strike", &"water_strike", &"fire_strike", &"water_strike", &"strike",
 		&"war_cry", &"tidal_guard", &"fireball", &"tidal_surge", &"berserk",

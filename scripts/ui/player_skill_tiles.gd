@@ -12,8 +12,9 @@ signal pressed(index: int, at: Vector2)
 ## The pointer came on or left a medallion.
 signal hover_changed
 
-const TILE := Vector2(68, 68)
-const GAP := 12.0
+const TILE := Vector2(48, 48)
+## The sockets of the plate are this far apart.
+const GAP := 23.0
 const COVER := Color(0.04, 0.06, 0.08, 0.76)
 const SHORT_FACE := Color(0.42, 0.42, 0.46)
 ## Behind the reason why a ban or trick stops a skill ("refusal" of the row).
@@ -22,7 +23,7 @@ const ROUND := "shader_type canvas_item;
 void fragment() { if (distance(UV, vec2(0.5)) > 0.5) { discard; } }"
 const KEYS: Array[String] = ["Q", "W"]
 ## The meter of an ultimate: the ring, and how much of it fills per second.
-const RING := 6.0
+const RING := 5.0
 const FILL_SPEED := 0.6
 const POP_SECONDS := 0.3
 
@@ -33,7 +34,7 @@ var hot: bool = false
 
 func _init() -> void:
 	name = "PlayerSkills"
-	position = PlateArt.SKILLS_AT
+	position = PlateArt.SOCKETS[0] - TILE / 2.0
 	size = Vector2(TILE.x * 2 + GAP, TILE.y)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_process(false)
@@ -204,7 +205,7 @@ func _make(index: int) -> Button:
 	_add_heat(tile)
 	_add_aura(tile)
 	_add_face(tile)
-	for part: Array in [["State", "", Vector2(0, TILE.y * 0.5 - 13), Vector2(TILE.x, 26), 24],
+	for part: Array in [["State", "", Vector2(0, TILE.y * 0.5 - 12), Vector2(TILE.x, 24), 20],
 			["Key", KEYS[index % 2], Vector2(TILE.x - 14, TILE.y - 18), Vector2(18, 18), 16]]:
 		var label := HandCard._pixel_label(part[4])
 		label.name = part[0]
@@ -275,12 +276,12 @@ func _add_aura(tile: Button) -> void:
 		var time := Time.get_ticks_msec() / 1000.0
 		var hot_color := UltimateShow.bright(color)
 		for i in 2:
-			BossFx.glow(aura, TILE / 2.0, 66.0 + 12.0 * beat, Color(color, 0.75 + 0.25 * beat))
-		BossFx.glow(aura, TILE / 2.0, 56.0, Color(hot_color, 0.5 + 0.5 * beat))
+			BossFx.glow(aura, TILE / 2.0, 46.0 + 8.0 * beat, Color(color, 0.75 + 0.25 * beat))
+		BossFx.glow(aura, TILE / 2.0, 40.0, Color(hot_color, 0.5 + 0.5 * beat))
 		for i in 8:
 			var way := Vector2.from_angle(TAU * i / 8.0 + time * 1.1)
 			var side := way.orthogonal() * 5.0
-			aura.draw_colored_polygon(PackedVector2Array([TILE / 2.0 + way * 38.0 + side, TILE / 2.0 + way * (50.0 + 7.0 * beat), TILE / 2.0 + way * 38.0 - side]),
+			aura.draw_colored_polygon(PackedVector2Array([TILE / 2.0 + way * 28.0 + side, TILE / 2.0 + way * (36.0 + 5.0 * beat), TILE / 2.0 + way * 28.0 - side]),
 				Color(hot_color, 0.6 + 0.4 * beat)))
 	tile.add_child(aura)
 
@@ -346,11 +347,10 @@ func _draw_rim(tile: Button, rim: Control) -> void:
 	if tile.has_meta(&"meter"):
 		_draw_ring(tile, rim, center, radius)
 		return
-	rim.draw_arc(center, radius, 0.0, TAU, 48, UiKit.OUTLINE, 9.0)
-	rim.draw_arc(center, radius, 0.0, TAU, 48, PlateArt.BRASS if lit else PlateArt.BRASS_DARK, 5.0)
-	rim.draw_arc(center, radius - 3.0, 0.0, TAU, 48, color, 3.0 if lit else 1.0)
+	rim.draw_arc(center, radius - 1.0, 0.0, TAU, 48, UiKit.OUTLINE, 2.0)
+	rim.draw_arc(center, radius - 2.0, 0.0, TAU, 48, color, 2.0 if lit else 1.0)
 	if lit:
-		rim.draw_arc(center, radius + 4.0, 0.0, TAU, 48, Color(color, 0.55), 3.0)
+		rim.draw_arc(center, radius + 5.0, 0.0, TAU, 48, Color(color, 0.55), 2.0)
 
 
 ## The meter: a dark groove that fills clockwise from the top in the color of the element, with a bright head.
@@ -361,7 +361,7 @@ func _draw_ring(tile: Button, rim: Control, center: Vector2, radius: float) -> v
 		color = SHORT_FACE.lightened(0.2)
 	var full := _glows(tile)
 	var pop: float = tile.get_meta(&"pop", 0.0) / POP_SECONDS
-	rim.draw_arc(center, radius, 0.0, TAU, 64, UiKit.OUTLINE, RING + 6.0)
+	rim.draw_arc(center, radius, 0.0, TAU, 64, UiKit.OUTLINE, RING + 2.0)
 	rim.draw_arc(center, radius, 0.0, TAU, 64, Color("24333a"), RING)
 	rim.draw_arc(center, radius - RING / 2.0 - 1.5, 0.0, TAU, 64, PlateArt.BRASS_LIGHT if full else PlateArt.BRASS, 2.0)
 	if shown > 0.004:
@@ -403,8 +403,8 @@ func _add_strip(tile: Button) -> void:
 	strip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	strip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	strip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	strip.position = Vector2(-4, TILE.y * 0.5 - 8)
-	strip.size = Vector2(TILE.x + 8, 30)
+	strip.position = Vector2(-11, TILE.y * 0.5 - 6)
+	strip.size = Vector2(TILE.x + 22, 30)
 	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	strip.visible = false
 	tile.add_child(strip)

@@ -4,7 +4,7 @@ extends Control
 ## Breath") and a chip with its name and cause that stays through the next planning.
 
 const LINE_SECONDS := 3.0
-const CHIPS_AT := Vector2(8, 290)
+const CHIPS_AT := Vector2(278, 154)
 
 var _screen: BattleScreen
 var _chips := VBoxContainer.new()

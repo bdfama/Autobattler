@@ -72,9 +72,9 @@ func _test_equipping() -> void:
 	t.check(other.piece.items == [gear], "dropped on a hero")
 
 	equip.cards[0].portrait_clicked.emit(equip.cards[0])
-	t.check(team.hero_panel.visible and team.selected == hero and not team.summary.visible, "a portrait opens the details")
+	t.check(team.details.visible and team.selected == hero, "a portrait opens the details")
 	team.close_details()
-	t.check(not team.hero_panel.visible and team.selected == null, "and Close leaves nothing selected")
+	t.check(not team.details.visible and team.selected == null, "and Close leaves nothing selected")
 	screen.free()
 
 

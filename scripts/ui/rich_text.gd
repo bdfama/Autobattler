@@ -40,7 +40,7 @@ static func create(text: String, element: CardData.Element = CardData.Element.NE
 	label.scroll_active = false
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	label.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	label.custom_minimum_size = Vector2(width, 0)
 	label.add_theme_color_override("default_color", color)
 	set_size(label, size)
