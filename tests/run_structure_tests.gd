@@ -523,13 +523,9 @@ func _test_late_content() -> void:
 		run_state.start_run(warrior, p_seed)
 		run_state.start_next_act()
 		for node: MapNode in run_state.map:
-			if node.encounter != null and node.encounter.min_act == 3:
-				(met if node.floor_index >= 1 else early)[node.encounter] = true
-		# The Epic of world 2 is the Elite Healer (HealerSpots), so Eternal counts too.
-		run_state.start_next_act()
-		for node: MapNode in run_state.map:
-			if node.encounter != null and node.encounter.min_act == 3:
-				met[node.encounter] = true
+			for encounter: EncounterData in [node.encounter, node.opening]:
+				if encounter != null and encounter.min_act == 3:
+					(met if node.floor_index >= 1 else early)[encounter] = true
 	t.check(not met.is_empty() and early.is_empty(), "late enemies: %d, early %d" % [met.size(), early.size()])
 	var totem: CardData = db.library.cards[&"prism_totem"]
 	run_state.start_run(mage, 22)

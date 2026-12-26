@@ -2,7 +2,7 @@
 
 Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it here.
 
-315 effects: 45 final, 270 dummy (about 1934 PixelLab generations).
+316 effects: 45 final, 271 dummy (about 1940 PixelLab generations).
 
 | Group | Final | Dummy | Shows nothing | Ugly | Cost |
 |---|---|---|---|---|---|
@@ -20,7 +20,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | Boss bans | 0 | 7 | 0 | 7 | 42 |
 | Epic tricks | 0 | 7 | 0 | 7 | 42 |
 | Burning, thorny and wet cells | 0 | 7 | 0 | 2 | 40 |
-| Other | 0 | 10 | 0 | 4 | 69 |
+| Other | 0 | 11 | 0 | 4 | 75 |
 
 ## Priority 1: in almost every fight (26, about 234 generations)
 
@@ -53,7 +53,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `spell/dark` | Dark (11 cards) | plain | borrowed | 8 | shadow orb that implodes and bursts; now the vortex of Abyssal Drown |
 | `spell/neutral_strike` | Neutral Strike (1 cards) | plain | code | 6 | white sword slash without an element |
 
-## Priority 2: often (159, about 1198 generations)
+## Priority 2: often (160, about 1204 generations)
 
 | Effect | Name | Now | Made with | Cost | To draw |
 |---|---|---|---|---|---|
@@ -192,6 +192,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `fusion/voltstrider` | Chain Blink | plain | code | 10 | blink trail of lightning |
 | `other/merge` | Merge animation | plain | code | 14 | energy shell, clash and burst around the two heroes |
 | `other/perfect` | PERFECT | plain | code | 8 | HaloWisp comes into view and says PERFECT! in big pixel letters that fade, a sassy line under it; seven entrances |
+| `other/round_start` | Round 2 | plain | code | 6 | ROUND 2 banner that slams in over the field, the new enemies drop in with a dust burst |
 | `other/world_end` | WISPHALO | plain | code | 8 | HaloWisp flies in, casts, and a gold halo off his head grows over the whole field, stronger each turn; a mending look when it heals |
 | `player_skill/arcane_barrier` | Mirror Moon | plain | code | 8 | silver moon of water that hangs over your side, then flares and throws the skill back at its caster |
 | `player_skill/eclipse_form` | Eclipse Form | plain | code | 8 | sun and moon side by side to choose from; the chosen one fills the screen |

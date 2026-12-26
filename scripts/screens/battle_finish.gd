@@ -98,8 +98,7 @@ func _end_battle(event: Dictionary) -> void:
 			sources, enemy_elements, CardDB.library, mult_best, RunState.current_encounter().kind,
 			_interest_after(), screen.sim.mult.rows())
 		if won:
-			var kind := clampi(RunState.current_encounter().kind, 0, RunState.rules.fast_win_turns.size() - 1)
-			panel.show_fast_win(screen.sim.turn, RunState.fast_gold(screen.sim.turn), RunState.rules.fast_win_turns[kind] - 1)
+			panel.show_fast_win(screen.sim.turn, RunState.fast_gold(screen.sim.turn), RunState.fast_turns() - 1)
 			panel.show_gold_parts(screen.sim.gold_rows())
 		panel.name = "VictoryPanel"
 		panel.confirmed.connect(func() -> void:

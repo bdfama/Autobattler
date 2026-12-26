@@ -50,7 +50,7 @@ func _may_be_marked(unit: BattleUnit) -> bool:
 	var sim: BattleSim = _sim.get_ref()
 	if unit.summoned or unit.flags.has(TrickRules.BOMB) or unit.flags.has("wake") or unit.stun_ticks >= sim.turn_ticks():
 		return false
-	return not unit.is_boss or sim.turn % 2 == 0
+	return not unit.is_boss or sim.round_turn(sim.turn) % 2 == 0
 
 
 ## Lower goes first: boss, ranged, flyer, walker on its way (marked the turn `before`, there, or hunting You),

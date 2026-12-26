@@ -11,12 +11,12 @@ static func is_healer(encounter: EncounterData) -> bool:
 
 
 ## Narrows the Elites for a spot in this world. `spots_left`: Elite spots of the world picked after this one.
-## Without a healer in a world, SURE_WORLD's last spot takes one. Elsewhere all healers count as one option.
+## In SURE_WORLD every spot is as likely and the last one never misses. Elsewhere all healers count as one option.
 static func narrow(run: Node, options: Array[EncounterData], spots_left: int, dice: RandomNumberGenerator) -> void:
 	var healers := options.filter(is_healer)
 	var others := options.filter(func(e: EncounterData) -> bool: return not is_healer(e))
 	if healers.is_empty() or others.is_empty():
 		return
-	var met: bool = run.map.any(func(node: MapNode) -> bool: return is_healer(node.encounter) or is_healer(node.get("opening")))
-	var sure: bool = run.act == SURE_WORLD and spots_left == 0
-	options.assign(healers if not met and (sure or dice.randi_range(0, others.size()) == 0) else others)
+	var met: bool = run.map.any(func(node: MapNode) -> bool: return is_healer(node.encounter) or is_healer(node.opening))
+	var misses := spots_left if run.act == SURE_WORLD else others.size()
+	options.assign(healers if not met and dice.randi_range(0, misses) == 0 else others)

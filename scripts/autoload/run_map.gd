@@ -40,6 +40,35 @@ static func generate_map(run: Node) -> void:
 	for node in run.map:
 		node.encounter = pick_encounter(run, node.type, run.floor_offset + node.floor_index + 1)
 	place_boss(run)
+	for node in run.map:
+		add_opening(run, node, run.rng)
+
+
+## Round 1 of a node's fight: none at place 1; normal enemies (hunters too) before the Epic and
+## before the boss of world 1; an Epic with another trick before later bosses.
+static func add_opening(run: Node, node: MapNode, dice: RandomNumberGenerator) -> void:
+	var floor_no: int = run.floor_offset + node.floor_index + 1
+	if node.type == MapNode.Type.ELITE or (node.type == MapNode.Type.BOSS and run.act == 1):
+		node.opening = pick_encounter(run, MapNode.Type.FIGHT, floor_no, dice, true)
+	elif node.type == MapNode.Type.BOSS:
+		var taken: TrickData = null
+		for other in run.map:
+			if other.type == MapNode.Type.ELITE and other.encounter != null:
+				taken = other.encounter.trick
+		node.opening = pick_encounter(run, MapNode.Type.ELITE, floor_no, dice, true, taken)
+
+
+## Openings for the unfought nodes of a save from before they existed, from the seed (not `rng`).
+## `fighting`: the fight of the current node is still to be played.
+static func ensure_openings(run: Node, fighting: bool) -> void:
+	if run.pending_next_act:
+		return
+	var from: int = run.current_node if fighting else run.current_node + 1
+	for node in run.map:
+		if node.index >= from and node.opening == null:
+			var dice := RandomNumberGenerator.new()
+			dice.seed = hash("openings:%d:%d:%d" % [run.seed_value, run.act, node.index])
+			add_opening(run, node, dice)
 
 
 ## The last floor of a world before Eternal holds the run's boss of that world.
@@ -103,8 +132,12 @@ static func boss_encounter(run: Node) -> EncounterData:
 ## A normal or elite fight does not come back in a run while an unused fitting one is left. A normal
 ## fight fits its place in the world (EncounterData.fight), comes from the latest world there is one
 ## for, and differs in main element from the other one when possible. An Epic brings a trick not met
-## yet while there is one.
-static func pick_encounter(run: Node, type: MapNode.Type, floor_no: int) -> EncounterData:
+## yet while there is one. An `opening` (round 1) skips the gentle and element limits of a normal
+## fight and, when possible, brings another trick than `other_trick`. `dice` null = run.rng.
+static func pick_encounter(run: Node, type: MapNode.Type, floor_no: int, dice: RandomNumberGenerator = null,
+		opening: bool = false, other_trick: TrickData = null) -> EncounterData:
+	if dice == null:
+		dice = run.rng
 	var kind := EncounterData.Kind.NORMAL
 	if type == MapNode.Type.ELITE:
 		kind = EncounterData.Kind.ELITE
@@ -115,13 +148,15 @@ static func pick_encounter(run: Node, type: MapNode.Type, floor_no: int) -> Enco
 	if options.is_empty():
 		options = CardDB.encounters_for(EncounterData.Kind.NORMAL, floor_no, world)
 	if kind == EncounterData.Kind.BOSS:
-		return options[run.rng.randi_range(0, options.size() - 1)]
+		return options[dice.randi_range(0, options.size() - 1)]
 	if kind == EncounterData.Kind.NORMAL:
 		# World 1 keeps to the gentle fights; later both kinds (with hunters) can come.
-		if run.act == 1:
+		if run.act == 1 and not opening:
 			narrow(options, func(e: EncounterData) -> bool: return e.fight <= 1)
 	elif kind == EncounterData.Kind.ELITE:
-		HealerSpots.narrow(run, options, 0, run.rng)
+		HealerSpots.narrow(run, options, 0 if opening else 1, dice)
+		if other_trick != null:
+			narrow(options, func(e: EncounterData) -> bool: return e.trick != null and e.trick.id != other_trick.id)
 		narrow(options, func(e: EncounterData) -> bool: return e.trick == null or not run.used_tricks.has(e.trick.id))
 	narrow(options, func(e: EncounterData) -> bool: return not run.used_encounters.has(e.id))
 	if kind == EncounterData.Kind.NORMAL:
@@ -131,10 +166,10 @@ static func pick_encounter(run: Node, type: MapNode.Type, floor_no: int) -> Enco
 		narrow(options, func(e: EncounterData) -> bool: return e.min_act == latest)
 		var taken: Array = []
 		for node in run.map:
-			if node.type == MapNode.Type.FIGHT and node.encounter != null:
+			if node.type == MapNode.Type.FIGHT and node.encounter != null and not opening:
 				taken.append(node.encounter.main_element())
 		narrow(options, func(e: EncounterData) -> bool: return not taken.has(e.main_element()))
-	var picked := options[run.rng.randi_range(0, options.size() - 1)]
+	var picked := options[dice.randi_range(0, options.size() - 1)]
 	run.used_encounters.append(picked.id)
 	if picked.trick != null and not run.used_tricks.has(picked.trick.id):
 		run.used_tricks.append(picked.trick.id)
@@ -260,15 +295,26 @@ static func buy_ban_breaker(run: Node) -> bool:
 	return true
 
 
-## Call on the sim of the current fight before start(): the bans (boss fights), the Ban Breaker and
-## your purse. finish_battle() takes what that fight cost.
+static func first_encounter(run: Node) -> EncounterData:
+	if run.current_node < 0:
+		return null
+	var opening: EncounterData = run.map[run.current_node].opening
+	return opening if opening != null else run.current_encounter()
+
+
+## Call on the sim of the current fight (built with first_encounter()) before start(): the second
+## round, the bans (boss fights), the Ban Breaker and your purse. finish_battle() takes what that
+## fight cost.
 static func prepare_sim(run: Node, sim: BattleSim) -> void:
 	run._fight_sim = sim
+	var last: EncounterData = run.current_encounter()
+	if run.map[run.current_node].opening != null:
+		sim.use_next_round(last, run.player_class.marks_in(last.kind))
 	if run.map[run.current_node].type == MapNode.Type.BOSS:
 		sim.use_bans(run.bans.duplicate(true), run.rules.ban_breaker_turns if run.has_ban_breaker else 0)
 	sim.use_purse(run.gold)
 	sim.surges.active = run.places_heroes()
-	var kind: int = run.current_encounter().kind
+	var kind: int = run.first_encounter().kind
 	sim.use_marks(run.player_class.marks_in(kind), run.rules.mark_boss_share if kind == EncounterData.Kind.BOSS else 1.0)
 
 

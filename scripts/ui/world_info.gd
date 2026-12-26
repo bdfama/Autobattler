@@ -45,6 +45,8 @@ static func tooltip(node: MapNode) -> String:
 		return node.label()
 	var text := "%s (%s)\n%s\nMain element: %s" % [node.encounter.display_name, node.label(), node.encounter.describe(),
 		CardData.element_name(node.encounter.main_element())]
+	if node.opening != null:
+		text += "\n%s" % RoundPeek.both(node.opening, node.encounter)
 	if node.type == MapNode.Type.ELITE:
 		text += "\nRisk: it curses you."
 	elif node.type == MapNode.Type.BOSS and not RunState.is_eternal():

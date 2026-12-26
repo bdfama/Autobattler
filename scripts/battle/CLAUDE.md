@@ -54,8 +54,8 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
   `skill_hand.gd` (charge, skill cards, queue, walk to cast), `cast_aim.gd`, `skill_casting.gd` (`cast_all`, `cast_hero_skill`);
   `status_rules.gd` (heal, Block, statuses, mods, stun), `move_rules.gd` (tick of a unit, hunters, spots), `death_rules.gd`,
   `fight_setup.gd` (building units), `fight_booking.gd` (fight stats).
-- Rules, one file each (`*_rules.gd`): `team_mult.gd`, recipe, ultimate, player_skill,
-  relic (+`element_relics`, `relic_points`), bond (+`bond_more`), boss (+`boss_skills`), ban, trick, linger, totem, perk, mark, wisphalo,
+- Rules, one file each (`*_rules.gd`, e.g. `round_rules.gd`): `team_mult.gd`, recipe, ultimate, player_skill,
+  round (two rounds), relic (+`element_relics`, `relic_points`), bond (+`bond_more`), boss (+`boss_skills`), ban, trick, linger, totem, perk, mark, wisphalo,
   gold, shield (+`world_growth`: enemy Thorns/Burn/Poison damage and card Shield x`card_power`), bench (`set_bench`, only before the first End turn), hero (+`hero_moves`), fusion (+`fusion_set`, `fusion_nature`, `fusion_mech`).
 - `david_heal.gd` (one-hero heals that may go on David).
 - `skill_lines.gd` (element line of a damaging SKILL), `skill_cards.gd` (a SKILL counts as a card, first cast only), `live_damage.gd`,

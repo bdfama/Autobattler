@@ -76,7 +76,8 @@ func room() -> float:
 
 
 ## A full card (a boss with two bans) gives up room step by step, until it fits: first the
-## picture, then words that move to the tooltip. Bans and the trick always stay.
+## picture, then words that move to the tooltip. Bans and the trick always stay;
+## only the trick of round 1 may end as just its name.
 func _fit() -> void:
 	await get_tree().process_frame # The wrapped texts know their height now.
 	if not is_inside_tree():
@@ -87,7 +88,8 @@ func _fit() -> void:
 		steps.append(_to_tooltip.bind("Hunters"))
 	steps.append_array([_to_tooltip.bind("Enemies"), _to_tooltip.bind("ChestSoFar"),
 			_to_tooltip.bind("BossRule/*/Text"),
-			_shrink_picture.bind(56.0), _shrink_picture.bind(40.0), _shrink_picture.bind(0.0)])
+			_shrink_picture.bind(56.0), _shrink_picture.bind(40.0), _shrink_picture.bind(0.0),
+			_to_tooltip.bind("OpeningTrick/*/Text")])
 	for step in steps:
 		# Not column.size: a Control grows to its minimum size on its own.
 		if column.get_combined_minimum_size().y <= room():
@@ -126,6 +128,9 @@ func _to_tooltip(path: String) -> void:
 				tooltip_text += "\n" + line.text
 		"ChestSoFar":
 			tooltip_text += "\n" + (part as Label).text
+		"OpeningTrick":
+			var trick := node.opening.trick
+			tooltip_text += "\n%s: %s" % [trick.display_name, trick.describe(RunState.act)]
 		"BossRule":
 			var rule := node.encounter.rule
 			tooltip_text += "\n%s: %s" % [rule.display_name, rule.text(RunState.act)]
@@ -178,8 +183,11 @@ func _add_enemies_and_rule(column: VBoxContainer) -> void:
 	var boss := node.type == MapNode.Type.BOSS
 	if boss and encounter.rule != null:
 		said += " · %s" % BossRuleData.form_name(RunState.act)
+	if node.opening != null:
+		said += " · 2 rounds"
 	element.add_child(_line(said, 15, UiKit.INK))
-	var enemies := _line(WorldInfo.enemies_text(encounter), 15, UiKit.MUTED)
+	var enemies := _line(WorldInfo.enemies_text(encounter) if node.opening == null \
+			else RoundPeek.both(node.opening, encounter), 15, UiKit.MUTED)
 	enemies.name = "Enemies"
 	enemies.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	enemies.custom_minimum_size.x = INNER
@@ -196,6 +204,10 @@ func _add_enemies_and_rule(column: VBoxContainer) -> void:
 		extra.add_theme_constant_override("separation", 3)
 		extra.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		column.add_child(extra)
+		if node.opening != null and node.opening.trick != null:
+			var first := ThreatPanel.trick(node.opening.trick, RunState.act, INNER)
+			first.name = "OpeningTrick"
+			extra.add_child(first)
 		if boss:
 			_add_bans(extra)
 		elif encounter.trick != null:
@@ -218,6 +230,9 @@ func _add_bans(extra: VBoxContainer) -> void:
 ## One line per kind of enemy that does not just walk to the nearest.
 func _add_hunters(column: VBoxContainer) -> void:
 	var hunters := node.encounter.hunters()
+	for unit in (node.opening.hunters() if node.opening != null else [] as Array[UnitData]):
+		if not hunters.has(unit):
+			hunters.append(unit)
 	if hunters.is_empty() or node.type == MapNode.Type.BOSS:
 		return
 	var list := VBoxContainer.new()
