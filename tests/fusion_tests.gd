@@ -484,7 +484,8 @@ func _test_determinism() -> void:
 		"pyroclast", "nullwing"]
 	for id: StringName in FusionNature.IDS.filter(func(i: StringName) -> bool: return t.lib.units.has(i)):
 		fusions.append(String(id))
-	var encounters: Array = t.lib.encounters.keys()
+	# Sorted as text: StringNames sort by when they were first used, so other tests would change the fights.
+	var encounters: Array = t.lib.encounters.keys().map(func(id: StringName) -> String: return String(id))
 	encounters.sort()
 	for run_index in 30:
 		var logs: Array[String] = []
