@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="effect_script"]
+[ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="unit_script"]
+[ext_resource type="Script" path="res://scripts/data/effects/heal_effect.gd" id="heal_script"]
+[ext_resource type="Script" path="res://scripts/data/effects/cleanse_effect.gd" id="cleanse_script"]
+[ext_resource type="Texture2D" path="res://art/units/sun_cleric/south.png" id="art_tex"]
+
+[sub_resource type="Resource" id="sun_cleric_heal_weakest"]
+script = ExtResource("heal_script")
+amount = 10
+per_level = 0.0
+target = 5
+grows = true
+
+[sub_resource type="Resource" id="sun_cleric_cleanse_weakest"]
+script = ExtResource("cleanse_script")
+target = 5
+
+[resource]
+script = ExtResource("unit_script")
+id = &"sun_cleric"
+display_name = "Sun Cleric"
+element = 5
+art = ExtResource("art_tex")
+unit_class = 6
+preferred_zone = 2
+max_hp = 70
+attack = 6
+attack_interval = 1.4
+attack_range = 4
+ability_name = "Morning Prayer"
+ability_mana = 90
+ability_effects = Array[ExtResource("effect_script")]([SubResource("sun_cleric_cleanse_weakest"), SubResource("sun_cleric_heal_weakest")])

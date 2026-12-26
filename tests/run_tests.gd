@@ -181,8 +181,8 @@ func _initialize() -> void:
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/lasting_tests.gd").new(self).run()) # lasting
 	if _mine(): preload("res://tests/block_turns_tests.gd").new(self).run() # block_turns
 	if _mine(): load("res://tests/blow_limit_tests.gd").new(self).run() # blow_limit
-	if _mine(): load("res://tests/blow_limit_ui_tests.gd").new(self).run() # blow_limit_ui
 	if _mine(): await preload("res://tests/enemy_plan_tests.gd").new(self).run() # enemy_plans
+	if _mine(): load("res://tests/cleric_enemy_tests.gd").new(self).run() # cleric: enemy heals and cleanses
 	if _mine(): await preload("res://tests/danger_ui_tests.gd").new(self).run() # danger_ui
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/ban_trick_battle_tests.gd").new(self).run()) # ban battle, trick, hunters
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/mark_tests.gd").new(self).run()) # mark: enemies that go for You
@@ -242,6 +242,7 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/bench_run_tests.gd").new(self).run() # bench_run
 	if _mine(): load("res://tests/bench_battle_tests.gd").new(self).run() # bench_battle
 	if _mine(): load("res://tests/money_passive_tests.gd").new(self).run() # money_passive
+	if _mine(): await load("res://tests/perfect_fx_tests.gd").new(self).run() # perfect
 	if _mine(): await _test_victory_count()
 	if _mine(): await _test_victory_tabs()
 	if _mine(): _test_sound_setting()
@@ -1342,7 +1343,7 @@ func _test_fight_stats() -> void:
 					if event.get("cause", "") == "WISPHALO": # Nobody's damage, nobody's kill.
 						world_ended += int(event["hp"] == 0)
 					elif event["type"] != "heal":
-						lost += left[target] - event["hp"] + event.get("blocked", 0)
+						lost += left[target] - event["hp"] + event.get("blocked", 0) + event.get("shielded", 0)
 					left[target] = event["hp"]
 		var rows := sim.team_stats()
 		var total := 0

@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/encounter_slot.gd" id="slot_script"]
+[ext_resource type="Script" path="res://scripts/data/encounter_data.gd" id="enc_script"]
+[ext_resource type="Resource" path="res://data/units/enemies/frost_mage.tres" id="unit_frost_mage"]
+[ext_resource type="Resource" path="res://data/units/enemies/slime.tres" id="unit_slime"]
+[ext_resource type="Resource" path="res://data/units/enemies/tide_cleric.tres" id="unit_tide_cleric"]
+
+[sub_resource type="Resource" id="frost_circle_slot_1_frost_mage"]
+script = ExtResource("slot_script")
+unit = ExtResource("unit_frost_mage")
+level = 2
+cell = Vector2i(1, 0)
+
+[sub_resource type="Resource" id="frost_circle_slot_2_frost_mage"]
+script = ExtResource("slot_script")
+unit = ExtResource("unit_frost_mage")
+level = 2
+cell = Vector2i(5, 0)
+
+[sub_resource type="Resource" id="frost_circle_slot_3_slime"]
+script = ExtResource("slot_script")
+unit = ExtResource("unit_slime")
+level = 2
+cell = Vector2i(3, 3)
+
+[sub_resource type="Resource" id="frost_circle_slot_4_tide_cleric"]
+script = ExtResource("slot_script")
+unit = ExtResource("unit_tide_cleric")
+level = 2
+cell = Vector2i(3, 1)
+
+[resource]
+script = ExtResource("enc_script")
+id = &"frost_circle"
+display_name = "Frost Circle"
+min_act = 2
+fight = 1
+enemies = Array[ExtResource("slot_script")]([SubResource("frost_circle_slot_1_frost_mage"), SubResource("frost_circle_slot_2_frost_mage"), SubResource("frost_circle_slot_3_slime"), SubResource("frost_circle_slot_4_tide_cleric")])
+gold_min = 25
+gold_max = 35
