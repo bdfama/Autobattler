@@ -76,7 +76,7 @@ static func _on_died(sim: BattleSim, unit: BattleUnit, killer: BattleUnit = null
 		sim.hero_rules.on_died(sim, unit, killer)
 	if sim.totem_rules != null:
 		sim.totem_rules.on_died(unit)
-	sim._check_end()
+	sim._check_end(false)
 	if not sim.finished:
 		if unit.team == BattleSim.Team.ENEMY:
 			StatusRules._renew_on_kill(sim, killer)

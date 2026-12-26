@@ -304,6 +304,11 @@ func _gui_input(event: InputEvent) -> void:
 		clicked.emit()
 
 
+## No tooltip over the figure or plate while a held card can go on You.
+func _get_tooltip(_at_position: Vector2) -> String:
+	return "" if _highlight else tooltip_text
+
+
 func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
 	return data is Dictionary and can_drop_check.is_valid() and can_drop_check.call(data)
 

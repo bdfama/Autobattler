@@ -489,6 +489,11 @@ func current_encounter() -> EncounterData:
 	return map[current_node].encounter if current_node >= 0 else null
 
 
+## The encounter of round 1, what a fight sim is built with; current_encounter() without an opening.
+func first_encounter() -> EncounterData:
+	return RunMap.first_encounter(self)
+
+
 ## Gold for winning the current fight. The victory screen shows it before finish_battle() pays it out.
 ## `earned`: what heroes and cards earned during the fight (BattleSim.gold_earned), counted by the first call.
 func roll_battle_gold(earned: int = 0) -> int:
@@ -519,6 +524,11 @@ func note_pace(turns: int, play_seconds: float) -> void:
 ## Gold for winning the current fight in this many turns; 0 without a turn count.
 func fast_gold(turns: int) -> int:
 	return RunRewards.fast_gold(self, turns)
+
+
+## fast_gold() pays for every turn under this; 0 without a fight.
+func fast_turns() -> int:
+	return RunRewards.fast_turns(self)
 
 
 ## The class (ChestRating.Grade) the card reward follows: the boss chest's, else the last fight's.

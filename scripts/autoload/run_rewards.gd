@@ -22,7 +22,7 @@ static func roll_battle_gold(run: Node, earned: int = 0) -> int:
 static func note_pace(run: Node, turns: int, play_seconds: float) -> void:
 	run.chest_turns += turns
 	run.chest_seconds += play_seconds
-	var par := ChestRating.par_turns(run.rules, run.current_encounter().kind)
+	var par := ChestRating.par_turns(run.rules, run.current_encounter().kind) + opening_par(run)
 	run.chest_par_turns += par
 	run.fight_rating = ChestRating.rate(run.rules, turns, play_seconds, par)
 	run._pace_noted = true
@@ -33,8 +33,21 @@ static func note_pace(run: Node, turns: int, play_seconds: float) -> void:
 static func fast_gold(run: Node, turns: int) -> int:
 	if turns <= 0 or run.current_encounter() == null:
 		return 0
+	return maxi(fast_turns(run) - turns, 0) * run.rules.fast_win_gold
+
+
+## The turn limit of fast_gold(): that of the fight's kind, plus the par turns of its opening.
+static func fast_turns(run: Node) -> int:
+	if run.current_encounter() == null:
+		return 0
 	var kind := clampi(run.current_encounter().kind, 0, run.rules.fast_win_turns.size() - 1)
-	return maxi(run.rules.fast_win_turns[kind] - turns, 0) * run.rules.fast_win_gold
+	return run.rules.fast_win_turns[kind] + opening_par(run)
+
+
+## Par turns that round 1 adds to the current fight; 0 with one round.
+static func opening_par(run: Node) -> int:
+	var opening: EncounterData = run.map[run.current_node].opening if run.current_node >= 0 else null
+	return ChestRating.par_turns(run.rules, opening.kind) if opening != null else 0
 
 
 ## The class (ChestRating.Grade) the card reward follows: the boss chest's, else the last fight's.

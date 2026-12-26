@@ -109,6 +109,8 @@ static func get_targets(sim: BattleSim, source: BattleUnit, target: Effect.Targe
 	var friendly := target in [Effect.Target.ALL_ALLIES, Effect.Target.WEAKEST_ALLY, Effect.Target.STRONGEST_ALLY, Effect.Target.ALLY]
 	if solo and sim.commander.is_alive() and friendly:
 		result.append(sim.commander)
+	if DavidHeal.chosen_for(sim, source, target, count):
+		result = [sim.commander]
 	# Enemies with no heroes in front of them target the player.
 	if result.is_empty() and source.team == BattleSim.Team.ENEMY and target != Effect.Target.SELF and not friendly \
 			and (sim.fusion_rules == null or not sim.fusion_rules.any_hidden(sim)):

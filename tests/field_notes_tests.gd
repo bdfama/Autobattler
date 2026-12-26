@@ -53,6 +53,7 @@ func _boss_fight(count: int) -> void:
 	for id: int in run.map.size():
 		if run.map[id].type == MapNode.Type.BOSS:
 			run.current_node = id
+			run.map[id].opening = null # One round: the boss rule shows from the start.
 			break
 	run.act = 6 # Room for the whole team.
 	_screen = load("res://scenes/screens/battle.tscn").instantiate()

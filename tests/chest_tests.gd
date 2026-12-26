@@ -74,13 +74,13 @@ func _test_boss_chest() -> void:
 	_win(run, MapNode.Type.FIGHT, 2, 50.0)
 	_win(run, MapNode.Type.ELITE, 4, 100.0)
 	var progress: Dictionary = run.chest_progress()
-	t.check(progress["par_turns"] == 8 and progress["turns"] == 6 and is_equal_approx(progress["seconds"], 150.0)
+	t.check(progress["par_turns"] == 11 and progress["turns"] == 6 and is_equal_approx(progress["seconds"], 150.0)
 			and progress["grade"] == ChestRating.Grade.S, "chest: par adds up over the fights")
 	t.check(run.boss_chest.is_empty(), "chest: none before the boss")
 	var before: int = run.gold
 	_win(run, MapNode.Type.BOSS, 5, 100.0)
 	var chest: Dictionary = run.boss_chest
-	t.check(chest.get("par_turns") == 15 and chest.get("turns") == 11 and chest.get("grade") == ChestRating.Grade.S
+	t.check(chest.get("par_turns") == 21 and chest.get("turns") == 11 and chest.get("grade") == ChestRating.Grade.S
 			and chest.get("card_picks") == 2 and chest.get("act") == run.act_name(), "chest: filled by the boss")
 	t.check(run.gold == before + run.last_gold_reward + run.last_interest + run.last_fast_gold + run.rules.chest_gold[3], "chest: gold paid once")
 	t.check(run.chest_progress().is_empty() and run.chest_turns == 0, "chest: counting starts anew after the boss")

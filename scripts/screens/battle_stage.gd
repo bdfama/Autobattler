@@ -155,8 +155,19 @@ func _along_line(aim: Vector2, shape: CardData.AimShape, burst: Callable) -> voi
 
 
 ## Real seconds between two steps of a unit, so that steps in a row join into one glide.
-func _step_time(unit_id: String) -> float:
-	return screen._unit_by_id(unit_id).move_ticks / float(BattleSim.TICKS_PER_SECOND) / screen.pace()
+## A runner's glide never takes longer than its own, shorter step.
+func step_seconds(unit_id: String) -> float:
+	var unit := screen._unit_by_id(unit_id)
+	var ticks := float(unit.move_ticks)
+	if runs(unit):
+		ticks = minf(ticks, MoveRules.step_time(screen.sim, unit, MarkRules.RUN))
+	return ticks / BattleSim.TICKS_PER_SECOND / screen.pace()
+
+
+## A marked walker on its way to You, the step that gets it there included: its steps are quicker.
+func runs(unit: BattleUnit) -> bool:
+	var marks := screen.sim.marks
+	return unit != null and marks != null and marks.goes_for_you(unit) and marks.kind_of(unit) == MarkRules.Kind.WALKER
 
 
 ## Moves a token from where it is now to its cell at a steady pace. The walk ends if no

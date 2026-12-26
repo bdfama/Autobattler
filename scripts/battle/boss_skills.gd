@@ -27,6 +27,8 @@ var _list: Array[BossSkillData] = []
 var _queue: Array[BossSkillData] = []
 var _next: int = 0
 var _first_turn: int = 1
+## The turn its round began; turns below count from there.
+var _round_turn: int = 1
 ## Last turn whose skill was used or lost.
 var _done_turn: int = 0
 var _casts: int = 0
@@ -59,12 +61,13 @@ static func create(sim: BattleSim, encounter: EncounterData, act: int) -> BossSk
 	if found.is_empty():
 		return null
 	for unit in sim.units:
-		if unit.team == BattleSim.Team.ENEMY and unit.data == data:
+		if unit.team == BattleSim.Team.ENEMY and unit.is_alive() and unit.data == data:
 			var skills := BossSkills.new()
 			skills.boss = unit
 			skills._sim_ref = weakref(sim)
 			skills._list = found
 			skills._queue = found.duplicate()
+			skills._round_turn = sim.round_start_turn
 			skills._first_turn = 3 if BossRuleData.form_of(act) == 0 else 1
 			return skills
 	return null
@@ -83,7 +86,8 @@ func next() -> BossSkillData:
 
 
 func _due(turn: int) -> bool:
-	return turn != _done_turn and turn >= _first_turn and turn % 2 == 1
+	var own := turn - _round_turn + 1
+	return turn != _done_turn and own >= _first_turn and own % 2 == 1
 
 
 func on_tick(sim: BattleSim) -> void:

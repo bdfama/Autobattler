@@ -62,6 +62,8 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 					screen.deck.new_hand()
 					screen._threat._freeze_hand()
 					screen._on_new_hand()
+			"round_start":
+				screen._rounds.on_round_start(event)
 			"turn_end":
 				screen._refresh_hand.call_deferred()
 			"mult": # After the return above, so it rises when the spell lands.
@@ -78,10 +80,11 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 				if token != null:
 					var step: Vector2i = (event["cell"] - token.cell).abs()
 					var jump := maxi(step.x, step.y) > 1
-					token.play_walk(event["cell"], screen.pace())
+					var hurry := 2.0 if screen._stage.runs(screen._unit_by_id(event["unit"])) else 1.0
+					token.play_walk(event["cell"], screen.pace() * hurry)
 					token.cell = event["cell"]
 					token.remove_meta(&"jumping")
-					screen._stage._glide(token, 0.15 / screen.pace() if jump else screen._stage._step_time(event["unit"]))
+					screen._stage._glide(token, 0.15 / screen.pace() if jump else screen._stage.step_seconds(event["unit"]))
 			"jump":
 				screen._stage._on_jump(event)
 			"cast_walk":

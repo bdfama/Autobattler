@@ -14,7 +14,8 @@ static func play_spell(sim: BattleSim, card: CardInstance, focus: BattleUnit = n
 	if not card.data.is_aimed():
 		aim = BattleSim.NO_AIM
 	elif aim == BattleSim.NO_AIM:
-		aim = sim.best_aim(card) if focus == null else Vector2(focus.cell)
+		aim = sim.best_aim(card) if focus == null or (focus == sim.commander and DavidHeal.takes(card.data.effects)) \
+			else Vector2(focus.cell)
 	sim.command_log.append({"tick": sim.tick, "turn": sim.turn, "card": String(card.data.id), "level": card.level,
 		"focus": focus.id if focus != null else "", "aim": aim})
 	sim.cards_played += 1
@@ -162,7 +163,8 @@ static func _play_again(sim: BattleSim, card: CardInstance, focus: BattleUnit, e
 	sim._spell_focus = sim._chosen if sim._chosen != null and sim._chosen.team == BattleSim.Team.PLAYER and not card.data.is_aimed() else null
 	var aim := BattleSim.NO_AIM
 	if card.data.is_aimed():
-		aim = sim.best_aim(card) if sim._chosen == null else Vector2(sim._chosen.cell)
+		aim = sim.best_aim(card) if sim._chosen == null or (sim._chosen == sim.commander and DavidHeal.takes(card.data.effects)) \
+			else Vector2(sim._chosen.cell)
 	sim._emit("spell", {"name": card.get_display_name(), "card_id": String(card.data.id), "aim": aim, "radius": spell_radius(sim, card),
 		"shape": card.data.aim_shape})
 	_resolve_spell(sim, card, aim, spell_radius(sim, card), true, 1)

@@ -30,7 +30,9 @@ class MeterLog extends UltimateRules:
 		super(sim, what)
 func _initialize(): go.call_deferred()
 func fight(stat: Dictionary, swap: EncounterData = null) -> String:
-	var enc = run.current_encounter() if swap == null else swap
+	var kept: EncounterData = run.current_encounter()
+	if swap != null: run.map[run.current_node].encounter = swap # prepare_sim brings it as the last round.
+	var enc: EncounterData = run.current_encounter()
 	if swap == null and OS.has_environment("SNAP") and run.is_final_boss():
 		saves.file_path = "%s/%s_%d.json" % [OS.get_environment("SNAP"), OS.get_environment("CLS"), run_seed]
 		saves.checkpoint("battle")
@@ -80,7 +82,7 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 			if h.has_free_item_slot(): run.equip(g, h); break
 	var hs := []
 	for c in run.board: hs.append({"card": run.board[c], "cell": c})
-	var sim = load("res://scripts/battle/battle_sim.gd").new(run.rules, PlayerHp.to_points(run.hp), PlayerHp.to_points(run.max_hp), hs, enc, run.floor_number(), run.bonuses(), run.next_battle_seed(), run.act, run.you, run.relic_stacks, layout, run.player_class.enemy_hp_factor(run.act), run.player_class.enemy_attack_factor(run.act))
+	var sim = load("res://scripts/battle/battle_sim.gd").new(run.rules, PlayerHp.to_points(run.hp), PlayerHp.to_points(run.max_hp), hs, run.first_encounter(), run.floor_number(), run.bonuses(), run.next_battle_seed(), run.act, run.you, run.relic_stacks, layout, run.player_class.enemy_hp_factor(run.act), run.player_class.enemy_attack_factor(run.act))
 	sim.card_power = run.player_class.card_power(run.act)
 	if "damage_taken" in sim: sim.damage_taken = run.player_class.damage_taken
 	if OS.get_environment("RECIPES") != "0": sim.use_recipes(run.recipes())
@@ -189,6 +191,7 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	mults.append([run.act, sim.mult.best])
 	if final: plan.final_left = PlayerHp.to_hp(sim.commander.hp) if sim.winner == "player" else 0
 	if plan != null and sim.winner != "player": plan.lost = "w%dk%dt%d" % [run.act, enc.kind, sim.turn]
+	if swap != null: run.map[run.current_node].encounter = kept
 	if swap != null: return "%d %.1f" % [int(sim.winner == "player"), sim.tick / 10.0]
 	if OS.get_environment("PARTS") == "1":
 		var added := 0.0

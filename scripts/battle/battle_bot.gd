@@ -156,8 +156,11 @@ static func pick_card(sim: BattleSim, cards: Array[CardInstance], energy: int = 
 	return best
 
 
-## The bomb or the leader of an Epic when this card kills it by itself; null leaves the choice to the card.
+## David when he needs the heal most (DavidHeal), or the bomb or the leader of an Epic when this card kills it by
+## itself; null leaves the choice to the card.
 static func pick_focus(sim: BattleSim, card: CardInstance) -> BattleUnit:
+	if DavidHeal.takes(card.data.effects) and DavidHeal.bot_wants(sim):
+		return sim.commander
 	if sim.trick_rules == null:
 		return null
 	var picks := sim.card_picks(card)
