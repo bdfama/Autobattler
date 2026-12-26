@@ -26,9 +26,25 @@ static func upgrade_spell(run: Node, data: CardData) -> String:
 	return "%s reached level %d%s" % [data.display_name, copies.map(func(c: CardInstance) -> int: return c.level).min(), " (all %d copies)!" % copies.size() if copies.size() > 1 else "!"]
 
 
+## The highest level of `data`, `owned` being the copy you have (or null): a hero on the board stops at 3
+## (HeroMoveData.LEVELS), one that was bought back a level below that; the rest at rules.max_level.
+static func max_level(run: Node, data: CardData, owned: CardInstance) -> int:
+	if data.fixed_level:
+		return 1
+	if not run.places_heroes() or data.kind != CardData.Kind.HERO or data.is_totem():
+		return run.rules.max_level
+	var levels := HeroMoveData.LEVELS - 1 if owned != null and owned.bought_back else HeroMoveData.LEVELS
+	return mini(run.rules.max_level, levels)
+
+
+## max_level() of this very card.
+static func card_cap(run: Node, card: CardInstance) -> int:
+	return max_level(run, card.data, card)
+
+
 ## One level for an owned hero, with its level-up choices. Returns a short text for the UI.
 static func level_hero(run: Node, card: CardInstance) -> String:
-	if card.level >= run.max_level_of(card.data):
+	if card.level >= card_cap(run, card):
 		return "%s is already max level." % card.data.display_name
 	card.level += 1
 	if card.uses_kit():

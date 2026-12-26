@@ -6,7 +6,7 @@ extends RefCounted
 
 static func raisable(run: Node) -> Array[CardInstance]:
 	var list: Array[CardInstance] = run.upgradable_spells()
-	list.append_array(run.heroes().filter(func(c: CardInstance) -> bool: return c.level < run.max_level_of(c.data)))
+	list.append_array(run.heroes().filter(func(c: CardInstance) -> bool: return c.level < RunLevels.card_cap(run, c)))
 	return list
 
 

@@ -116,7 +116,7 @@ func _test_fallen() -> void:
 	var pick: Dictionary = state.next_pick()
 	var taken: CardData = pick["options"][0]
 	state.take_pick(0)
-	t.check(state.starter_levels.ids.has(taken.id) and state.starter_levels.bought_act == 0, "starter: the replacement is the starter")
+	t.check(state.starter_levels.ids == [taken.id] and state.starter_levels.bought_act == 0, "starter: the replacement is the starter")
 	var offers: Dictionary = state.open_shop()
 	t.check(_first(offers, taken) and offers["fallen"].has(hero) and not offers["heroes"].has(data),
 			"starter: a place beside a fallen hero")
@@ -128,7 +128,7 @@ func _test_fallen() -> void:
 			and offers["heroes"].size() == 1, "starter: one place with three fallen")
 	state.buy_back(hero)
 	state.starter_levels.bought_act = state.act
-	t.check(not state.can_acquire(data) and not state.can_acquire(taken), "starter: a bought back one still counts")
+	t.check(state.can_acquire(data) and not state.can_acquire(taken), "starter: a bought back one is an ordinary hero")
 
 
 func _test_lock() -> void:

@@ -197,7 +197,8 @@ static func _skip_rewards(run: Node) -> void:
 
 
 ## Fallen heroes are gone for good, a merged one with both halves; their gear goes to the bag,
-## unlocked. Together they queue one pick of a new hero, not in Eternal (the shop buys them back).
+## unlocked. Together they queue one pick of a new hero, not in Eternal. The shop sells each back once;
+## the pick names those in "back", "gone" is true without any.
 static func bury(run: Node, dead: Array[CardInstance]) -> void:
 	if dead.is_empty():
 		return
@@ -220,6 +221,9 @@ static func bury(run: Node, dead: Array[CardInstance]) -> void:
 	pick["fallen"] = " and ".join(dead.map(func(hero: CardInstance) -> String: return hero.data.display_name))
 	pick["level"] = dead.map(func(hero: CardInstance) -> int: return replacement_level(lowest, hero.level)).max()
 	pick["exclude"] = exclude
+	var back := dead.filter(func(hero: CardInstance) -> bool: return not hero.bought_back)
+	pick["back"] = " and ".join(back.map(func(hero: CardInstance) -> String: return hero.data.display_name))
+	pick["gone"] = back.is_empty()
 	if starter:
 		pick["starter"] = true # The hero taken here becomes the starter.
 
