@@ -11,6 +11,10 @@ static func aim_targets(sim: BattleSim, card: CardInstance, aim: Vector2, chosen
 	if not card.data.is_aimed():
 		return result
 	var enemies := card.data.aims_at_enemies()
+	# A heal for one hero held over David: he gets all of it, wherever he stands (DavidHeal).
+	var on_you := chosen != null and chosen == sim.commander and DavidHeal.takes(card.data.effects)
+	if on_you and not enemies:
+		return [sim.commander] as Array[BattleUnit]
 	var side := sim.living(BattleSim.Team.ENEMY if enemies else BattleSim.Team.PLAYER)
 	var inside := sim._in_area(side, aim, sim.spell_radius(card), card.data.aim_shape)
 	for effect in card.data.effects:
@@ -20,7 +24,7 @@ static func aim_targets(sim: BattleSim, card: CardInstance, aim: Vector2, chosen
 			if not result.has(unit):
 				result.append(unit)
 	# A player without fighters is their own ally, wherever they aim.
-	if not enemies and sim._stands_alone() and sim.commander.is_alive():
+	if on_you or (not enemies and sim._stands_alone() and sim.commander.is_alive()):
 		result.append(sim.commander)
 	return result
 
@@ -61,6 +65,9 @@ static func card_picks(sim: BattleSim, card: CardInstance) -> Array[BattleUnit]:
 		if PlayerSkillRules.mode_of(card.data) == PlayerSkillEffect.Mode.WAR_HORN:
 			result.append_array(sim.skill_rules.callable_heroes(sim))
 	elif card.data.needs_target() and not sim.living(BattleSim.Team.PLAYER).is_empty():
+		result.append_array(sim.living(BattleSim.Team.PLAYER))
+		result.append(sim.commander)
+	elif DavidHeal.takes(card.data.effects) and sim.commander.is_alive():
 		result.append_array(sim.living(BattleSim.Team.PLAYER))
 		result.append(sim.commander)
 	return result
