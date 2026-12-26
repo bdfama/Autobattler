@@ -17,6 +17,7 @@ func run() -> void:
 	_test_single_hits()
 	_test_perfect()
 	_test_turn_perfect()
+	_test_big_play()
 
 
 ## Two enemies with 1000 HP: the first is the toughest type, the second a mob beside it.
@@ -196,3 +197,58 @@ func _test_turn_perfect() -> void:
 	_attack(without)
 	_burn(without)
 	t.check(without.units[0].hp == both.units[0].hp and both.units[0].hp < 1000, "the tally leaves HP as it is")
+
+
+func _big_plays(sim: BattleSim) -> Array:
+	return sim.take_events().filter(func(e: Dictionary) -> bool: return e["type"] == "big_play").map(
+			func(e: Dictionary) -> int: return e["kills"])
+
+
+func _test_big_play() -> void:
+	var double := _fight(EncounterData.Kind.NORMAL)
+	DamagePreview.card(double, _card(1))
+	t.check(_big_plays(double).is_empty(), "a preview cheers nothing")
+	double.play_spell(_card(1))
+	t.check(_big_plays(double) == [2], "two kills in one card are one big_play, also after a preview")
+	var apart := _fight(EncounterData.Kind.NORMAL)
+	var small := _card(1)
+	(small.data.effects[0] as DamageEffect).amount = 10
+	apart.units[0].hp = 10
+	apart.play_spell(small)
+	t.check(not apart.units[0].is_alive() and _big_plays(apart).is_empty(), "one kill is no big_play")
+	apart.units[1].hp = 10
+	apart.play_spell(small)
+	t.check(not apart.units[1].is_alive() and _big_plays(apart).is_empty(), "two kills by two cards are no big_play")
+	var rounds := BattleSim.new(t.lib.rules, 100000, 100000, [t._hero(String(t._class_heroes()[0].id), Vector2i(2, 5), 2)],
+			t.lib.encounters[&"slimes"], 4, [] as Array[RelicData], 3, 1)
+	rounds.use_next_round(t.lib.encounters[&"slimes"])
+	rounds.start()
+	rounds.take_events()
+	var strip := _card(1)
+	(strip.data.effects[0] as DamageEffect).strip_block = true
+	rounds.play_spell(strip)
+	t.check(rounds.round == 2 and _big_plays(rounds).size() == 1, "the first round cheers")
+	rounds.play_spell(strip)
+	t.check(rounds.finished and _big_plays(rounds).is_empty(), "no second big_play in round 2")
+	var perfect := _fight(EncounterData.Kind.BOSS)
+	perfect.units[1].hp = 10
+	perfect.units[0].hp = 10
+	perfect.play_spell(small)
+	t.check(perfect.finished and _big_plays(perfect) == [2], "two kills without a PERFECT cheer in a boss fight too")
+	var shown := _fight(EncounterData.Kind.BOSS)
+	shown.units[0].hp = 800
+	shown.play_spell(_card(1))
+	var events := shown.take_events()
+	t.check(events.any(func(e: Dictionary) -> bool: return e["type"] == "perfect") and not shown.units[1].is_alive()
+			and shown.units[0].is_alive(), "a PERFECT blow with one kill")
+	var both := _fight(EncounterData.Kind.BOSS)
+	both.units[0].hp = 750
+	both.play_spell(_card(1))
+	t.check(both.finished and _big_plays(both).is_empty(), "no big_play with a PERFECT in that blow")
+	var enemy := _fight(EncounterData.Kind.NORMAL)
+	var effect := _card(1).data.effects[0] as DamageEffect
+	effect.target = Effect.Target.ALL_ALLIES
+	var caster := enemy.units[0]
+	caster.ability_effects = [effect] as Array[Effect]
+	enemy.cast_all(caster)
+	t.check(enemy.living(BattleSim.Team.ENEMY).is_empty() and _big_plays(enemy).is_empty(), "an enemy blow cheers nothing")

@@ -15,6 +15,8 @@ var _dealt: Dictionary = {} ## Unit -> what the open blow did to it, also past t
 var _told: bool = false ## The open blow showed its PERFECT.
 var _depth: int = 0
 var _turns := TurnBlow.new()
+var _deaths: int = -1 ## Enemy deaths when a blow of your side opened; -1 = not counted.
+var _cheered: bool = false ## `big_play` once per fight; setup() of round 2 keeps it.
 
 
 ## After the units are placed (and the bosses marked).
@@ -39,15 +41,22 @@ func setup(sim: BattleSim, encounter: EncounterData) -> void:
 				_limit(unit, sim.rules.blow_limit_elite)
 
 
-func open() -> void:
+## `yours` is the fight when the blow is one of your side, null for an enemy blow or a dry run.
+func open(yours: BattleSim = null) -> void:
 	if _depth == 0:
 		_begin(_hp_now(), {}, false)
+		_deaths = yours.counts.enemy_deaths if yours != null else -1
 	_depth += 1
 
 
-func close() -> void:
+## The outermost blow of your side that killed 2 or more enemies without a PERFECT is a `big_play`.
+func close(sim: BattleSim) -> void:
 	_depth -= 1
 	if _depth == 0:
+		var kills := sim.counts.enemy_deaths - _deaths
+		if _deaths >= 0 and kills >= 2 and not _told and not _cheered:
+			_cheered = true
+			sim._emit("big_play", {"kills": kills})
 		_begin({}, {}, false)
 
 
@@ -88,9 +97,10 @@ func snapshot() -> Array:
 	return [_start.duplicate(), _dealt.duplicate(), _told] if _depth > 0 else [_hp_now(), {}, false]
 
 
-func resume(from: Array) -> void:
+func resume(from: Array, yours: BattleSim = null) -> void:
 	if _depth == 0:
 		_begin(from[0].duplicate(), from[1].duplicate(), from[2])
+		_deaths = yours.counts.enemy_deaths if yours != null else -1
 	_depth += 1
 
 
