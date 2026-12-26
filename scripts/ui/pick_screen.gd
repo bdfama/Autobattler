@@ -15,7 +15,7 @@ const RELIC_TOP := 98.0
 const RELIC_HEIGHT := 562.0
 const RELIC_TEXT_AT := 216.0
 const RELIC_CARDS_AT := 310.0 ## "Comes with:" and below it the cards.
-const RELIC_LINE := "It changes the rules for this whole run."
+const RELIC_LINE := "You keep it for this whole run."
 
 var _body: Control
 

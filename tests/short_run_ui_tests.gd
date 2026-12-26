@@ -90,7 +90,7 @@ func _test_start_flow() -> void:
 		await _close(main)
 		return
 	t.check((picks.find_child("Title", true, false) as Label).text == "Choose your starting relic" \
-			and (picks.find_child("Why", true, false) as Label).text == "It changes the rules for this whole run." \
+			and (picks.find_child("Why", true, false) as Label).text == "You keep it for this whole run." \
 			and picks.find_child("SkipPick", true, false) == null, "title and line, no skip")
 	var options: Array = state.next_pick()["options"]
 	var with_cards := -1
