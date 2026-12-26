@@ -16,6 +16,7 @@ static func played(sim: BattleSim, unit: BattleUnit) -> void:
 		return
 	sim.counts.cards_this_turn += 1
 	sim.counts.skill_turn[unit.id] = sim.turn
+	BuildRelics.on_card(sim)
 
 
 ## The first cast of a SKILL (repeats never come here).

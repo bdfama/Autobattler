@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
+[ext_resource type="Texture2D" path="res://art/relics/set/shared_battery.png" id="art"]
+
+[sub_resource type="Resource" id="rule"]
+script = ExtResource("2")
+rule = &"static_cloak"
+values = {"every": 5.0}
+per_world = Array[String]([])
+mods = Array[Dictionary]([])
+text = "Every {every}th card you play in a turn gives {you} 1 Block."
+growth = 0
+max_stacks = 0
+needs = ""
+on_dice = true
+
+[resource]
+script = ExtResource("3")
+id = &"static_cloak"
+display_name = "Static Cloak"
+art = ExtResource("art")
+rarity = 4
+needs_heroes = false
+element = 0
+effects = Array[ExtResource("1")]([SubResource("rule")])

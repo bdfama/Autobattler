@@ -79,12 +79,13 @@ static func heal(sim: BattleSim, target: BattleUnit, amount: int, source: Battle
 	if over > 0 and not swarm.is_empty():
 		sim.fusion_rules.overheal_block(sim, swarm, target)
 		return 0
+	BuildRelics.on_overheal(sim, target, over)
 	return over
 
 
 ## Whether healing this unit does anything now.
 static func wants_heal(sim: BattleSim, unit: BattleUnit) -> bool:
-	return not is_poisoned(unit) and (unit.hp < unit.max_hp \
+	return not is_poisoned(unit) and (unit.hp < unit.max_hp or BuildRelics.takes_overheal(sim, unit) \
 		or (sim.fusion_rules != null and not sim.fusion_rules.swarm(unit).is_empty()))
 
 
@@ -156,6 +157,10 @@ static func add_status(sim: BattleSim, target: BattleUnit, status: BattleUnit.St
 			target.status_rows[status] = sim._source
 	sim._emit("status", {"target": target.id, "status": BattleUnit.STATUS_NAMES[status], "stacks": stacks,
 		"text": target.status_text()})
+	if stacks > 0 and status == BattleUnit.Status.BURN:
+		BuildRelics.on_burn(sim, target)
+	elif status == BattleUnit.Status.REGEN:
+		BuildRelics.on_regen(sim, target)
 	if sim.hero_rules != null and stacks > 0 and not status in BattleSim.DEBUFF_STATUSES:
 		sim.hero_rules.share_buff(sim, target, func(unit: BattleUnit) -> void: add_status(sim, unit, status, stacks))
 
@@ -525,6 +530,8 @@ static func _count_down_statuses(sim: BattleSim) -> void:
 				BattleUnit.Status.RAGE, BattleUnit.Status.SLOW, BattleUnit.Status.BLIND, BattleUnit.Status.POISON]:
 			if unit.get_status(timed) > 0:
 				unit.change_status(timed, -1)
+				if timed == BattleUnit.Status.RAGE and unit.get_status(timed) <= 0:
+					BuildRelics.on_rage_over(sim, unit)
 		if unit.get_status(BattleUnit.Status.SILENCE) <= 0:
 			unit.flags.erase(DARK_SILENCE)
 

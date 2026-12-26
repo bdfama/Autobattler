@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
+[ext_resource type="Texture2D" path="res://art/relics/set/anchor_vine.png" id="art"]
+
+[sub_resource type="Resource" id="rule"]
+script = ExtResource("2")
+rule = &"deep_roots"
+values = {"strength": 2.0}
+per_world = Array[String]([])
+mods = Array[Dictionary]([])
+text = "Heroes have +{strength} Strength for every Regen they hold."
+growth = 0
+max_stacks = 0
+needs = "element:2|cards:2"
+on_dice = true
+
+[resource]
+script = ExtResource("3")
+id = &"deep_roots"
+display_name = "Deep Roots"
+art = ExtResource("art")
+rarity = 4
+needs_heroes = false
+element = 2
+effects = Array[ExtResource("1")]([SubResource("rule")])

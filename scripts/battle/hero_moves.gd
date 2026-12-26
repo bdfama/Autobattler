@@ -569,6 +569,16 @@ func _cast_spirit_call(core: FusionRules, sim: BattleSim, made: Dictionary) -> v
 	_add_spirit(core, sim, made, "Spirit", Vector2(unit.cell) + Vector2(0, -1), _amount(made, "hp_power"), _amount(made, "bite_power"), null)
 
 
+## Spirit Bell: Spirits of Spirit Call for `unit`, without a skill used; booked on the current source.
+func call_spirits(core: FusionRules, sim: BattleSim, unit: BattleUnit, data: HeroMoveData, count: int) -> void:
+	var made := {"data": data, "unit": unit, "power": float(HeroMoveData.stats_of(unit).get(data.stat, 0)),
+		"magic": data.stat == HeroMoveData.MAGIC, "reacted": false, "source": sim.current_source(),
+		"element": data.element_for(unit.element), "set": self}
+	for i in count:
+		_add_spirit(core, sim, made, "Spirit", Vector2(unit.cell) + Vector2(0, -1), _amount(made, "hp_power"),
+			_amount(made, "bite_power"), null)
+
+
 func _add_spirit(core: FusionRules, sim: BattleSim, made: Dictionary, title: String, near: Vector2, hp: int, attack: int,
 		look: UnitData) -> void:
 	var unit: BattleUnit = made["unit"]
@@ -579,7 +589,7 @@ func _add_spirit(core: FusionRules, sim: BattleSim, made: Dictionary, title: Str
 		spirit.attack_range = look.attack_range
 	spirit.flags["cast"] = made
 	# Called while you plan: this turn counts as the first.
-	_spirits.append({"unit": spirit, "until": sim.tick + sim.turn_ticks_left() + sim.turn_ticks() * (int(made["data"].value("turns")) - 1)})
+	_spirits.append({"unit": spirit, "until": sim.tick + sim.turn_ticks_left() + sim.turn_ticks() * (int(made["data"].value("turns")) - 1 + BuildRelics.spirit_turns(sim))})
 	core.step(sim, made, "sprout", [spirit], [spirit.cell])
 
 
