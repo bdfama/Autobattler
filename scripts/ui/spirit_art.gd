@@ -42,6 +42,7 @@ const ROWS: Array[String] = [
 ]
 
 static var _texture: ImageTexture
+static var _elder: ImageTexture
 
 
 static func texture() -> ImageTexture:
@@ -55,11 +56,22 @@ static func texture() -> ImageTexture:
 	return _texture
 
 
+## Elder Spirit: the same picture at twice the size, as big as a hero.
+static func _elder_texture() -> ImageTexture:
+	if _elder == null:
+		var image := texture().get_image()
+		image.resize(image.get_width() * 2, image.get_height() * 2, Image.INTERPOLATE_NEAREST)
+		_elder = ImageTexture.create_from_image(image)
+	return _elder
+
+
 ## The token of a summoned spirit, its feet hovering on the cell like any unit.
 static func token(unit: BattleUnit) -> UnitToken:
-	var made := UnitToken.new().setup(unit.display_name, unit.element, texture(), 1, false)
-	made.body_scale = 0.6 # Only the shadow: the picture already has its size.
+	var elder := unit.flags.has(HeroMoves.DRAWS_ALL)
+	var made := UnitToken.new().setup(unit.display_name, unit.element, _elder_texture() if elder else texture(), 1, false)
+	made.body_scale = 1.0 if elder else 0.6 # Only the shadow: the picture already has its size.
 	made.unit_id = unit.id
-	made.tooltip_text = "%s\nHP %d, damage %d. Fights for you." % [unit.display_name, unit.max_hp, unit.attack]
+	made.tooltip_text = "%s\nHP %d, damage %d. Fights for you.%s" % [unit.display_name, unit.max_hp, unit.attack,
+		"\nAll enemies attack it." if elder else ""]
 	made.mouse_filter = Control.MOUSE_FILTER_PASS
 	return made

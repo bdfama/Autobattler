@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e_base"]
+[ext_resource type="Script" path="res://scripts/data/effects/haunted_grove_effect.gd" id="x0"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="card"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/bloom_sanctuary.png" id="art"]
+
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("x0")
+target = 11
+
+[resource]
+script = ExtResource("card")
+id = &"haunted_grove"
+display_name = "Haunted Grove"
+flavor_text = "Every tree remembers somebody."
+for_class = &"warrior"
+element = 2
+combo_type = 1
+rarity = 4
+cost = 0
+art = ExtResource("art")
+spell_group = 0
+effects = Array[ExtResource("e_base")]([SubResource("E0")])

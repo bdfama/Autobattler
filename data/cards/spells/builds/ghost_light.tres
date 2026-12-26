@@ -12,6 +12,7 @@ hp_per_level = 27.0
 attack = 15.0
 attack_per_level = 7.0
 turns = 2
+count = 2
 target = 11
 
 [resource]

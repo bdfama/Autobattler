@@ -147,10 +147,15 @@ static func on_hp_cost(sim: BattleSim) -> void:
 	relics.flash(sim, &"red_ledger")
 
 
-## An enemy died, its statuses still on it: Frozen Assets pays, Avalanche is only noted (flush()).
+## An enemy died, its statuses still on it: Frozen Assets pays, Avalanche and Restless Soil are only
+## noted (flush()).
 static func on_died(sim: BattleSim, unit: BattleUnit) -> void:
 	var relics := sim.relic_rules
-	if relics == null or unit.team != BattleSim.Team.ENEMY or unit.get_status(BattleUnit.Status.SLOW) <= 0:
+	if relics == null or unit.team != BattleSim.Team.ENEMY:
+		return
+	if relics.has(&"restless_soil") and not unit.flags.has(CallRules.CALLED):
+		relics.build_state["soil"] = int(relics.build_state.get("soil", 0)) + 1
+	if unit.get_status(BattleUnit.Status.SLOW) <= 0:
 		return
 	if relics.has(&"avalanche"):
 		relics.build_state["avalanche"] = int(relics.build_state.get("avalanche", 0)) + 1
@@ -158,29 +163,80 @@ static func on_died(sim: BattleSim, unit: BattleUnit) -> void:
 		_steal(sim, relics, &"frozen_assets", unit)
 
 
-## The Avalanches that wait, one per death; never inside the handling of a death. A death by one
-## waits its turn in the same loop, which ends because every round needs a new death.
+## A summoned unit died or faded. Last Whisper notes a Spirit once (flush()), not when the fight is over.
+static func on_spirit_gone(sim: BattleSim, unit: BattleUnit) -> void:
+	if not unit.flags.erase(HeroMoves.SPIRIT):
+		return
+	var relics := sim.relic_rules
+	if relics == null or sim.finished or not relics.has(&"last_whisper"):
+		return
+	var whispers: Array = relics.build_state.get_or_add("whispers", [])
+	whispers.append(unit.cell)
+
+
+## What waits since a death: Avalanche, Last Whisper and Restless Soil, one at a time and never inside
+## the handling of a death. What one of them kills or lets fade waits its turn in the same loop, which
+## ends because every round needs a new death of an enemy or a Spirit, and Spirits only rise from enemies here.
 static func flush(sim: BattleSim) -> void:
 	var relics := sim.relic_rules
-	if relics == null or int(relics.build_state.get("avalanche", 0)) <= 0 or relics.build_state.has("sliding"):
+	if relics == null or relics.build_state.has("sliding") or not _is_waiting(relics):
 		return
 	relics.build_state["sliding"] = true
-	var previous := sim.use_relic(relics.relic_of(&"avalanche"))
 	var caster := sim._caster
 	sim._caster = sim.commander
 	sim.blows.open(sim)
-	while int(relics.build_state["avalanche"]) > 0 and not sim.finished:
-		relics.build_state["avalanche"] -= 1
-		var slowed := sim.living(BattleSim.Team.ENEMY).filter(
-			func(u: BattleUnit) -> bool: return u.get_status(BattleUnit.Status.SLOW) > 0)
-		if not slowed.is_empty():
-			relics.flash(sim, &"avalanche")
-		for foe: BattleUnit in slowed:
-			sim.relic_damage(sim.commander, foe, roundi(relics.val(&"avalanche", "damage")), CardData.Element.NEUTRAL)
+	while _is_waiting(relics) and not sim.finished:
+		if int(relics.build_state.get("avalanche", 0)) > 0:
+			_slide(sim, relics)
+		elif not (relics.build_state.get("whispers", []) as Array).is_empty():
+			_whisper(sim, relics, (relics.build_state["whispers"] as Array).pop_front())
+		else:
+			_rise(sim, relics)
 	sim.blows.close(sim)
 	sim._caster = caster
-	sim.restore_source(previous)
 	relics.build_state.erase("sliding")
+
+
+static func _is_waiting(relics: RelicRules) -> bool:
+	return int(relics.build_state.get("avalanche", 0)) > 0 or int(relics.build_state.get("soil", 0)) > 0 \
+		or not (relics.build_state.get("whispers", []) as Array).is_empty()
+
+
+static func _slide(sim: BattleSim, relics: RelicRules) -> void:
+	relics.build_state["avalanche"] -= 1
+	var slowed := sim.living(BattleSim.Team.ENEMY).filter(
+		func(u: BattleUnit) -> bool: return u.get_status(BattleUnit.Status.SLOW) > 0)
+	if slowed.is_empty():
+		return
+	var previous := sim.use_relic(relics.relic_of(&"avalanche"))
+	relics.flash(sim, &"avalanche")
+	for foe: BattleUnit in slowed:
+		sim.relic_damage(sim.commander, foe, roundi(relics.val(&"avalanche", "damage")), CardData.Element.NEUTRAL)
+	sim.restore_source(previous)
+
+
+## Last Whisper: the enemy nearest to where the Spirit was.
+static func _whisper(sim: BattleSim, relics: RelicRules, cell: Vector2i) -> void:
+	var nearest: BattleUnit = null
+	for foe in sim.living(BattleSim.Team.ENEMY):
+		if not foe.flags.has("wake") \
+				and (nearest == null or BattleSim._distance_sq(cell, foe.cell) < BattleSim._distance_sq(cell, nearest.cell)):
+			nearest = foe
+	if nearest == null:
+		return
+	var previous := sim.use_relic(relics.relic_of(&"last_whisper"))
+	relics.flash(sim, &"last_whisper")
+	sim.relic_damage(sim.commander, nearest, roundi(relics.val(&"last_whisper", "damage")), CardData.Element.NEUTRAL)
+	sim.restore_source(previous)
+
+
+## Restless Soil: one Spirit for one dead enemy.
+static func _rise(sim: BattleSim, relics: RelicRules) -> void:
+	relics.build_state["soil"] -= 1
+	var previous := sim.use_relic(relics.relic_of(&"restless_soil"))
+	relics.flash(sim, &"restless_soil")
+	SpiritEffect.new().summon(sim, 0, sim.current_source(), CardData.Element.EARTH)
+	sim.restore_source(previous)
 
 
 ## Sticky Fingers: a hit of your side that took HP or was stopped by Shield.

@@ -2934,8 +2934,10 @@ func _test_rule_relics() -> void:
 			&"blank_page", &"cooling_valve", &"deep_roots", &"empty_chair", &"rain_gauge", &"red_ledger", &"static_cloak",
 			&"thin_ice", &"third_eye",
 			# Need Slow, Blind or a Water card: slow_card_tests.
-			&"avalanche", &"frozen_assets", &"sticky_fingers", &"wellspring"], "%s changes a fight" % relic.id)
-	check(count == 126, "the set has 126 relics")
+			&"avalanche", &"frozen_assets", &"sticky_fingers", &"wellspring",
+			# Needs Spirits: build_relic_tests.
+			&"last_whisper"], "%s changes a fight" % relic.id)
+	check(count == 128, "the set has 128 relics")
 
 
 ## The relics for the SKILLs of merged heroes, on their own: the mixed teams above don't always show them.
