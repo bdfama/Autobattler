@@ -61,6 +61,7 @@ func _build_menu() -> void:
 	new_game["action"] = _on_new_game
 	var items: Array[Dictionary] = [
 		new_game,
+		_item("Adventure", "Adventure", "continue", CardData.Element.LIGHT, "adventure"),
 		_item("BuildDeck", "Build deck", "deck", CardData.Element.WATER, "deck_builder"),
 		_item("Unlocks", "Unlock cards", "unlock", CardData.Element.EARTH, "unlocks"),
 		_item("Leaderboard", "Leaderboard", "board", CardData.Element.DARK, "leaderboard"),

@@ -12,7 +12,7 @@
 | `docs/areas/run-shop.md` | shop, packs, free offers, card odds, rerolls, interest |
 | `docs/areas/run-map.md` | map, worlds, Eternal, bosses, bans, encounters, converting old saves |
 | `docs/areas/run-rewards.md` | boss chest, fight rating, relics |
-| `docs/areas/run-extras.md` | secret recipes, tutorial |
+| `docs/areas/run-extras.md` | secret recipes, tutorial, adventure |
 | `docs/areas/run-saves.md` | autosave, run log, leaderboard, unlocks, gem and debug locks, shelved cards |
 | `docs/areas/run-classes.md` | player classes, the Mage, totems, companions, player skills, ultimate |
 
