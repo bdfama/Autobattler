@@ -564,6 +564,7 @@ func after_jump(sim: BattleSim, unit: BattleUnit) -> void:
 
 ## Runs at the start of every tick.
 func on_tick(sim: BattleSim) -> void:
+	BuildRelics.flush(sim)
 	var opening := is_opening(sim)
 	if _was_opening and not opening:
 		_was_opening = false

@@ -568,7 +568,8 @@ func spirit_count() -> int:
 	return _own_spirits().size()
 
 
-## A Spirit of a card: `made` needs "unit" (the owner), "data", "turns", "magic" and "source".
+## A Spirit of a card: `made` needs "unit" (the owner), "data", "turns", "magic", "source", "element" and
+## "body" (the element of the Spirit itself, else the owner's).
 func summon_spirit(core: FusionRules, sim: BattleSim, made: Dictionary, near: Vector2, hp: int, attack: int) -> void:
 	_add_spirit(core, sim, made, "Spirit", near, hp, attack, null)
 
@@ -592,7 +593,7 @@ func call_spirits(core: FusionRules, sim: BattleSim, unit: BattleUnit, data: Her
 func _add_spirit(core: FusionRules, sim: BattleSim, made: Dictionary, title: String, near: Vector2, hp: int, attack: int,
 		look: UnitData) -> void:
 	var unit: BattleUnit = made["unit"]
-	var spirit := core.summon(sim, title, unit.element, near, hp, attack)
+	var spirit := core.summon(sim, title, made.get("body", unit.element), near, hp, attack)
 	if spirit == null:
 		return
 	if look != null:

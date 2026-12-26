@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/dampen.png" id="a"]
+[ext_resource type="Script" path="res://scripts/data/effects/count_damage_effect.gd" id="x"]
+
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("x")
+amount = 20.0
+per_level = 9.0
+count = 17
+per_count = 10.0
+per_count_level = 4.5
+target = 0
+
+[resource]
+script = ExtResource("c")
+id = &"glacier_spike"
+display_name = "Glacier Spike"
+flavor_text = "Every stiff leg feeds the ice."
+for_class = &"warrior"
+element = 1
+combo_type = 0
+rarity = 2
+cost = 1
+art = ExtResource("a")
+spell_group = 1
+effects = Array[ExtResource("e")]([SubResource("E0")])

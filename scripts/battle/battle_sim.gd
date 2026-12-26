@@ -660,6 +660,7 @@ func step() -> Array[Dictionary]:
 func _next_turn() -> void:
 	BuildRelics.turn_ends(self)
 	_end_of_turn()
+	BuildRelics.flush(self) # Of Burn deaths, while the enemies are still Slowed.
 	_check_end()
 	if finished:
 		return

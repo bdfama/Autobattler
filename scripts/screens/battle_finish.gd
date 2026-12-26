@@ -85,6 +85,9 @@ func _end_battle(event: Dictionary) -> void:
 	screen._threat._show_earned(screen.sim.gold_earned())
 	RunState.note_fight(screen.sim.unlock_facts())
 	var gold := RunState.roll_battle_gold(screen.sim.gold_earned()) if won else 0
+	if won:
+		var stolen: Variant = screen.sim.counts.get("stolen_items")
+		RunState.steal_items(0 if stolen == null else int(stolen))
 	RunState.log_fight(screen.sim, won, gold)
 	RunEndView.lost_cause = "Lost to WISPHALO" if screen.sim.lost_to_world_end else ""
 	if screen.sim.lost_to_world_end:

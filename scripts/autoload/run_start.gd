@@ -35,6 +35,7 @@ static func start_run(run: Node, p_class: PlayerClassData, p_seed: int = 0, p_de
 	run.shop_kept = {}
 	run.pack_state = PackRules.new()
 	run.starter_levels = StarterLevels.new()
+	run.theft = RunSteal.new()
 	run.quota = RarityQuota.new()
 	run.quota.begun = true
 	run.board.clear()

@@ -14,6 +14,9 @@ const SIZE := 4
 const STRENGTH := 2.0
 ## Every recipe gives You this share of your max HP back: a big moment for a weak build too.
 const YOU_HEAL := 0.12
+## Instead, for a recipe with at least HOT_CARDS Fire or Lightning cards in its order.
+const YOU_HEAL_HOT := 0.25
+const HOT_CARDS := 2
 ## Attacks per turn the heroes get while a recipe's haste lasts.
 const HASTE_ATTACKS := 1.0
 const HASTE_KEY := "recipe:haste"
@@ -456,6 +459,10 @@ func _hit_extras(sim: BattleSim, recipe: RecipeData, targets: Array[BattleUnit])
 			sim.add_status(foe, BattleUnit.Status.POISON, recipe.poison)
 		if recipe.stun_turns > 0.0:
 			sim.stun(foe, sim.ticks(recipe.stun_turns))
+		if recipe.silence_turns > 0:
+			sim.add_status(foe, BattleUnit.Status.SILENCE, recipe.silence_turns)
+		if recipe.blind_turns > 0:
+			sim.add_status(foe, BattleUnit.Status.BLIND, recipe.blind_turns)
 	if recipe.push_back:
 		_push_back(sim, alive)
 	if recipe.pull_together:
@@ -495,10 +502,19 @@ func _help_your_side(sim: BattleSim, recipe: RecipeData) -> void:
 	sim._source = FightSources.source(&"recipe", recipe.id, recipe.display_name, sim.commander)
 	sim._caster = sim.commander
 	var heroes := sim.living(BattleSim.Team.PLAYER)
-	sim.heal(sim.commander, roundi(sim.commander.max_hp * YOU_HEAL), sim.commander)
+	sim.heal(sim.commander, roundi(sim.commander.max_hp * you_heal_share(recipe)), sim.commander)
 	if recipe.heal > 0.0:
 		for unit: BattleUnit in heroes + ([sim.commander] as Array[BattleUnit]):
 			sim.heal(unit, roundi(unit.max_hp * recipe.heal), sim.commander)
+	if recipe.heal_flat > 0 or recipe.regen > 0:
+		# A heal for all heroes reaches You too (HealRules).
+		var fighters := heroes.filter(func(u: BattleUnit) -> bool: return not u.summoned and not u.companion and not u.is_totem())
+		for unit in HealRules.with_you(sim, fighters):
+			if recipe.heal_flat > 0:
+				sim.heal(unit, PlayerHp.to_points(recipe.heal_flat) if unit.is_commander
+					else roundi(recipe.heal_flat * sim.card_power), sim.commander)
+			if recipe.regen > 0:
+				sim.add_status(unit, BattleUnit.Status.REGEN, recipe.regen)
 	if recipe.haste_turns > 0.0:
 		for unit in heroes:
 			sim.add_mod(unit, HASTE_KEY, {"speed": HASTE_ATTACKS}, recipe.haste_turns)
@@ -516,6 +532,18 @@ func _help_your_side(sim: BattleSim, recipe: RecipeData) -> void:
 	if recipe.charge_heroes and not sim.living(BattleSim.Team.ENEMY).is_empty():
 		for unit in heroes:
 			sim.gain_mana(unit, unit.max_mana)
+
+
+## The share of your max HP a brew of `recipe` gives you back.
+static func you_heal_share(recipe: RecipeData) -> float:
+	var hot := recipe.order.filter(func(element: int) -> bool:
+		return element == CardData.Element.FIRE or element == CardData.Element.LIGHTNING).size()
+	return YOU_HEAL_HOT if hot >= HOT_CARDS else YOU_HEAL
+
+
+## The line of the book about that heal, for a Player of `max_hp` HP.
+static func heal_line(recipe: RecipeData, max_hp: int) -> String:
+	return "Heals {you} %d HP." % roundi(max_hp * you_heal_share(recipe))
 
 
 ## The most common element, the first one of equals.

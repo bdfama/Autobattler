@@ -149,6 +149,8 @@ static func deal_damage(sim: BattleSim, source: BattleUnit, target: BattleUnit, 
 		sim.add_status(source, BattleUnit.Status.BURN, burn)
 		sim._source = previous_source
 		sim._caster = caster
+	if hp_loss > 0 or shielded > 0:
+		BuildRelics.on_foe_hit(sim, source, target)
 	sim._mod_leech(source, target, base_removed, base_shielded)
 	if element == CardData.Element.DARK and total > 0 and source.team == BattleSim.Team.PLAYER:
 		StatusRules.dark_hit(sim, target)

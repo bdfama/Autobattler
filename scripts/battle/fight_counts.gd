@@ -21,6 +21,7 @@ enum Kind {
 	TOP_STRENGTH, ## Strength of your strongest living hero.
 	CRITS_LAST_TURN, ## Crits of your side from the start of the last turn until this one.
 	SKILLS_TURN, ## SKILL cards played this turn.
+	SLOWED_FOES, ## Living enemies that are Slowed.
 }
 
 const FULL_TEAM := 4
@@ -44,6 +45,7 @@ const WORDS := {
 	Kind.TOP_STRENGTH: ["Strength on your strongest hero", "Strength on your strongest hero"],
 	Kind.CRITS_LAST_TURN: ["Crit last turn", "Crits last turn"],
 	Kind.SKILLS_TURN: ["SKILL used this turn", "SKILLs used this turn"],
+	Kind.SLOWED_FOES: ["Slowed enemy", "Slowed enemies"],
 }
 
 var deaths: int = 0
@@ -61,6 +63,8 @@ var crits_last_turn: int = 0
 var _crits_at_start: int = 0
 ## Unit id -> turn its SKILL was played in (SkillCards).
 var skill_turn: Dictionary = {}
+## Items Sticky Fingers stole; the run hands them out after a won fight.
+var stolen_items: int = 0
 ## Totals of your side for the unlock goals (totals()), damage in points.
 var damage: int = 0
 var attacks: int = 0
@@ -165,6 +169,9 @@ func of(kind: Kind, sim: BattleSim, target: BattleUnit) -> float:
 			return crits_last_turn
 		Kind.SKILLS_TURN:
 			return skills_this_turn
+		Kind.SLOWED_FOES:
+			return sim.living(BattleSim.Team.ENEMY).filter(
+				func(u: BattleUnit) -> bool: return u.get_status(BattleUnit.Status.SLOW) > 0).size()
 	return 0.0
 
 

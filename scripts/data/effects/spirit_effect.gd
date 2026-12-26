@@ -19,7 +19,8 @@ func _init() -> void:
 func apply(sim: BattleSim, _source: BattleUnit, level: int, _focus: BattleUnit = null) -> void:
 	var core := sim.wisp_cards.ensure_summons(sim)
 	var made := {"unit": sim.commander, "data": load(SPIRIT_CALL), "turns": turns, "magic": false,
-		"source": sim.current_source()}
+		"source": sim.current_source(),
+		"element": sim._current_element, "body": sim._current_element}
 	var front := Vector2((BattleSim.BOARD_WIDTH - 1) / 2.0, BattleSim.PLAYER_FIRST_ROW)
 	core.moves.summon_spirit(core, sim, made, front, roundi((hp + hp_per_level * level) * sim.card_power),
 		roundi((attack + attack_per_level * level) * sim.card_power))
