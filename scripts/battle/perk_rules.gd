@@ -201,7 +201,7 @@ func _fall(sim: BattleSim, unit: BattleUnit) -> void:
 	if sim.finished or not unit.is_alive():
 		return
 	var lost := unit.hp
-	DeathRules.note_blow(unit, null, "Last Stand")
+	DeathRules.note_blow(unit, null, "Last Stand", lost)
 	unit.hp = 0
 	unit.stats["taken"] += lost
 	sim._emit("lose_hp", {"target": unit.id, "amount": lost, "cause": "Last Stand", "hp": 0})

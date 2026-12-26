@@ -41,3 +41,9 @@
 - Random skill targets are stored unredirected (`marks.drawing`), so a totem placed while planning keeps plan and hit alike.
 - `EnemyPlans.on_you(plans, sim)`: what comes for You (`attackers`, `attacks`, `skills`, `shield`, `loss`, `deadly`, `running` = runners that do not hit this turn).
 - David as target (`DavidTarget`, rules in `battle-combat.md`): a card for one hero can be played with `focus` = commander; `DavidTarget.can(sim, card)` tells the screen; `aim_targets(card, aim, sim.commander)` lights him. Without a choice it picks as before. `BattleBot` heals and protects him below half HP when his share is the lowest.
+
+## Turn forecast (`TurnForecast.of(sim)`, only while planning)
+- Unit id (heroes, totems, `player`) -> `{"total", "falls", "sources": [{"unit", "name", "kind" (attack / skill / status / world_end), "hits", "damage"}]}`, sim points, Block and Shield taken off. Use it for every "what can I lose" number; `EnemyPlans` only says what an enemy intends now (heroes walk, a later skill moves on when an earlier one fells its target, Thorns, Burn, World End).
+- It plays the turn on the sim itself without crits or enemy misses (`sim.forecasting`, own rng) and `SimSnapshot` puts everything back; queued skill cards count. About 7 ms, up to 70 ms late in big fights: call when the plan changes, never per frame. New fight state must live in scripted objects, arrays or dictionaries on the sim (not in a Resource or a static var), or the snapshot misses it.
+- Without crits it matches the real turn (99.8% of hero turns, passive player, 26 Dec); enemy crits are what can still fell a hero unannounced.
+- `died` of your side (David too) carries `by`, `cause`, `amount` of the killing blow; `damage` events carry `cause`, `lose_hp` events `source`.

@@ -61,16 +61,16 @@ static func _check_half_hp(sim: BattleSim, target: BattleUnit) -> void:
 
 
 ## Remembers what last took HP from a hero, for its "died" event: who ("" = nobody on the other side) and
-## the name of the skill, status, card or floor.
-static func note_blow(target: BattleUnit, source: BattleUnit, cause: String) -> void:
+## the name of the skill, status, card or floor, and its HP (overkill too).
+static func note_blow(target: BattleUnit, source: BattleUnit, cause: String, amount: int) -> void:
 	var by := source.display_name if source != null and source.team != target.team else ""
-	target.flags["blow"] = {"by": by, "cause": cause}
+	target.flags["blow"] = {"by": by, "cause": cause, "amount": amount}
 
 
 static func _on_died(sim: BattleSim, unit: BattleUnit, killer: BattleUnit = null) -> void:
 	var died := {"unit": unit.id}
-	if unit.team == BattleSim.Team.PLAYER and not unit.is_commander and not unit.summoned:
-		died.merge(unit.flags.get("blow", {"by": "", "cause": ""}))
+	if unit.team == BattleSim.Team.PLAYER and not unit.summoned:
+		died.merge(unit.flags.get("blow", {"by": "", "cause": "", "amount": 0}))
 	sim._emit("died", died)
 	if unit.summoned:
 		unit.target = null
