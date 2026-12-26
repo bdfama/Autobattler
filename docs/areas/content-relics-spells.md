@@ -6,7 +6,7 @@
 ## Relics
 - `data/relics/` = 23 older relics (mostly for You), `data/relics/set/` = the 100 of the Nature + Mech set (`RuleRelicEffect`, see
   `scripts/battle/CLAUDE.md`). Icons in `art/relics/` and `art/relics/set/` (64x64, only the icon on a transparent background: the game draws the rest).
-- 14 of `set/` (rules in `BuildRelics`, 26 Dec) borrow the icon of another relic until an art batch.
+- 20 of `set/` (rules in `BuildRelics` or plain `mods`, 26 Dec) and 8 cards of `spells/builds/` borrow the icon of another one until an art batch.
 - Tune a relic by changing `values` only; the text follows. Numbers are flat (keys in `per_world` count times the world,
   texts show one world). Budgets as the worth of a percentage for a level 2 hero halfway through the world:
   Common +15/-8, Rare +22/-10, Epic +30/-15, Legendary +45/-20.

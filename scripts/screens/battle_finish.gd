@@ -85,9 +85,9 @@ func _end_battle(event: Dictionary) -> void:
 	screen._threat._show_earned(screen.sim.gold_earned())
 	RunState.note_fight(screen.sim.unlock_facts())
 	var gold := RunState.roll_battle_gold(screen.sim.gold_earned()) if won else 0
+	var stolen: Array[CardData] = []
 	if won:
-		var stolen: Variant = screen.sim.counts.get("stolen_items")
-		RunState.steal_items(0 if stolen == null else int(stolen))
+		stolen = RunState.steal_items(screen.sim.counts.stolen_items)
 	RunState.log_fight(screen.sim, won, gold)
 	RunEndView.lost_cause = "Lost to WISPHALO" if screen.sim.lost_to_world_end else ""
 	if screen.sim.lost_to_world_end:
@@ -106,6 +106,7 @@ func _end_battle(event: Dictionary) -> void:
 		if won:
 			panel.show_fast_win(screen.sim.turn, RunState.fast_gold(screen.sim.turn), RunState.fast_turns() - 1)
 			panel.show_gold_parts(screen.sim.gold_rows())
+			panel.show_stolen(stolen)
 		panel.name = "VictoryPanel"
 		panel.confirmed.connect(func() -> void:
 			if won:
