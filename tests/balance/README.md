@@ -184,3 +184,8 @@ Davy lets several AI models test the balance. They get one spreadsheet and `docs
   spells 22 -> 14; mean 45 -> 48. Change: about 25% more damage on Fireball, Plasma Bolt, Magma Eruption, Cinder Slash and Ember Mortar; enemy HP in world 2 0.86 -> 0.80.
   The style `fire` picks only Common and Uncommon cards, which have no protection for David. Best turn of the Fire decks stays at 32k.
   Tried without effect: Scorch Mark Shield 21 -> 30; enemy attack 5% lower. To do: measure again with the boss passives and new Legendaries.
+- 2026-12-26, round 5: boss and Elite passives, 7 Legendaries, growing Moth Empress, no free level after boss 1 (good bot). Before: mean 25% (96 runs, seeds from 150000); the final
+  boss was won 37% of the time instead of 68% (Moth Empress 71 -> 26, Worldeater 73 -> 26, First Champion 70 -> 46, Hollow Queen 61 -> 50). The random passives cost only 2 points.
+  Change: final form of the four bosses (HP factor x0.50 to x0.72, attack x0.68 to x0.85, skills x0.75 to x0.9), enemies of the Warrior about 7% less HP and attack, Void Lich HP 379 -> 322,
+  First Champion a bit lighter in world 1. After (96 runs, seeds from 170000): water 66, earth 63, fire 41, burn 63, dark 55, light 48, lightning 60, duo 46, mixed 32, heroes 51,
+  gold 35, merge 34, spells 16; mean 47%. Winners keep about 70 HP. The final form also counts in Eternal, which was not measured here.
