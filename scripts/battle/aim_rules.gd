@@ -8,6 +8,11 @@ extends RefCounted
 ## picks some of them (a random pick shows all it can choose from). `chosen` is the clicked unit.
 static func aim_targets(sim: BattleSim, card: CardInstance, aim: Vector2, chosen: BattleUnit = null) -> Array[BattleUnit]:
 	var result: Array[BattleUnit] = []
+	if TippingPoint.is_card(card.data):
+		var found := TippingPoint.find(sim)
+		if not found.is_empty():
+			result.append(found["unit"])
+		return result
 	if not card.data.is_aimed():
 		return result
 	var enemies := card.data.aims_at_enemies()

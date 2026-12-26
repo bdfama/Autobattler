@@ -112,10 +112,10 @@ static func skills_on(plans: Dictionary) -> Dictionary:
 
 
 ## What comes for You in `plans` (see all()): {"attackers" (enemies going for You), "attacks" (their damage),
-## "skills" (what gets through Block), "shield", "loss" (HP you lose), "deadly", "running" (marked walkers that
+## "skills" (what gets through Block), "burn" (new Burn a skill puts on You), "shield", "loss" (HP you lose, that Burn too), "deadly", "running" (marked walkers that
 ## come for You but do not hit this turn)}.
 static func on_you(plans: Dictionary, sim: BattleSim) -> Dictionary:
-	var result := {"attackers": 0, "attacks": 0, "skills": 0, "shield": sim.commander.shield, "loss": 0, "deadly": false, "running": 0}
+	var result := {"attackers": 0, "attacks": 0, "skills": 0, "burn": 0, "shield": sim.commander.shield, "loss": 0, "deadly": false, "running": 0}
 	var stripped := false
 	for id: String in plans:
 		var plan: Dictionary = plans[id]
@@ -130,13 +130,14 @@ static func on_you(plans: Dictionary, sim: BattleSim) -> Dictionary:
 					stripped = stripped or entry.get("unblockable", false)
 					if not entry["stopped"]:
 						result["skills"] += entry["damage"]
+						result["burn"] += entry.get("burn", 0)
 		if coming:
 			result["attackers"] += 1
 		elif sim.marks != null and plan["target"] == sim.commander and sim.marks.is_running(sim.find_unit(id)):
 			result["running"] += 1
 	if stripped: # Skills come first: your Shield is gone before the attacks.
 		result["shield"] = 0
-	result["loss"] = maxi(result["attacks"] - result["shield"], 0) + result["skills"]
+	result["loss"] = maxi(result["attacks"] - result["shield"], 0) + result["skills"] + BossGrowth.burn_loss(sim, result["burn"])
 	result["deadly"] = result["loss"] > 0 and result["loss"] >= sim.commander.hp
 	return result
 
@@ -199,7 +200,9 @@ static func _ability(sim: BattleSim, unit: BattleUnit) -> Dictionary:
 		for row in rows:
 			row["stopped"] = false
 			row["unblockable"] = true
-	return {"name": unit.ability_name, "text": ability_text(unit), "boss": false, "targets": rows}
+	var skill := {"name": unit.ability_name, "text": ability_text(unit), "boss": false, "targets": rows}
+	BossGrowth.plan(sim, unit, skill)
+	return skill
 
 
 static func _boss_skill(sim: BattleSim, unit: BattleUnit, skill: BossSkillData) -> Dictionary:

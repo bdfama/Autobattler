@@ -686,6 +686,8 @@ func _next_turn() -> void:
 		fusion_rules.moves.renew_elders(self)
 	EnemyPlans.draw_targets(self)
 	_emit("turn_start", {"turn": turn})
+	if boss_rules != null:
+		boss_rules.on_turn(self)
 	counts.on_turn_start()
 	BuildRelics.on_turn_start(self)
 	if trick_rules != null:
