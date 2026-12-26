@@ -19,7 +19,7 @@ func show_for(hero: CardInstance, board: BoardView, look: Callable) -> void:
 	_shown = hero
 	var sim: BattleSim = look.call() if hero != null else null
 	var mine: BattleUnit = RunState.preview_unit(hero) if hero != null else null
-	for enemy: EncounterSlot in RunState.current_encounter().enemies:
+	for enemy: EncounterSlot in RunState.first_encounter().enemies:
 		if enemy == null or enemy.unit == null:
 			continue
 		var token := board.token_on(enemy.cell)

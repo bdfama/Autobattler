@@ -53,7 +53,7 @@ func _hit(sim: BattleSim, unit: BattleUnit, target: BattleUnit, amount: int, ele
 
 func on_tick(sim: BattleSim) -> void:
 	# The taunt on bosses is over: they choose again.
-	if sim.tick == BOSS_TAUNT_TICKS:
+	if sim.tick - sim.round_start_tick == BOSS_TAUNT_TICKS:
 		for foe in sim.living(BattleSim.Team.ENEMY):
 			if foe.is_boss and foe.target in _working(&"taunt"):
 				foe.target = null
@@ -84,7 +84,7 @@ func taunter(sim: BattleSim, enemy: BattleUnit) -> BattleUnit:
 
 ## The nearest totem that taunts this enemy, or null.
 func nearest_taunt(sim: BattleSim, enemy: BattleUnit) -> BattleUnit:
-	if enemy.team != BattleSim.Team.ENEMY or (enemy.is_boss and sim.tick >= BOSS_TAUNT_TICKS):
+	if enemy.team != BattleSim.Team.ENEMY or (enemy.is_boss and sim.tick - sim.round_start_tick >= BOSS_TAUNT_TICKS):
 		return null
 	var best: BattleUnit = null
 	for unit in _working(&"taunt"):

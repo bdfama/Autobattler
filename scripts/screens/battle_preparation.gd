@@ -268,7 +268,7 @@ func _show_prep_board() -> void:
 		token.tooltip_text = _unit_tip(card.data.unit.display_name, card.level)
 		screen._board.add_token(token, cell)
 	var look := screen._look._enemy_look()
-	for slot in RunState.current_encounter().enemies:
+	for slot in RunState.first_encounter().enemies:
 		if slot == null or slot.unit == null:
 			continue
 		var token := UnitToken.new()
