@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e_base"]
+[ext_resource type="Script" path="res://scripts/data/effects/spirit_effect.gd" id="x0"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="card"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/overgrowth_crush.png" id="art"]
+
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("x0")
+hp = 240.0
+hp_per_level = 108.0
+attack = 15.0
+attack_per_level = 7.0
+turns = 2
+elder = true
+target = 11
+
+[resource]
+script = ExtResource("card")
+id = &"elder_spirit"
+display_name = "Elder Spirit"
+flavor_text = "It was here before the trees."
+for_class = &"warrior"
+element = 2
+combo_type = 0
+rarity = 2
+cost = 2
+art = ExtResource("art")
+spell_group = 0
+effects = Array[ExtResource("e_base")]([SubResource("E0")])

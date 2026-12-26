@@ -682,6 +682,8 @@ func _next_turn() -> void:
 		ban_rules.on_turn(self)
 	if marks != null:
 		marks.draw()
+	if fusion_rules != null:
+		fusion_rules.moves.renew_elders(self)
 	EnemyPlans.draw_targets(self)
 	_emit("turn_start", {"turn": turn})
 	counts.on_turn_start()

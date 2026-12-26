@@ -9,6 +9,11 @@ const GROUND_BURN := 4
 const FIRE_GROUND_TURNS := 2
 const LINE_REACH := 1
 const DEFENSE_CAP := 60
+## Most Spirits on your side at once.
+const MAX_SPIRITS := 8
+## Unit flags: a Spirit that has not left yet, and one that every enemy attacks (Elder Spirit).
+const SPIRIT := "spirit"
+const DRAWS_ALL := "draws_all"
 
 ## Enemy id -> {"unit": the hero it has to attack, "until": tick}.
 var _taunts: Dictionary = {}
@@ -212,8 +217,23 @@ func taunt(sim: BattleSim, unit: BattleUnit, foes: Array[BattleUnit]) -> void:
 func taunted_by(sim: BattleSim, enemy: BattleUnit) -> BattleUnit:
 	var entry: Dictionary = _taunts.get(enemy.id, {})
 	if entry.is_empty() or sim.tick > entry["until"] or not entry["unit"].is_alive() or entry["unit"].flags.has("wake"):
-		return null
+		return _newest_elder()
 	return entry["unit"]
+
+
+func _newest_elder() -> BattleUnit:
+	for i in range(_spirits.size() - 1, -1, -1):
+		var spirit: BattleUnit = _spirits[i]["unit"]
+		if spirit.is_alive() and spirit.flags.has(DRAWS_ALL):
+			return spirit
+	return null
+
+
+## A new turn: every enemy turns to the Elder Spirits again, the newest one last.
+func renew_elders(sim: BattleSim) -> void:
+	for entry in _own_spirits():
+		if entry["unit"].flags.has(DRAWS_ALL):
+			taunt(sim, entry["unit"], _foes(sim))
 
 
 ## HP per hero level, never deadly.
@@ -569,9 +589,16 @@ func spirit_count() -> int:
 
 
 ## A Spirit of a card: `made` needs "unit" (the owner), "data", "turns", "magic", "source", "element" and
-## "body" (the element of the Spirit itself, else the owner's).
-func summon_spirit(core: FusionRules, sim: BattleSim, made: Dictionary, near: Vector2, hp: int, attack: int) -> void:
-	_add_spirit(core, sim, made, "Spirit", near, hp, attack, null)
+## "body" (the element of the Spirit itself, else the owner's). With "elder" every enemy attacks it.
+## Null when there is no room.
+func summon_spirit(core: FusionRules, sim: BattleSim, made: Dictionary, near: Vector2, hp: int, attack: int) -> BattleUnit:
+	var elder: bool = made.get("elder", false)
+	var spirit := _add_spirit(core, sim, made, "Elder Spirit" if elder else "Spirit", near, hp, attack, null)
+	if spirit != null and elder:
+		spirit.flags[DRAWS_ALL] = true
+		spirit.data.board_scale = 1.0
+		taunt(sim, spirit, _foes(sim))
+	return spirit
 
 
 func _cast_spirit_call(core: FusionRules, sim: BattleSim, made: Dictionary) -> void:
@@ -591,11 +618,18 @@ func call_spirits(core: FusionRules, sim: BattleSim, unit: BattleUnit, data: Her
 
 
 func _add_spirit(core: FusionRules, sim: BattleSim, made: Dictionary, title: String, near: Vector2, hp: int, attack: int,
-		look: UnitData) -> void:
+		look: UnitData) -> BattleUnit:
 	var unit: BattleUnit = made["unit"]
+	# The oldest ordinary Spirit fades to make room.
+	while _own_spirits().size() >= MAX_SPIRITS:
+		var ordinary := _own_spirits().filter(func(s: Dictionary) -> bool: return not s["unit"].flags.has(DRAWS_ALL))
+		if ordinary.is_empty():
+			return null
+		_dismiss(core, sim, ordinary[0])
 	var spirit := core.summon(sim, title, made.get("body", unit.element), near, hp, attack)
 	if spirit == null:
-		return
+		return null
+	spirit.flags[SPIRIT] = true
 	if look != null:
 		spirit.attack_range = look.attack_range
 	spirit.flags["cast"] = made
@@ -603,6 +637,7 @@ func _add_spirit(core: FusionRules, sim: BattleSim, made: Dictionary, title: Str
 	var turns: int = made["turns"] if made.has("turns") else int(made["data"].value("turns"))
 	_spirits.append({"unit": spirit, "until": sim.tick + sim.turn_ticks_left() + sim.turn_ticks() * (turns - 1 + BuildRelics.spirit_turns(sim))})
 	core.step(sim, made, "sprout", [spirit], [spirit.cell])
+	return spirit
 
 
 func _dismiss(core: FusionRules, sim: BattleSim, entry: Dictionary) -> void:

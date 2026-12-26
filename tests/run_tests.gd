@@ -678,8 +678,8 @@ func _test_notes() -> void:
 
 
 func _test_descriptions() -> void:
-	check(card("fireball").build_description(1) == "Deal 20 damage to enemies in the circle.", "fireball text: " + card("fireball").build_description(1))
-	check(card("fireball").build_description(2) == "Deal 29 damage to enemies in the circle. Bonus: marks react +6 damage.", "fireball Lv2 text")
+	check(card("fireball").build_description(1) == "Deal 25 damage to enemies in the circle.", "fireball text: " + card("fireball").build_description(1))
+	check(card("fireball").build_description(2) == "Deal 34 damage to enemies in the circle. Bonus: marks react +6 damage.", "fireball Lv2 text")
 	check(_plain_gear(4, 0).build_description(2) == "+8 attack", "passive skill Lv2 text")
 	check(card("healing_potion").build_description(1).contains("DAVID heals 10"), "potion says who it heals")
 
@@ -1316,7 +1316,7 @@ func _test_spells_and_relics() -> void:
 	for u in sim.units:
 		_clear_defenses(u)
 	sim.play_spell(fireball, null, Vector2(slime.cell))
-	check(slime.hp == slime.max_hp - 20, "fireball hits a slime for 20")
+	check(slime.hp == slime.max_hp - 25, "fireball hits a slime for 25")
 	var relics: Array[RelicData] = [lib.relics[&"phoenix_feather"]]
 	var fire_sim := _sim([], "golem_pair", 1, relics)
 	fire_sim.start()
@@ -1329,7 +1329,7 @@ func _test_spells_and_relics() -> void:
 	var lost := 0
 	for u in fire_sim.units:
 		lost += u.max_hp - u.hp
-	check(lost == 20, "phoenix feather adds no damage: %d" % lost)
+	check(lost == 25, "phoenix feather adds no damage: %d" % lost)
 	check(fire_sim.units.any(func(u: BattleUnit) -> bool: return u.get_status(BattleUnit.Status.BURN) == 2), "phoenix feather gives Burn")
 	var guard_relic: Array[RelicData] = [lib.relics[&"bulwark_banner"]]
 	var banner := _sim([_hero("tide_guardian", Vector2i(3, 5))], "slimes", 1, guard_relic)
@@ -2946,8 +2946,10 @@ func _test_rule_relics() -> void:
 			&"blank_page", &"cooling_valve", &"deep_roots", &"empty_chair", &"rain_gauge", &"red_ledger", &"static_cloak",
 			&"thin_ice", &"third_eye",
 			# Need Slow, Blind or a Water card: slow_card_tests.
-			&"avalanche", &"frozen_assets", &"sticky_fingers", &"wellspring"], "%s changes a fight" % relic.id)
-	check(count == 126, "the set has 126 relics")
+			&"avalanche", &"frozen_assets", &"sticky_fingers", &"wellspring",
+			# Needs Spirits: build_relic_tests.
+			&"last_whisper"], "%s changes a fight" % relic.id)
+	check(count == 128, "the set has 128 relics")
 
 
 ## The relics for the SKILLs of merged heroes, on their own: the mixed teams above don't always show them.
