@@ -601,6 +601,8 @@ func recipe_book(class_id: StringName) -> RecipeBook:
 	if not _recipe_books.has(key):
 		var data: Variant = _recipe_data.get(key, {})
 		_recipe_books[key] = RecipeBook.new(CardDB.recipes_of(class_id), data if data is Dictionary else {}, save_game)
+	# Headless runs keep the real book: the tests and the bot find recipes themselves.
+	_recipe_books[key].all_open = reads_lock_choice and ignore_locks and OS.is_debug_build()
 	return _recipe_books[key]
 
 
