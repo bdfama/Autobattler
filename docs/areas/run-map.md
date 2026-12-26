@@ -1,5 +1,7 @@
 # Run: Map, worlds, bosses, bans, old saves
 
+Code: `scripts/autoload/run_map.gd` (`RunMap`, static); `RunState` forwards its public functions.
+
 - Map announcements: `choices_ahead(from)` (node -> [{id}], pure; keep it in step with `finish_battle`, `_offer_*` and `RunShop.free_offers`) and `places_to_hero_pick()` (fights left, boss included, until the next slot or spell; 0 = none).
 - There are no campfire, rest or well screens. The REST and WELL node types only keep old saves readable: `settle_route` replaces their maps and `enter_node` returns "map".
 - Map (`_generate_map`): one line of `map_floors` (3): fight, elite (shown as "Epic", enum unchanged), boss. World 1 takes `fight` 0/1 encounters, later worlds any; they don't repeat while unused fitting ones remain (`used_encounters`). The SHOP/REST/WELL/TREASURE types only exist for old saves.

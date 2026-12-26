@@ -60,7 +60,7 @@ var spare_finds: Dictionary = {}
 var final_boss_id: StringName = &""
 ## Encounter ids of the bosses of the worlds before the last one, in order.
 var boss_ids: Array[StringName] = []
-## Heroes and skills of the previous fight ("" = no fight yet), see _fingerprint().
+## Heroes and skills of the previous fight ("" = no fight yet), see RunRewards.fingerprint().
 var _team_fingerprint: String = ""
 ## Negative lasting effects from elites. Removed at the shop (gold).
 var afflictions: Array[RelicData] = []
@@ -264,10 +264,10 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0, p_deck: Array[CardData
 	card_raise = false
 	final_boss_id = SaveManager.next_boss()
 	boss_ids.clear()
-	_draw_bosses()
+	RunMap.draw_bosses(self)
 	_update_you_slots()
-	_generate_map()
-	_roll_bans()
+	RunMap.generate_map(self)
+	RunMap.roll_bans(self)
 	active = true
 	changed.emit()
 
@@ -410,19 +410,7 @@ func act_name() -> String:
 
 ## Starts the next act: new map, full heal. After the last world the run goes Eternal.
 func start_next_act() -> void:
-	floor_offset += act_floors()
-	act += 1
-	pending_next_act = false
-	current_node = -1
-	hp = max_hp
-	unlock_gear()
-	_update_you_slots()
-	_fill_companions()
-	boss_swaps = 0
-	has_ban_breaker = false
-	_generate_map()
-	_roll_bans()
-	changed.emit()
+	RunMap.start_next_act(self)
 
 
 ## Relics plus the class passive: everything that gives the team a passive bonus.
@@ -458,83 +446,24 @@ func energy_per_hand() -> int:
 
 # ---------------------------------------------------------------- map
 
-## A world is one line of rules.map_floors places: fights, then the elite, then the boss.
-func _generate_map() -> void:
-	map.clear()
-	visited.clear()
-	for f in rules.map_floors:
-		var node := MapNode.new()
-		node.index = f
-		node.floor_index = f
-		node.x = (f + 0.5) / rules.map_floors
-		if f == rules.map_floors - 1:
-			node.type = MapNode.Type.BOSS
-		elif f == rules.map_floors - 2:
-			node.type = MapNode.Type.ELITE
-		if f < rules.map_floors - 1:
-			node.next.append(f + 1)
-		map.append(node)
-	for node in map:
-		node.encounter = _pick_encounter(node.type, floor_offset + node.floor_index + 1)
-	_place_boss()
-
-
-## The last floor of a world before Eternal holds the run's boss of that world.
-func _place_boss() -> void:
-	if is_eternal() or (act < rules.worlds_per_run and act > boss_ids.size()):
-		return
-	var encounter := CardDB.final_boss_encounter(final_boss_id if act == rules.worlds_per_run else boss_ids[act - 1])
-	if encounter == null:
-		return
-	for node in map:
-		if node.type == MapNode.Type.BOSS and node.floor_index == act_floors() - 1:
-			node.encounter = encounter
-
-
 ## Gives this run another final boss (balance runs, old saves). False for an unknown id.
 func set_final_boss(id: StringName) -> bool:
-	if CardDB.final_boss_encounter(id) == null:
-		return false
-	final_boss_id = id
-	_draw_bosses()
-	_place_boss()
-	return true
+	return RunMap.set_final_boss(self, id)
 
 
 ## Picks bosses if the run lacks one that exists.
 func ensure_final_boss() -> void:
-	if not set_final_boss(final_boss_id):
-		set_final_boss(SaveManager.next_boss())
-
-
-## The bosses of the worlds before the last: all different, and never the final boss. Drawn
-## from the run's seed, apart from `rng`. Those a run already has stay, a longer run fills up.
-func _draw_bosses() -> void:
-	var wanted := rules.worlds_per_run - 1
-	var pool := CardDB.final_bosses().filter(func(id: StringName) -> bool: return id != final_boss_id)
-	var kept: Array[StringName] = []
-	for i in boss_ids.size():
-		var id := boss_ids[i]
-		# A beaten world keeps its boss, also when a swap in the last world made it the final one.
-		var beaten := i < act - 1 and CardDB.final_boss_encounter(id) != null
-		if (id in pool or beaten) and kept.size() < wanted:
-			kept.append(id)
-			pool.erase(id)
-	boss_ids.assign(kept)
-	var dice := RandomNumberGenerator.new()
-	dice.seed = seed_value
-	while boss_ids.size() < wanted and not pool.is_empty():
-		boss_ids.append(pool.pop_at(dice.randi_range(0, pool.size() - 1)))
+	RunMap.ensure_final_boss(self)
 
 
 ## The boss at the end of this world, known from its start; in Eternal the next one ahead.
 ## Null without content.
 func boss_encounter() -> EncounterData:
-	for node in map:
-		if node.type == MapNode.Type.BOSS and node.floor_index >= floor_number() - 1 \
-				and not (node.index == current_node and pending_next_act):
-			return node.encounter
-	return null
+	return RunMap.boss_encounter(self)
+
+
+func _generate_map() -> void:
+	RunMap.generate_map(self)
 
 
 ## True for a run of the real game: headless runs don't touch the boss rotation.
@@ -542,188 +471,52 @@ func tracks_bosses() -> bool:
 	return owns_save and RunSave.file_path == RunSave.game_path
 
 
-## A normal or elite fight does not come back in a run while an unused fitting one is left. A normal
-## fight fits its place in the world (EncounterData.fight), comes from the latest world there is one
-## for, and differs in main element from the other one when possible. An Epic brings a trick not met
-## yet while there is one.
-func _pick_encounter(type: MapNode.Type, floor_no: int) -> EncounterData:
-	var kind := EncounterData.Kind.NORMAL
-	if type == MapNode.Type.ELITE:
-		kind = EncounterData.Kind.ELITE
-	elif type == MapNode.Type.BOSS:
-		kind = EncounterData.Kind.BOSS
-	var world := rules.content_world(act, floor_no - floor_offset)
-	var options := CardDB.encounters_for(kind, floor_no, world)
-	if options.is_empty():
-		options = CardDB.encounters_for(EncounterData.Kind.NORMAL, floor_no, world)
-	if kind == EncounterData.Kind.BOSS:
-		return options[rng.randi_range(0, options.size() - 1)]
-	if kind == EncounterData.Kind.NORMAL:
-		# World 1 keeps to the gentle fights; later both kinds (with hunters) can come.
-		if act == 1:
-			_narrow(options, func(e: EncounterData) -> bool: return e.fight <= 1)
-	elif kind == EncounterData.Kind.ELITE:
-		_narrow(options, func(e: EncounterData) -> bool: return e.trick == null or not used_tricks.has(e.trick.id))
-	_narrow(options, func(e: EncounterData) -> bool: return not used_encounters.has(e.id))
-	if kind == EncounterData.Kind.NORMAL:
-		var latest := 1
-		for e: EncounterData in options:
-			latest = maxi(latest, e.min_act)
-		_narrow(options, func(e: EncounterData) -> bool: return e.min_act == latest)
-		var taken: Array = []
-		for node in map:
-			if node.type == MapNode.Type.FIGHT and node.encounter != null:
-				taken.append(node.encounter.main_element())
-		_narrow(options, func(e: EncounterData) -> bool: return not taken.has(e.main_element()))
-	var picked := options[rng.randi_range(0, options.size() - 1)]
-	used_encounters.append(picked.id)
-	if picked.trick != null and not used_tricks.has(picked.trick.id):
-		used_tricks.append(picked.trick.id)
-	return picked
-
-
-## Keeps the options that pass, unless none does.
-func _narrow(options: Array[EncounterData], passes: Callable) -> void:
-	var left := options.filter(passes)
-	if not left.is_empty():
-		options.assign(left)
-
-
 # ---------------------------------------------------------------- bans
 
 ## Bans for a save from before they existed.
 func ensure_bans() -> void:
-	if bans.is_empty():
-		_roll_bans()
-
-
-## The bans of this world, from the seed (not `rng`): all different, and never the set that was there
-## before (the last world, or the boss swapped away).
-func _roll_bans() -> void:
-	var before := _ban_set(bans)
-	var dice := RandomNumberGenerator.new()
-	dice.seed = hash("bans:%d:%d:%d" % [seed_value, act, boss_swaps])
-	var rolled: Array[Dictionary] = []
-	for attempt in 20:
-		rolled = _draw_bans(dice)
-		if _ban_set(rolled) != before:
-			break
-	bans.assign(rolled)
-
-
-func _draw_bans(dice: RandomNumberGenerator) -> Array[Dictionary]:
-	var elements := _deck_elements()
-	var ids: Array = CardDB.library.bans.keys()
-	ids.sort_custom(func(a: StringName, b: StringName) -> bool: return String(a) < String(b))
-	var pool := ids.filter(func(id: StringName) -> bool:
-		var ban: BanData = CardDB.library.bans[id]
-		return (ban.mild or act > 1) and (places_heroes() or not ban.needs_heroes) \
-				and (not ban.needs_element or not elements.is_empty()))
-	var drawn: Array[Dictionary] = []
-	var count: int = 0 if rules.bans_per_world.is_empty() else rules.bans_per_world[mini(act, rules.bans_per_world.size()) - 1]
-	while drawn.size() < count and not pool.is_empty():
-		var id: StringName = pool.pop_at(dice.randi_range(0, pool.size() - 1))
-		var element := 0
-		if (CardDB.library.bans[id] as BanData).needs_element:
-			element = elements[dice.randi_range(0, elements.size() - 1)]
-		drawn.append({"id": id, "element": element})
-	return drawn
-
-
-## The elements your combat cards and heroes really have; a merged hero has none of its own.
-func _deck_elements() -> Array[int]:
-	var elements: Array[int] = []
-	for card in deck:
-		var element := card.defense_element() if _is_hero(card.data) else int(card.data.element)
-		if (card.data.is_castable() or _is_hero(card.data)) and element != CardData.Element.NEUTRAL \
-				and not elements.has(element):
-			elements.append(element)
-	elements.sort()
-	return elements
-
-
-static func _ban_set(list: Array[Dictionary]) -> Array:
-	var keys := list.map(func(ban: Dictionary) -> String: return "%s:%d" % [ban["id"], ban["element"]])
-	keys.sort()
-	return keys
-
-
-## The boss of this world is still to be fought, and you are between fights.
-func _boss_ahead() -> bool:
-	return active and current_node >= 0 and current_node < map.size() and not pending_next_act \
-			and map[current_node].type != MapNode.Type.BOSS and boss_encounter() != null
+	RunMap.ensure_bans(self)
 
 
 func can_swap_boss() -> bool:
-	return _boss_ahead() and CardDB.final_bosses().size() > 1
+	return RunMap.can_swap_boss(self)
 
 
 func boss_swap_price() -> int:
-	return rules.boss_swap_price + rules.boss_swap_price_step * boss_swaps
+	return RunMap.boss_swap_price(self)
 
 
 ## Another boss and other bans for this world, never a boss you beat in this run (Eternal: any). The
 ## boss of a later world trades places with it.
 func swap_boss() -> bool:
-	if not can_swap_boss():
-		return false
-	var old := boss_encounter().id
-	var others := CardDB.final_bosses().filter(func(id: StringName) -> bool: return id != old)
-	var fresh := others.filter(func(id: StringName) -> bool: return is_eternal() or id not in boss_ids.slice(0, act - 1))
-	others = others if fresh.is_empty() else fresh
-	var dice := RandomNumberGenerator.new()
-	dice.seed = hash("swap:%d:%d:%d" % [seed_value, act, boss_swaps])
-	var new_id: StringName = others[dice.randi_range(0, others.size() - 1)]
-	if not spend_gold(boss_swap_price()):
-		return false
-	boss_swaps += 1
-	if act == rules.worlds_per_run:
-		final_boss_id = new_id
-	elif not is_eternal() and act <= boss_ids.size():
-		var later := boss_ids.find(new_id, act)
-		if later >= 0:
-			boss_ids[later] = old
-		elif new_id == final_boss_id:
-			final_boss_id = old
-		boss_ids[act - 1] = new_id
-	for node in map:
-		if node.type == MapNode.Type.BOSS:
-			node.encounter = CardDB.final_boss_encounter(new_id)
-	_roll_bans()
-	changed.emit()
-	return true
+	return RunMap.swap_boss(self)
+
+
+func _roll_bans() -> void:
+	RunMap.roll_bans(self)
+
+
+func _deck_elements() -> Array[int]:
+	return RunMap.deck_elements(self)
+
+
+static func _ban_set(list: Array[Dictionary]) -> Array:
+	return RunMap.ban_set(list)
 
 
 ## Once per world, for its boss fight. False when short of gold, already bought or no boss is ahead.
 func buy_ban_breaker() -> bool:
-	if has_ban_breaker or not _boss_ahead() or not spend_gold(rules.ban_breaker_price):
-		return false
-	has_ban_breaker = true
-	changed.emit()
-	return true
+	return RunMap.buy_ban_breaker(self)
 
 
 ## Call on the sim of the current fight before start(): the bans (boss fights), the Ban Breaker and
 ## your purse. finish_battle() takes what that fight cost.
 func prepare_sim(sim: BattleSim) -> void:
-	_fight_sim = sim
-	if map[current_node].type == MapNode.Type.BOSS:
-		sim.use_bans(bans.duplicate(true), rules.ban_breaker_turns if has_ban_breaker else 0)
-	sim.use_purse(gold)
-	sim.surges.active = places_heroes()
-	var kind := current_encounter().kind
-	sim.use_marks(player_class.marks_in(kind), rules.mark_boss_share if kind == EncounterData.Kind.BOSS else 1.0)
+	RunMap.prepare_sim(self, sim)
 
 
 func available_nodes() -> Array[int]:
-	var result: Array[int] = []
-	if current_node < 0:
-		for node in map:
-			if node.floor_index == 0:
-				result.append(node.index)
-	else:
-		result.assign(map[current_node].next)
-	return result
+	return RunMap.available_nodes(self)
 
 
 ## The choices the map still holds, so it can announce them: node index -> Array of
@@ -732,40 +525,7 @@ func available_nodes() -> Array[int]:
 ## &"totem", &"relic", &"reward" (also "count": picks) or &"raise" (a boss, classes that place heroes).
 ## Changes nothing, no rng.
 func choices_ahead(from: int = -1) -> Dictionary:
-	var result := {}
-	var start := available_nodes()
-	if start.has(from):
-		start = [from]
-	var open := {} ## Node index -> true: can still be reached.
-	for index in start:
-		open[index] = true
-	for node in map: # In floor order.
-		if not open.has(node.index):
-			continue
-		var elite := node.type == MapNode.Type.ELITE
-		var boss := node.type == MapNode.Type.BOSS
-		var list: Array[Dictionary] = []
-		var add := func(id: StringName) -> void: list.append({"id": id})
-		if boss:
-			if _slot_ahead():
-				add.call(&"slot")
-			if _spells_ahead():
-				add.call(&"spells")
-			if not places_heroes() and bosses_beaten < TOTEM_BOSSES \
-					and _offer_pool().any(func(c: CardData) -> bool: return c.is_totem()):
-				add.call(&"totem")
-		if boss:
-			add.call(&"relic")
-		if boss and places_heroes():
-			add.call(&"raise")
-		elif node.is_battle() and not elite:
-			add.call(&"reward")
-			list.back()["count"] = 1
-		if not list.is_empty():
-			result[node.index] = list
-		for next in node.next:
-			open[next] = true
-	return result
+	return RunMap.choices_ahead(self, from)
 
 
 ## Bosses of worlds beaten so far; the one just beaten counts at once.
@@ -773,22 +533,9 @@ func worlds_beaten() -> int:
 	return act - 1 + (1 if pending_next_act else 0)
 
 
-## The boss of this world will give a slot.
-func _slot_ahead() -> bool:
-	return places_heroes() and not pending_next_act and board_limit() < mini(rules.max_slots, rules.roster_size)
-
-
-## The boss of this world will give a spell and room for another merged one.
-func _spells_ahead() -> bool:
-	return player_class != null and player_class.merges_spells and not pending_next_act
-
-
 ## Fights to the next slot (or spell and merge room), this world's boss included; 0 = nothing comes.
 func places_to_hero_pick() -> int:
-	if not (_slot_ahead() or _spells_ahead()):
-		return 0
-	var done := map[current_node].floor_index + 1 if current_node >= 0 else 0
-	return maxi(act_floors() - done, 0)
+	return RunMap.places_to_hero_pick(self)
 
 
 ## A save from older rules: heroes without a slot go to the bench, the lowest levels first.
@@ -802,52 +549,12 @@ func settle_slots() -> void:
 ## A saved map from older rules (branches, shops, more floors) is left: the world starts again on
 ## a new line, the next one if its boss was beaten already. Everything else stays. True if so.
 func settle_route() -> bool:
-	if _is_line():
-		return false
-	if pending_next_act:
-		floor_offset = act * rules.map_floors - act_floors() # start_next_act() adds the old map's floors.
-		start_next_act()
-	else:
-		floor_offset = (act - 1) * rules.map_floors
-		current_node = -1
-		_generate_map()
-	return true
-
-
-func _is_line() -> bool:
-	if map.size() != rules.map_floors:
-		return false
-	for i in map.size():
-		var type := MapNode.Type.BOSS if i == map.size() - 1 \
-				else (MapNode.Type.ELITE if i == map.size() - 2 else MapNode.Type.FIGHT)
-		var next: Array[int] = []
-		if i < map.size() - 1:
-			next.append(i + 1)
-		if map[i].floor_index != i or map[i].type != type or map[i].next != next:
-			return false
-	return true
+	return RunMap.settle_route(self)
 
 
 ## Moves to a map node. Returns the screen to open.
 func enter_node(index: int) -> String:
-	current_node = index
-	visited.append(index)
-	last_curse_text = ""
-	shop_rerolls = 0
-	retrained = false
-	_fight_sim = null
-	if tracks_bosses() and is_final_boss():
-		SaveManager.meet_boss(final_boss_id)
-	changed.emit()
-	match map[index].type:
-		MapNode.Type.SHOP:
-			return "shop"
-		MapNode.Type.REST, MapNode.Type.WELL: # Only on maps of old saves, which settle_route() replaces.
-			return "map"
-		MapNode.Type.TREASURE:
-			pending_relic_choice = true
-			return "reward"
-	return "battle"
+	return RunMap.enter_node(self, index)
 
 
 ## What the won fight gave away, for the screen before the shop; see RunShop.free_offers().
@@ -895,13 +602,7 @@ func current_encounter() -> EncounterData:
 ## Gold for winning the current fight. The victory screen shows it before finish_battle() pays it out.
 ## `earned`: what heroes and cards earned during the fight (BattleSim.gold_earned), counted by the first call.
 func roll_battle_gold(earned: int = 0) -> int:
-	if _rolled_gold < 0:
-		var encounter := current_encounter()
-		_rolled_gold = roundi(rng.randi_range(encounter.gold_min, encounter.gold_max) * rules.gold_factor) \
-				+ perk_bonus(&"gold_per_win") + earned
-		if is_elite_node():
-			_rolled_gold += rules.epic_bonus_gold
-	return _rolled_gold
+	return RunRewards.roll_battle_gold(self, earned)
 
 
 ## Call once per fight, before finish_battle(); `gold` as the victory screen shows it.
@@ -922,54 +623,22 @@ func fights() -> Array[Dictionary]:
 ## Call once for a won fight, before finish_battle(): the turns played and the real seconds
 ## they took count toward the next boss chest and rate this fight's card reward.
 func note_pace(turns: int, play_seconds: float) -> void:
-	chest_turns += turns
-	chest_seconds += play_seconds
-	var par := ChestRating.par_turns(rules, current_encounter().kind)
-	chest_par_turns += par
-	fight_rating = ChestRating.rate(rules, turns, play_seconds, par)
-	_pace_noted = true
-	_pace_turns = turns
+	RunRewards.note_pace(self, turns, play_seconds)
 
 
 ## Gold for winning the current fight in this many turns; 0 without a turn count.
 func fast_gold(turns: int) -> int:
-	if turns <= 0 or current_encounter() == null:
-		return 0
-	var kind := clampi(current_encounter().kind, 0, rules.fast_win_turns.size() - 1)
-	return maxi(rules.fast_win_turns[kind] - turns, 0) * rules.fast_win_gold
+	return RunRewards.fast_gold(self, turns)
 
 
 ## The class (ChestRating.Grade) the card reward follows: the boss chest's, else the last fight's.
 func reward_grade() -> int:
-	var rating := fight_rating if boss_chest.is_empty() else boss_chest
-	return int(rating.get("grade", ChestRating.Grade.C))
+	return RunRewards.reward_grade(self)
 
 
 ## The chest class so far (ChestRating.rate), {} when no fight was noted since the last chest.
 func chest_progress() -> Dictionary:
-	if chest_par_turns <= 0:
-		return {}
-	return ChestRating.rate(rules, chest_turns, chest_seconds, chest_par_turns)
-
-
-## Fills boss_chest, pays its gold and starts counting anew. Class C without noted pace.
-func _open_chest() -> void:
-	var chest := chest_progress()
-	if chest.is_empty():
-		chest = {"turns": 0, "seconds": 0.0, "par_turns": 0, "turn_grade": ChestRating.Grade.C,
-				"time_grade": ChestRating.Grade.C, "grade": ChestRating.Grade.C}
-	var grade: int = chest["grade"]
-	chest["gold"] = rules.chest_gold[grade]
-	chest["relic_options"] = rules.chest_relic_options[grade]
-	chest["legendary_relics"] = rules.chest_legendary_relics[grade]
-	chest["card_options"] = rules.chest_card_options[grade]
-	chest["card_picks"] = rules.chest_card_picks[grade]
-	chest["act"] = act_name()
-	gold += rules.chest_gold[grade]
-	boss_chest = chest
-	chest_turns = 0
-	chest_seconds = 0.0
-	chest_par_turns = 0
+	return RunRewards.chest_progress(self)
 
 
 ## Gold the gold you hold now earns when you win a fight.
@@ -983,199 +652,17 @@ func interest() -> int:
 ## `seconds`: length of the fight, -1 if unknown.
 func finish_battle(winner: String, player_hp: int, downed: Array[CardInstance] = [], wounds: Dictionary = {},
 		seconds: float = -1.0) -> String:
-	# Taken before fallen heroes leave the board.
-	var fingerprint := _fingerprint()
-	var team_changed := _team_fingerprint != "" and fingerprint != _team_fingerprint
-	_team_fingerprint = fingerprint
-	_granted.clear()
-	merges_left = rules.merges_per_fight
-	hp = mini(PlayerHp.to_hp(player_hp), max_hp)
-	# Damage stays on heroes until it is healed.
-	for hero: CardInstance in wounds:
-		if not hero.offstage:
-			hero.wound = clampf(wounds[hero], 0.0, 0.95)
-	# Whoever fell leaves the board. A hero leaves the run after a won fight (_bury), a totem
-	# goes back to the bench. A revived hero that stood at the end has wounds and stays.
-	var dead: Array[CardInstance] = []
-	for hero in downed:
-		if hero.offstage or wounds.has(hero):
-			continue
-		if hero.data.is_totem():
-			hero.wound = rules.fallen_wound
-		elif not dead.has(hero):
-			dead.append(hero)
-		if is_on_board(hero):
-			board.erase(hero_cell(hero))
-	_tick_blessings()
-	_update_you_slots()
-	last_interest = 0
-	last_fast_gold = 0
-	# Won or lost, what a thief or a toll took is gone.
-	last_gold_lost = 0
-	if _fight_sim != null:
-		last_gold_lost = clampi(_fight_sim.gold_lost(), 0, gold)
-		ultimate_charge = _fight_sim.ultimate_charge
-	gold -= last_gold_lost
-	_fight_sim = null
-	# There is no retreat: a fight that isn't won ends the run.
-	if hp <= 0 or winner != "player":
-		end_run(false)
-		return "result"
-	boss_chest = {}
-	rewards_done = false
-	world_unlocks.clear()
-	if not _pace_noted:
-		fight_rating = {}
-		_pace_turns = 0
-	_pace_noted = false
-	_bury(dead)
-	var encounter := current_encounter()
-	last_gold_reward = roll_battle_gold()
-	_rolled_gold = -1
-	# Interest counts the gold held before this fight's own gold.
-	last_interest = interest()
-	last_fast_gold = fast_gold(_pace_turns)
-	_pace_turns = 0
-	gold += last_interest + last_gold_reward + last_fast_gold
-	_grow_relics(not downed.is_empty(), team_changed, seconds)
-	_add_scars(wounds)
-	if map[current_node].type == MapNode.Type.BOSS:
-		# Every boss gives a relic. The last boss of an act opens the next act.
-		pending_relic_choice = true
-		has_ban_breaker = false
-		bosses_beaten += 1
-		_open_chest()
-		# The first three also give a totem to classes that place no heroes.
-		if not places_heroes():
-			_offer_totems()
-		# Everyone is whole again the moment the boss falls.
-		hp = max_hp
-		for card in deck:
-			card.wound = 0.0
-		if map[current_node].floor_index == act_floors() - 1:
-			var spells := _spells_ahead()
-			pending_next_act = true
-			card_raise = not CardRaise.raisable(self).is_empty()
-			if spells:
-				for i in rules.boss_spells:
-					_queue_pick(&"deck_spell", &"boss")["world"] = act
-			CardFinds.survived(self)
-			if act == 2:
-				_goal_event(&"boss_world_2")
-			if act == rules.worlds_per_run and not cleared_all_acts:
-				_clear_all_acts()
-		changed.emit()
-		return "rewards"
-	pending_relic_choice = false
-	changed.emit()
-	return "rewards"
+	return RunRewards.finish_battle(self, winner, player_hp, downed, wounds, seconds)
 
 
-## Fallen heroes are gone for good, a merged one with both halves; their gear goes to the bag,
-## unlocked. Together they queue one pick of a new hero.
 func _bury(dead: Array[CardInstance]) -> void:
-	if dead.is_empty():
-		return
-	var exclude: Array[CardData] = []
-	for hero in dead:
-		exclude.append(hero.data)
-		if hero.part != null:
-			exclude.append(hero.part)
-		pending_level_ups = pending_level_ups.filter(func(e: Dictionary) -> bool: return e["card"] != hero)
-		remove_card(hero)
-		hero.wound = 0.0
-		fallen.append(hero)
-	var lowest := 0
-	for hero in heroes():
-		lowest = hero.level if lowest == 0 else mini(lowest, hero.level)
-	var pick := _queue_pick(&"deck_hero", &"fallen")
-	pick["fallen"] = " and ".join(dead.map(func(hero: CardInstance) -> String: return hero.data.display_name))
-	pick["level"] = dead.map(func(hero: CardInstance) -> int: return replacement_level(lowest, hero.level)).max()
-	pick["exclude"] = exclude
+	RunRewards.bury(self, dead)
 
 
 ## Level of the hero that replaces a fallen one: that of your weakest living hero, but below the
 ## fallen one. At least 1; `lowest_alive` is 0 when nobody lives.
 static func replacement_level(lowest_alive: int, dead_level: int) -> int:
-	return clampi(lowest_alive, 1, maxi(dead_level - 1, 1))
-
-
-## Now and not in end_run(), so a run that goes on in Eternal counts, however it ends.
-func _record_class_win() -> void:
-	if player_class == null or not SaveManager.record_class_win(player_class.id):
-		return
-	for other in CardDB.all_classes():
-		if other.unlocked_by != &"" and other.unlocked_by == player_class.id:
-			last_unlocked_class = other.id
-			return
-
-
-## Sorted board heroes (or companions) and the skills of those heroes and you, without position,
-## level or items.
-func _fingerprint() -> String:
-	var team: Array[String] = []
-	var skills: Array[String] = []
-	var holders: Array = board.values() + companions()
-	for hero: CardInstance in holders:
-		team.append("%s:%d:%s" % [hero.data.id, hero.origin, hero.part.id if hero.part != null else &""])
-	if you != null:
-		holders.append(you)
-	for holder: CardInstance in holders:
-		for skill in holder.skills:
-			skills.append("%s:%s" % [skill.data.id, skill.part.id if skill.part != null else &""])
-	team.sort()
-	skills.sort()
-	return ",".join(team) + "|" + ",".join(skills)
-
-
-## Stacks of the growth relics after a won fight.
-func _grow_relics(fell: bool, team_changed: bool, seconds: float) -> void:
-	for relic in relics:
-		for effect in relic.effects:
-			var rule := effect as RuleRelicEffect
-			if rule == null or rule.growth == RuleRelicEffect.Growth.NONE:
-				continue
-			var stacks := int(relic_stacks.get(relic.id, 0))
-			match rule.growth:
-				RuleRelicEffect.Growth.WIN:
-					stacks += 1
-				RuleRelicEffect.Growth.WIN_KEEP_ALIVE:
-					stacks += -1 if fell else 1
-				RuleRelicEffect.Growth.FLAWLESS:
-					stacks = stacks / 2 if fell else stacks + 1
-				RuleRelicEffect.Growth.HARD_WIN:
-					stacks += int(fell)
-				RuleRelicEffect.Growth.FAST_WIN:
-					if seconds >= 0.0 and seconds <= float(rule.values["fast"]):
-						stacks += 1
-						var bonus := int(rule.values["gold"])
-						gold += bonus
-						last_gold_reward += bonus
-					elif seconds > float(rule.values["slow"]):
-						stacks -= 1
-				RuleRelicEffect.Growth.CHANGED:
-					stacks += int(team_changed)
-			relic_stacks[relic.id] = clampi(stacks, 0, rule.max_stacks)
-
-
-## Veteran's Scar: survivors that ended the fight low on HP gain a scar.
-func _add_scars(wounds: Dictionary) -> void:
-	var veteran := _rule_effect(relics, &"veteran")
-	if veteran == null:
-		return
-	for hero: CardInstance in wounds:
-		if hero.offstage or hero.data.is_totem():
-			continue
-		if (1.0 - float(wounds[hero])) * 100.0 < float(veteran.values["limit"]):
-			hero.scars = mini(hero.scars + 1, int(veteran.values["max"]))
-
-
-## The run is won: once per run.
-func _clear_all_acts() -> void:
-	cleared_all_acts = true
-	SaveManager.add_gems(rules.victory_gems)
-	_goal_event(&"run_won")
-	_record_class_win()
+	return RunRewards.replacement_level(lowest_alive, dead_level)
 
 
 ## A save of a run with another number of worlds. A run that was won keeps its Eternal
@@ -1183,50 +670,11 @@ func _clear_all_acts() -> void:
 ## world, and is won and goes on as Eternal if it is past that world. True if it is won by this. An
 ## unfinished shorter run goes on into the added world: its final boss is now that of its old last world.
 func settle_worlds() -> bool:
-	var worlds := rules.worlds_per_run
-	var gone := boss_ids.size() + 1 - worlds # Worlds the run of that save had more (fewer: below 0).
-	# A save without bosses of earlier worlds does not tell how long its run was.
-	var grown := gone < 0 and not boss_ids.is_empty()
-	if boss_ids.size() >= worlds:
-		if act == worlds:
-			final_boss_id = boss_ids[worlds - 1]
-		boss_ids.resize(worlds - 1)
-	if cleared_all_acts:
-		if gone > 0 or grown:
-			act -= gone
-			floor_offset -= gone * rules.map_floors
-		# Won in a shorter game: Eternal starts after the worlds of now.
-		if act < worlds or (act == worlds and not pending_next_act):
-			act = worlds + 1
-			pending_next_act = false
-			current_node = -1
-			map.clear() # settle_route() makes the new one.
-		return false
-	if grown:
-		boss_ids.append(final_boss_id)
-		var others := CardDB.final_bosses().filter(func(id: StringName) -> bool: return not id in boss_ids)
-		final_boss_id = others[posmod(hash("worlds:%d" % seed_value), others.size())]
-	if not (is_eternal() or (act == worlds and pending_next_act)):
-		return false
-	_clear_all_acts()
-	return true
+	return RunMap.settle_worlds(self)
 
 
 func end_run(victory: bool) -> void:
-	victory = victory or cleared_all_acts
-	last_victory = victory
-	gems_earned = total_floor() * 3 + (rules.victory_gems if cleared_all_acts else 0)
-	SaveManager.add_gems(total_floor() * 3)
-	SaveManager.record_run(victory, total_floor())
-	if is_eternal():
-		Leaderboard.submit(eternal_score(), String(player_class.id) if player_class else "", total_floor())
-	active = false
-	shop_locked = false
-	shop_kept = {}
-	if owns_save:
-		RunSave.clear()
-		owns_save = false
-	changed.emit()
+	RunRewards.end_run(self, victory)
 
 
 # ---------------------------------------------------------------- deck and board
@@ -2622,52 +2070,7 @@ func open_pack(kind: StringName) -> Array[CardData]:
 ## found places come last and are always kept free; what is left comes from every card.
 ## Never heroes: those come from the picks (the Mage can still find totems).
 func reward_cards(count: int) -> Array[CardData]:
-	var grade := reward_grade()
-	var found_places := clampi(rules.rating_found_cards[grade], 0, count)
-	var places := count - found_places
-	var spells := upgradable_spells()
-	var picked: Array[CardData] = []
-	var own := reserve.duplicate()
-	var own_places := mini(2, places - (0 if spells.is_empty() else 1))
-	while picked.size() < own_places and not own.is_empty():
-		var card: CardData = own.pop_at(rng.randi_range(0, own.size() - 1))
-		if card.is_castable() and not picked.has(card) and not card.shelved and _suits(card) and can_acquire(card):
-			picked.append(card)
-	spells = spells.filter(func(c: CardInstance) -> bool: return not picked.has(c.data))
-	if not spells.is_empty() and picked.size() < places:
-		picked.append(spells[rng.randi_range(0, spells.size() - 1)].data)
-	_fill_reward(picked, places)
-	picked.append_array(_found_offers(found_places, grade, picked))
-	_fill_reward(picked, count)
-	return picked
-
-
-## Adds random cards until `picked` holds `size`.
-func _fill_reward(picked: Array[CardData], size: int) -> void:
-	picked.append_array(random_cards(size - picked.size(), false, false, picked))
-
-
-## Up to `count` cards you don't have yet. A better `grade` makes a place extra: drawn by its rarity
-## weights and not counted by the quota.
-func _found_offers(count: int, grade: int, taken: Array[CardData]) -> Array[CardData]:
-	var found: Array[CardData] = []
-	if count <= 0:
-		return found
-	var fresh := func(c: CardData) -> bool:
-		return c.is_castable() and find_instance(c) == null and not taken.has(c)
-	var weights: Dictionary = rules.rating_rarity_weights[grade]
-	var pool := _offer_pool().filter(fresh)
-	while found.size() < count and not pool.is_empty():
-		var extra: bool = found.size() >= rules.rating_found_cards[0] or rng.randf() < rules.rating_bonus_chance[grade]
-		var card: CardData
-		if extra:
-			card = RarityQuota.by_weights(rng, pool, weights)
-		else:
-			var tier := quota.narrow(self, pool)
-			card = tier[rng.randi_range(0, tier.size() - 1)]
-		pool.erase(card)
-		found.append(card)
-	return found
+	return RunRewards.reward_cards(self, count)
 
 
 func is_elite_node() -> bool:
@@ -2684,20 +2087,7 @@ func random_relics(count: int, shown: Array[RelicData] = []) -> Array[RelicData]
 ## The relics to choose from after a boss (boss_chest, class C without one): Epics, one of them
 ## fitting your build when possible, in class S one Legendary. Other tiers only fill up.
 func chest_relics() -> Array[RelicData]:
-	var count := int(boss_chest.get("relic_options", rules.chest_relic_options[0]))
-	var pool := _relic_pool()
-	var is_epic := func(r: RelicData) -> bool: return r.rarity == CardData.Rarity.EPIC
-	var is_legendary := func(r: RelicData) -> bool: return r.rarity == CardData.Rarity.LEGENDARY
-	var picked: Array[RelicData] = []
-	var left := func(r: RelicData) -> bool: return not picked.has(r)
-	picked.append_array(RunOffers.draw_fresh_relics(self, pool.filter(is_legendary), int(boss_chest.get("legendary_relics", 0)), [], false))
-	picked.append_array(RunOffers.draw_fresh_relics(self, pool.filter(is_epic).filter(fits_build), 1, [], false))
-	picked.append_array(RunOffers.draw_fresh_relics(self, pool.filter(is_epic).filter(left), count - picked.size(), [], false))
-	picked.append_array(RunOffers.draw_fresh_relics(self,
-			pool.filter(func(r: RelicData) -> bool: return not is_legendary.call(r)).filter(left), count - picked.size(), [], false))
-	picked.append_array(RunOffers.draw_fresh_relics(self, pool.filter(left), count - picked.size(), [], false))
-	RunOffers.shuffle(self, picked)
-	return picked
+	return RunRewards.chest_relics(self)
 
 
 ## Relics you don't own and can use.
@@ -2748,32 +2138,7 @@ func _recipe_pack_pool() -> Array[RecipeData]:
 
 ## Gains a relic; there is no limit. Returns false if you already own it.
 func add_relic(relic: RelicData) -> bool:
-	if relics.has(relic):
-		return false
-	relics.append(relic)
-	for effect in relic.effects:
-		if effect is SwapCardRelicEffect:
-			_swap_cards(effect.from, effect.to)
-	_update_you_slots()
-	changed.emit()
-	return true
-
-
-## Every copy of `from` becomes `to`. If you own both, all copies get the best level and its perks.
-func _swap_cards(from: CardData, to: CardData) -> void:
-	var copies := copies_of(from)
-	copies.append_array(copies_of(to))
-	if copies.is_empty():
-		return
-	var best := copies[0]
-	for card in copies:
-		if card.level > best.level:
-			best = card
-	for card in copies:
-		card.data = to
-		card.level = best.level
-		if card != best:
-			card.perks = best.perks.duplicate()
+	return RunRewards.add_relic(self, relic)
 
 
 ## The effect with this rule among the relics, or null.
