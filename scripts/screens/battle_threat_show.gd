@@ -170,9 +170,10 @@ func _on_ban(event: Dictionary) -> void:
 			screen._write("[color=#7fe08a]%s is over.[/color]" % data.display_name.format({"element": "Element"}))
 
 
-## Dummy effects made of what other effects use.
+## Dummy effects made of what other effects use. The trick may be gone from the sim already: round 2 comes
+## at once when its Elite dies while planning. So this reads the event and the data, never sim.trick_rules.
 func _on_trick(event: Dictionary) -> void:
-	var rules := screen.sim.trick_rules
+	var data := TrickRules.data_of(event["id"])
 	var leader: String = event["unit"]
 	var amount: int = event.get("amount", 0)
 	screen._threats.show_fight(screen.sim)
@@ -181,7 +182,7 @@ func _on_trick(event: Dictionary) -> void:
 		screen._tokens[leader].play_cast(Vector2i(-1, -1), screen.pace())
 	match event["step"]:
 		&"curse":
-			screen._stage._float_note(leader, "+1 %s" % rules.data.curse.display_name, ThreatPanel.TRICK_INK)
+			screen._stage._float_note(leader, "+1 %s" % data.curse.display_name, ThreatPanel.TRICK_INK)
 			screen._fx.rise(screen._stage._token_center(leader), ThreatPanel.TRICK_TRIM)
 			screen._play._sound("recipe_miss", -6.0)
 		&"steal":
@@ -219,7 +220,7 @@ func _on_trick(event: Dictionary) -> void:
 				screen._fx.shot_hit(screen._stage._token_center(id), ThreatPanel.TRICK_INK)
 			screen._write("[color=#ffa45c]The bomb explodes: %d%% of max HP.[/color]" % amount)
 		&"end":
-			screen._write("[color=#7fe08a]The %s is stopped.[/color]" % rules.data.display_name)
+			screen._write("[color=#7fe08a]The %s is stopped.[/color]" % data.display_name)
 
 
 ## The bomb of a Bomber stands on the field like an enemy, its turns in big digits.
@@ -228,4 +229,4 @@ func _add_bomb(event: Dictionary) -> void:
 	if unit == null or screen._tokens.has(unit.id):
 		return
 	var token := screen._rounds.add_newcomer(unit, event["cell"], event["hp"], ThreatPanel.TRICK_INK)
-	token.tooltip_text = "%s\n%s" % [unit.display_name, screen.sim.trick_rules.status()["text"]]
+	token.tooltip_text = "%s\n%s" % [unit.display_name, TrickRules.data_of(event["id"]).describe(screen.sim.world)]
