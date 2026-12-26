@@ -335,6 +335,8 @@ static func available_nodes(run: Node) -> Array[int]:
 ## Changes nothing, no rng.
 static func choices_ahead(run: Node, from: int = -1) -> Dictionary:
 	var result := {}
+	if run.is_eternal(): # A win there gives only gold.
+		return result
 	var start := available_nodes(run)
 	if start.has(from):
 		start = [from]
@@ -372,12 +374,14 @@ static func choices_ahead(run: Node, from: int = -1) -> Dictionary:
 
 ## The boss of this world will give a slot.
 static func slot_ahead(run: Node) -> bool:
-	return run.places_heroes() and not run.pending_next_act and run.board_limit() < mini(run.rules.max_slots, run.rules.roster_size)
+	return run.places_heroes() and not run.pending_next_act \
+			and run.rules.slots_after(run.worlds_beaten() + 1) > run.board_limit()
 
 
 ## The boss of this world will give a spell and room for another merged one.
 static func spells_ahead(run: Node) -> bool:
-	return run.player_class != null and run.player_class.merges_spells and not run.pending_next_act
+	return run.player_class != null and run.player_class.merges_spells and not run.pending_next_act \
+			and not run.is_eternal()
 
 
 ## Fights to the next slot (or spell and merge room), this world's boss included; 0 = nothing comes.

@@ -168,11 +168,12 @@ static func _act(sim: BattleSim, unit: BattleUnit) -> void:
 	if sim.is_walking_to_cast(unit):
 		SkillHand._walk_to_cast(sim, unit)
 		return
-	if sim.skill_rules.draws(unit) or (sim.marks != null and sim.marks.goes_for_you(unit)):
-		# Marked or Come at Me: it goes for You at once, from wherever it stands.
-		if unit.attack_cooldown <= BattleSim.COOLDOWN_EPSILON:
-			_restart_cooldown(sim, unit, _attack_interval(sim, unit))
-			sim._attack(unit, sim.commander)
+	if sim.skill_rules.draws(unit):
+		# Come at Me: it goes for You at once, from wherever it stands.
+		strike_you(sim, unit)
+		return
+	if sim.marks != null and sim.marks.goes_for_you(unit):
+		sim.marks.act(unit)
 		return
 	if unit.flags.has("prey") and _hunt(sim, unit):
 		return
@@ -204,15 +205,7 @@ static func _act(sim: BattleSim, unit: BattleUnit) -> void:
 		return
 	if siege or BattleSim._distance(unit.cell, foe.cell) <= unit.attack_range:
 		if unit.attack_cooldown <= BattleSim.COOLDOWN_EPSILON:
-			_restart_cooldown(sim, unit, _attack_interval(sim, unit))
-			if unit.summoned:
-				sim.fusion_rules.summon_attack(sim, unit, foe)
-				return
-			if sim.relic_rules != null:
-				if sim.relic_rules.intercept(sim, unit, foe):
-					return
-				foe = sim.relic_rules.attack_target(sim, unit, foe)
-			sim._attack(unit, foe)
+			_strike(sim, unit, foe)
 	elif unit.attack_cooldown <= BattleSim.COOLDOWN_EPSILON and unit.move_cooldown <= 0:
 		var from := unit.cell
 		_move_towards(sim, unit, foe.cell)
@@ -222,12 +215,60 @@ static func _act(sim: BattleSim, unit: BattleUnit) -> void:
 			unit.move_cooldown = unit.move_ticks # Blocked: look again in a moment.
 
 
+static func _strike(sim: BattleSim, unit: BattleUnit, foe: BattleUnit) -> void:
+	_restart_cooldown(sim, unit, _attack_interval(sim, unit))
+	if unit.summoned:
+		sim.fusion_rules.summon_attack(sim, unit, foe)
+		return
+	if sim.relic_rules != null:
+		if sim.relic_rules.intercept(sim, unit, foe):
+			return
+		foe = sim.relic_rules.attack_target(sim, unit, foe)
+	sim._attack(unit, foe)
+
+
+## An attack on You from where `unit` stands, when it is due.
+static func strike_you(sim: BattleSim, unit: BattleUnit) -> void:
+	if unit.attack_cooldown <= BattleSim.COOLDOWN_EPSILON:
+		_restart_cooldown(sim, unit, _attack_interval(sim, unit))
+		sim._attack(unit, sim.commander)
+
+
+## A marked walker on its way (MarkRules): a fast step, or a hit on a hero when its way is closed.
+static func run_to_you(sim: BattleSim, unit: BattleUnit) -> void:
+	if unit.attack_cooldown > BattleSim.COOLDOWN_EPSILON:
+		return
+	var step_to := _step_to_player(sim, unit, MarkRules.REACH)
+	if step_to == unit.cell:
+		var hero := hero_in_reach(sim, unit)
+		if hero != null:
+			unit.target = hero
+			_strike(sim, unit, hero)
+	elif step_to != BattleSim.NOWHERE and sim.unit_at(step_to) == null:
+		place_unit(sim, unit, step_to)
+		_pay_step(sim, unit, MarkRules.RUN)
+
+
+static func way_closed(sim: BattleSim, unit: BattleUnit) -> bool:
+	return _step_to_player(sim, unit, MarkRules.REACH) == unit.cell
+
+
+static func hero_in_reach(sim: BattleSim, unit: BattleUnit) -> BattleUnit:
+	var foe := ReachRules.hittable(sim, unit, sim._find_target(unit))
+	return foe if foe != null and BattleSim._distance(unit.cell, foe.cell) <= unit.attack_range else null
+
+
 ## A step of one cell uses up one attack: walking and hitting share one clock. Slow units never
 ## take longer than a turn / rules.min_steps_per_turn; walking bonuses keep their ratio.
-static func _pay_step(sim: BattleSim, unit: BattleUnit) -> void:
+static func _pay_step(sim: BattleSim, unit: BattleUnit, share: float = 1.0) -> void:
+	_restart_cooldown(sim, unit, step_time(sim, unit, share))
+
+
+## Ticks one step costs; `share` below 1 for a faster walk.
+static func step_time(sim: BattleSim, unit: BattleUnit, share: float = 1.0) -> float:
 	var factor := 0.5 if sim.perk_rules != null and sim.perk_rules.standing(unit) else 1.0
 	var longest := sim.turn_ticks() / maxf(sim.rules.min_steps_per_turn, 0.01)
-	_restart_cooldown(sim, unit, minf(_attack_interval(sim, unit), longest) * factor)
+	return minf(_attack_interval(sim, unit), longest) * factor * share
 
 
 ## Walks into attack range of PLAYER_CELL. An enemy that cannot get any closer, because the
@@ -256,11 +297,11 @@ static func _advance_on_player(sim: BattleSim, unit: BattleUnit) -> void:
 
 ## The first step towards a cell from which `unit` is closer to being in range of the player:
 ## unit.cell when there is none, NOWHERE or a taken cell when it has to wait.
-static func _step_to_player(sim: BattleSim, unit: BattleUnit) -> Vector2i:
-	var free := _search_player(sim, unit, false)
+static func _step_to_player(sim: BattleSim, unit: BattleUnit, reach: int = -1) -> Vector2i:
+	var free := _search_player(sim, unit, false, reach)
 	if free["short"] <= 0:
 		return free["step"]
-	var waiting := _search_player(sim, unit, true)
+	var waiting := _search_player(sim, unit, true, reach)
 	if waiting["short"] < free["short"]:
 		return waiting["step"] if sim.unit_at(waiting["step"]) == null else BattleSim.NOWHERE
 	return free["step"]
@@ -269,8 +310,9 @@ static func _step_to_player(sim: BattleSim, unit: BattleUnit) -> Vector2i:
 ## Breadth-first over the floor: the reachable cell that leaves the fewest cells between
 ## `unit` and attack range, then the fewest steps. With `past_walkers` it also goes through
 ## comrades closer to the player that are still on their way (so two never wait on each other).
-static func _search_player(sim: BattleSim, unit: BattleUnit, past_walkers: bool) -> Dictionary:
-	var best := {"step": unit.cell, "short": BattleSim._distance(unit.cell, BattleSim.PLAYER_CELL) - unit.attack_range}
+static func _search_player(sim: BattleSim, unit: BattleUnit, past_walkers: bool, reach: int = -1) -> Dictionary:
+	var within := unit.attack_range if reach < 0 else reach
+	var best := {"step": unit.cell, "short": BattleSim._distance(unit.cell, BattleSim.PLAYER_CELL) - within}
 	var own := BattleSim._distance(unit.cell, BattleSim.PLAYER_CELL)
 	var first: Dictionary = {unit.cell: unit.cell} ## Cell -> first step towards it.
 	var frontier: Array[Vector2i] = [unit.cell]
@@ -289,7 +331,7 @@ static func _search_player(sim: BattleSim, unit: BattleUnit, past_walkers: bool)
 						continue
 					first[cell] = cell if from == unit.cell else first[from]
 					next.append(cell)
-					var short := maxi(BattleSim._distance(cell, BattleSim.PLAYER_CELL) - unit.attack_range, 0)
+					var short := maxi(BattleSim._distance(cell, BattleSim.PLAYER_CELL) - within, 0)
 					var distance := BattleSim._distance_sq(cell, BattleSim.PLAYER_CELL)
 					# Fewer cells short wins; among equals the fewest steps, then the nearest.
 					if short < best["short"] or (short == best["short"] and distance < found_distance and found_distance < (1 << 30)):

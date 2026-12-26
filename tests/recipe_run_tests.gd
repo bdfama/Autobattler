@@ -22,6 +22,7 @@ func run() -> void:
 	var save_file: String = save_manager.SAVE_PATH
 	var old_save := FileAccess.get_file_as_string(save_file) if FileAccess.file_exists(save_file) else ""
 	_test_book()
+	_test_book_all_open()
 	_test_book_is_saved()
 	_test_pages()
 	_test_offers_and_shop()
@@ -81,6 +82,25 @@ func _test_book() -> void:
 	book = _book()
 	book.learn(&"a")
 	t.check(book.known(&"a") and book.order_known(&"a") == 4 and book.unseen, "a learned recipe has its order")
+
+
+func _test_book_all_open() -> void:
+	var reads: bool = save_manager.reads_lock_choice
+	var locks: bool = save_manager.ignore_locks
+	save_manager.reads_lock_choice = true
+	save_manager.ignore_locks = true
+	var book: RecipeBook = save_manager.recipe_book(&"warrior")
+	var all: Array[RecipeData] = t.root.get_node("CardDB").recipes_of(&"warrior")
+	t.check(book.is_open() and book.count() == all.size() and all.all(func(r: RecipeData) -> bool:
+		return book.known(r.id) and book.order_known(r.id) == 4), "the development version shows the whole book")
+	var kept := book.to_json()["known"] as Dictionary
+	var before := kept.size()
+	book.learn(all[0].id)
+	t.check(kept.get(String(all[0].id)) == 4 and kept.size() <= before + 1, "what you really found is still kept")
+	save_manager.ignore_locks = false
+	t.check(save_manager.recipe_book(&"warrior").count() == kept.size(), "a new player discovers them")
+	save_manager.reads_lock_choice = reads
+	save_manager.ignore_locks = locks
 
 
 func _test_book_is_saved() -> void:

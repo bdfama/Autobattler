@@ -259,7 +259,7 @@ func _add_rewards(column: VBoxContainer) -> void:
 	var gold := _chip(UiKit.icon("coin", 16), gold_text(), UiKit.COIN_COLOR)
 	gold.name = "Gold"
 	flow.add_child(gold)
-	if boss:
+	if boss and not RunState.is_eternal():
 		var chest := _chip(ChoiceKit.icon(&"relic"), "Chest", UiKit.GOLD)
 		chest.name = "ChestHint"
 		chest.tooltip_text = ("A relic and gold" if RunState.places_heroes() else "Relics and cards") + ". Chest class: fewer turns and less time give more."
@@ -278,7 +278,7 @@ func _add_rewards(column: VBoxContainer) -> void:
 	heal.name = "FullHeal"
 	flow.add_child(heal)
 	var progress := RunState.chest_progress()
-	if progress.is_empty():
+	if progress.is_empty() or RunState.is_eternal():
 		return
 	var turns: int = progress["turns"]
 	var so_far := _line("Chest so far: %s, %d turn%s, %s" % [ChestRating.letter(progress["grade"]),

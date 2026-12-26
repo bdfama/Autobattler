@@ -57,6 +57,72 @@ func run() -> void:
 	t.check(not danger.edge_on() and danger.line() == "", "nothing without marks")
 	screen.queue_free()
 	await t.process_frame
+	await _test_runner()
+	await _test_heal_on_you()
+
+
+## A marked walker that does not get there yet: badge, arrow, line and panel, and quicker steps.
+func _test_runner() -> void:
+	var screen: Control = await t._battle_screen(0, {Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
+	screen._start_fight()
+	screen.set_process(false)
+	var sim: BattleSim = screen.sim
+	var foes := sim.living(BattleSim.Team.ENEMY)
+	var foe: BattleUnit = foes[0]
+	for other: BattleUnit in foes:
+		other.stun_ticks = sim.turn_ticks()
+	foe.stun_ticks = sim.turn_ticks() - 1 # Awake, but not in time for a single blow.
+	foe.attack_range = 1
+	foe.cell = Vector2i(7, 0)
+	sim.marks.marked.assign([foe])
+	screen._look._show_intents()
+	var danger: Control = screen.find_child("Danger", true, false)
+	var named := PlayerClassData.you_name()
+	t.check(danger.line() == "1 enemy runs to %s" % named, "a runner is counted: %s" % danger.line())
+	t.check(danger.marked() == [foe.id] and danger.arrows().size() == 1, "with badge and arrow")
+	screen._look.show_enemy(foe.id)
+	var said := screen.find_child("Marked", true, false) as Label
+	t.check(said != null and said.text == "Runs to %s this turn." % named, "the panel says it runs")
+	screen._look.close_enemy()
+	foe.move_ticks = 1000 # A slow walker: its run steps still follow each other in time.
+	t.check(screen._stage.runs(foe) and screen._stage.step_seconds(foe.id) < sim.turn_ticks() / float(BattleSim.TICKS_PER_SECOND) / screen.pace(),
+		"its glide keeps up with its steps")
+	screen.queue_free()
+	await t.process_frame
+
+
+## A heal for one hero, aimed or not, dropped or clicked on your figure or plate.
+func _test_heal_on_you() -> void:
+	var screen: Control = await t._battle_screen(0, {Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
+	screen._start_fight()
+	screen.set_process(false)
+	var sim: BattleSim = screen.sim
+	var you := sim.commander
+	var aim = screen._aim
+	var bar: Control = screen.find_child("You", true, false)
+	var figure: Control = screen._you_figure
+	for id: String in ["mending_light", "moss_wrap"]:
+		for part: Control in [figure, bar]:
+			for drag: bool in [true, false]:
+				var label := "%s %s on %s" % [id, "dragged" if drag else "clicked", part.name]
+				you.hp = you.max_hp / 2
+				screen.energy = 10
+				screen.hand.clear()
+				var held := CardInstance.new(t.card(id))
+				screen.hand.append(held)
+				screen._refresh_hand()
+				aim.start(held, drag)
+				var at := part.get_global_rect().get_center()
+				aim.handle(t._motion(at))
+				t.check(aim.focus() == you and screen._look.hover_target(part).get("you", false), "%s: you are the target" % label)
+				t.check(bar.get("_highlight"), "%s: plate and figure light up" % label)
+				if not drag:
+					aim.handle(t._button(at, true))
+				aim.handle(t._button(at, false))
+				t.check(not aim.active() and not screen.hand.has(held) and you.hp > you.max_hp / 2, "%s: heals you" % label)
+				t.check(not bar.get("_highlight"), "%s: the light goes out" % label)
+	screen.queue_free()
+	await t.process_frame
 
 
 ## The numbers over an enemy that goes for You are in your HP, like the line over your plate.
