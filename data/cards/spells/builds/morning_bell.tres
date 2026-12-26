@@ -11,8 +11,8 @@ amount = 24
 per_level = 24
 target = 2
 count = 4
-per_count = 5.0
-per_count_level = 5.0
+per_count = 3.0
+per_count_level = 3.0
 step = 10
 
 [resource]

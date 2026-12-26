@@ -13,8 +13,8 @@ target = 10
 
 [sub_resource type="Resource" id="You_Shield"]
 script = ExtResource("shield_effect")
-amount = 16.0
-per_level = 5.0
+amount = 26.0
+per_level = 9.0
 target = 11
 
 [resource]
