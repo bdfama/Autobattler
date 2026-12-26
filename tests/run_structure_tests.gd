@@ -300,7 +300,7 @@ func _test_slots() -> void:
 	t.check(slots == [1, 3, 3, 3, 3, 3, 3], "the hero slots: %s" % [slots])
 
 
-## After a world's boss: David gets the slot, a relic and one raise; Gwyn keeps her spell and cards.
+## After a world's boss: David gets the slot, a relic and one raise; Gwyn keeps his spell and cards.
 func _test_boss_rewards() -> void:
 	var ids := func(node: int) -> Array:
 		return run_state.choices_ahead().get(node, []).map(func(c: Dictionary) -> StringName: return c["id"])

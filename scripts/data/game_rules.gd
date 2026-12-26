@@ -75,7 +75,9 @@ const LATE_CONTENT_FLOOR := 2
 ## a skill is the big hit that Block is for.
 @export var enemy_skill_start: Array[float] = [1.0]
 @export var enemy_skill_end: Array[float] = [1.0]
-## Eternal: enemy HP and attack grow by this factor per floor, from the end of the last world on.
+## Eternal: enemy HP and attack start at this share of the end of the last world, so the first fights are no wall.
+@export var eternal_start: float = 1.0
+## They grow by this factor per floor from there.
 @export var eternal_hp_growth: float = 1.1
 @export var eternal_attack_growth: float = 1.05
 ## Extra enemies per act after act 1 in normal and elite fights.

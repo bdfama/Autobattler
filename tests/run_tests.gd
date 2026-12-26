@@ -2362,6 +2362,8 @@ func _test_enemy_lists() -> void:
 			var rising := true
 			for act in range(1, worlds + 3):
 				var floors: int = three.map_floors
+				if act == worlds + 1:
+					last *= three.eternal_start # Eternal starts with a small step back.
 				for floor_no in range(1, floors + 1):
 					var value: float = curve.call(three, floor_no, act)
 					rising = rising and value >= last - 0.0001
@@ -2374,9 +2376,10 @@ func _test_enemy_lists() -> void:
 		and is_equal_approx(BattleSim.enemy_attack_curve(rules, 1, 2), rules.enemy_attack_start[1])
 		and is_equal_approx(BattleSim.enemy_attack_curve(rules, last, 2), rules.enemy_attack_end[1]), "a world runs from its start to its end")
 	check(BattleSim.enemy_attack_curve(rules, 1, 2) >= BattleSim.enemy_attack_curve(rules, last, 1) - 0.0001, "attack does not drop into world 2")
-	check(is_equal_approx(BattleSim.enemy_hp_curve(rules, 2, rules.worlds_per_run + 1), end * pow(rules.eternal_hp_growth, 2))
-		and is_equal_approx(BattleSim.enemy_hp_curve(rules, 1, rules.worlds_per_run + 2), end * pow(rules.eternal_hp_growth, last + 1)),
-		"Eternal grows per floor from the end of the last world")
+	var eternal: float = end * rules.eternal_start
+	check(is_equal_approx(BattleSim.enemy_hp_curve(rules, 2, rules.worlds_per_run + 1), eternal * pow(rules.eternal_hp_growth, 2))
+		and is_equal_approx(BattleSim.enemy_hp_curve(rules, 1, rules.worlds_per_run + 2), eternal * pow(rules.eternal_hp_growth, last + 1)),
+		"Eternal starts a bit below the end of the last world and grows per floor")
 
 
 func _test_mult_damage() -> void:

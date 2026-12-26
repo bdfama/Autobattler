@@ -15,9 +15,9 @@ const OF := {
 	&"mage": [
 		"No team, just spells, totems and great hair.",
 		"Gwyn. Works alone. Not that anyone offered.",
-		"She hides behind totems. Sorry, 'deploys' them.",
+		"He hides behind totems. Sorry, 'deploys' them.",
 		"That staff has a moon on it. Subtle.",
-		"She merges spells like other people stack dirty plates.",
+		"He merges spells like other people stack dirty plates.",
 		"Borrows skills from heroes. Has not returned a single one.",
 	],
 }

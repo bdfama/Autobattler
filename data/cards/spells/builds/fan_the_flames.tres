@@ -6,6 +6,8 @@
 [ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="apply_status_effect"]
 [ext_resource type="Script" path="res://scripts/data/effects/multiply_status_effect.gd" id="multiply_status_effect"]
 
+[ext_resource type="Script" path="res://scripts/data/effects/block_effect.gd" id="x_you"]
+
 [sub_resource type="Resource" id="E0"]
 script = ExtResource("apply_status_effect")
 status = 0
@@ -17,6 +19,10 @@ target = 2
 script = ExtResource("multiply_status_effect")
 target = 2
 
+[sub_resource type="Resource" id="You_Guard"]
+script = ExtResource("x_you")
+target = 11
+
 [resource]
 script = ExtResource("c")
 id = &"fan_the_flames"
@@ -26,5 +32,5 @@ rarity = 1
 art = ExtResource("a")
 flavor_text = "It was only a small fire a moment ago."
 spell_group = 4
-effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1")])
+effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1"), SubResource("You_Guard")])
 aim_radius = 1.6
