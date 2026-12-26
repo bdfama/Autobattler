@@ -156,6 +156,11 @@ static func pick_card(sim: BattleSim, cards: Array[CardInstance], energy: int = 
 		if TippingPoint.is_card(card.data) and not TippingPoint.helps_player(sim):
 			continue
 		var gain := worth(sim, card.data.combo_type, sim.outlook(card))
+		if LegendCards.is_legend(card.data):
+			var extra := sim.legends.bot_worth(sim, card, cards, budget)
+			if extra < 0.0:
+				continue
+			gain += extra
 		# A HaloWisp card goes first: it changes what the others are worth.
 		if WispCards.is_wisp_card(card.data):
 			gain += WISP_FIRST
@@ -188,7 +193,7 @@ static func pick_slot(sim: BattleSim, cards: Array[CardInstance]) -> CardInstanc
 	var best: CardInstance = null
 	var best_score: Array = []
 	for card in cards:
-		if not card.data.is_castable() or sim.slot_refusal(card) != "":
+		if not card.data.is_castable() or LegendCards.is_legend(card.data) or sim.slot_refusal(card) != "":
 			continue
 		var elements := sim.recipes.elements()
 		elements.append(sim.recipes.element_of(card))

@@ -165,6 +165,8 @@ static func _act(sim: BattleSim, unit: BattleUnit) -> void:
 			sim._end_stun(unit)
 		return
 	unit.stun_immune_ticks = maxi(unit.stun_immune_ticks - 1, 0)
+	if sim.legends.stolen.misses_turn(unit):
+		return
 	if unit.is_totem() or unit.flags.has(TrickRules.BOMB):
 		return
 	unit.attack_cooldown -= 1

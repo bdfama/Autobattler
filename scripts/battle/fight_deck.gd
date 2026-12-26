@@ -332,18 +332,54 @@ func _sim() -> BattleSim:
 	return _sim_ref.get_ref() if _sim_ref != null else null
 
 
-## A deck event of a HaloWisp card ("hand_costs", "fill_bridges"); false for any other. Acts once per
-## event, so BattleBot and an event loop may both pass it on.
+## A deck event of a card: HaloWisp ("hand_costs", "fill_bridges"), Déjà Vu ("recall_cards") or Stolen Hour
+## ("end_turn_request": the hand is given up; the caller then ends the turn). False for any other. Acts
+## once per event, so BattleBot and an event loop may both pass it on.
 func wisp_event(event: Dictionary) -> bool:
-	if not event["type"] in ["hand_costs", "fill_bridges"]:
+	if not event["type"] in ["hand_costs", "fill_bridges", "recall_cards", "end_turn_request"]:
 		return false
 	if not event.has("done"):
 		event["done"] = true
-		if event["type"] == "hand_costs":
-			shuffle_costs()
-		else:
-			add_bridges(event)
+		match event["type"]:
+			"hand_costs":
+				shuffle_costs()
+			"fill_bridges":
+				add_bridges(event)
+			"recall_cards":
+				recall(event["cards"])
+			"end_turn_request":
+				give_up_hand()
 	return true
+
+
+## Stolen Hour: every card of the hand goes to the discard.
+func give_up_hand() -> void:
+	for card: CardInstance in hand.duplicate():
+		if not kept.has(card):
+			hand.erase(card)
+			if not loose.has(card):
+				discard.append(card)
+
+
+## Déjà Vu: the hand goes back in the draw pile and the cards of `uids` that are still in the deck come
+## into it, in that order, up to the hand limit.
+func recall(uids: Array) -> void:
+	for card: CardInstance in hand.duplicate():
+		if not kept.has(card):
+			hand.erase(card)
+			if not loose.has(card):
+				pile.append(card)
+	for uid: int in uids:
+		if held() >= hand_limit:
+			break
+		for cards: Array[CardInstance] in [pile, discard]:
+			var found := cards.filter(func(c: CardInstance) -> bool: return c.uid == uid and not loose.has(c))
+			if not found.is_empty():
+				cards.erase(found[0])
+				played.erase(found[0])
+				hand.append(found[0])
+				break
+	_shuffle(pile)
 
 
 ## ADHD HaloWisp: the cards in hand get new costs for this turn: three 0, two 1, one 2, more 0 to 2.

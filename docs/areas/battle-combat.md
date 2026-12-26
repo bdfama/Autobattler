@@ -56,3 +56,13 @@
   ignores the crit cap and, like `dodge` 50+, does not grow.
 - `FightCounts.Kind.FIGHTERS` (no totems), `OPEN_PLACES` (`rules.slots_after(world - 1)` minus heroes placed).
 - Tipping Point (`DoubleHighestEffect`, rule in `TippingPoint.find(sim)`): doubles the highest Burn, Thorns, Regen, Shield or Strength of any living unit as shown (all Strength in one, David's Shield in HP), tie to the enemy. Never scaled, Block and relic bonuses don't touch it; Burn through `double_burn`. Empty find = `card_refusal`; `aim_targets` returns the unit; the bot only plays it when it helps your side. Event `tipping_point` {target, kind, name, amount, after}.
+
+## Legendary cards (`LegendEffect`, `legend_cards.gd`, `sim.legends`)
+- `stolen_hour.gd`: from the card to the next turn start enemies miss their turn (`can_act`, `MoveRules._act`,
+  charge, Moth growth, thief/bomb, `EnemyPlans`); statuses, Burn, Regen and `BossRules.on_tick` go on, and a
+  boss skill of that turn is lost as when stunned. Passives hook into `StolenHour.never_misses_turn`.
+- Deck events go through `FightDeck.wisp_event`: `end_turn_request` (hand to discard; the caller ends the
+  turn) and `recall_cards` (`deja_vu.gd`: the real cards of last turn, never ones that left the fight).
+- `prism_night.gd` sets `TeamMult.prism` (nothing breaks, same-element gain, no pair skill, every death
+  counts for Soul Rush). `army_of_the_fallen.gd` counts both rounds; called enemies do not count.
+- Drunk and Saint HaloWisp never cast or give these four.

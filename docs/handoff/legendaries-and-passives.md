@@ -15,4 +15,4 @@ All cards: Legendary, David only, once per deck (rarity), `fixed_level`, dummy e
 - Not approved: Reckoning, Shared Fate.
 
 ## Status
-- [ ] A battle  - [ ] A ui  - [ ] A content  - [ ] B battle/run  - [ ] B ui  - [ ] B content
+- [x] A battle  - [ ] A ui  - [ ] A content  - [ ] B battle/run  - [ ] B ui  - [ ] B content
