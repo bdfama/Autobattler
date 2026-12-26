@@ -256,7 +256,7 @@ func _test_steps() -> void:
 	await _do(&"b_start", func() -> void: screen.call("_start_fight"))
 	await _frames(5)
 	var energy: int = screen.energy
-	screen.energy = -1 # A free card can be paid with 0.
+	screen.energy = -1 # With Weightless Deck cards cost 0, so 0 energy would still pay them.
 	if await _see(&"f_cards"):
 		t.check(_guide.has_next(), "tutorial_ui: without a card you can pay, the step does not block")
 	screen.energy = energy
