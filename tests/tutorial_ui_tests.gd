@@ -472,6 +472,7 @@ func _test_later_steps() -> void:
 	await _go("map")
 	await _close("PickScreen")
 	await _close("LevelUpPicker")
+	await _read(&"k_rounds")
 	await _read(&"k_boss")
 	_run.enter_node(_run.available_nodes()[0])
 	_run.note_pace(5, 30.0)

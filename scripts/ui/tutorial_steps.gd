@@ -52,6 +52,10 @@ static func _map() -> Array[Dictionary]:
 			"until": func(s: Node) -> bool: return _find_class(s, "LevelUpPicker") == null,
 			"target": func(s: Node) -> Array: return _level_options(s),
 			"options": func(s: Node) -> Array: return _level_facts(s)},
+		{"id": &"k_rounds", "on": ["map"], "title": "Two rounds",
+			"text": func(_s: Node) -> String: return "This fight has 2 rounds. Beat all enemies of round 1 and the next ones come. There is no break: your HP, heroes and hand stay as they are.",
+			"when": func(_s: Node) -> bool: return _next_node() != null and _next_node().opening != null,
+			"target": func(s: Node) -> Array: return _named(s, ["Card_%d" % _next_node().index])},
 		{"id": &"k_boss", "on": ["map"], "title": "The boss",
 			"text": func(_s: Node) -> String: return "Each boss has one rule and some bans, shown here. A faster win, in turns and in time, gives a better chest.",
 			"when": func(_s: Node) -> bool: return _next_node() != null and _next_node().type == MapNode.Type.BOSS,
@@ -202,7 +206,7 @@ static func _fight() -> Array[Dictionary]:
 			"when": func(s: Node) -> bool: return _planning(s),
 			"target": func(s: Node) -> Array: return [s.get("_you_bar")]},
 		{"id": &"f_wisphalo", "on": ["battle"], "title": "WISPHALO",
-			"text": func(_s: Node) -> String: return "WISPHALO ends long fights: from turn %d everyone, you too, loses a bigger share of HP at the end of each turn. Bosses lose half." \
+			"text": func(_s: Node) -> String: return "WISPHALO ends long fights: from turn %d of a round everyone, you too, loses a bigger share of HP at the end of each turn. Bosses lose half." \
 				% RunState.rules.world_end_turn,
 			"when": func(s: Node) -> bool: return _planning(s) \
 				and (s.get("_turn").find_child("Whose", true, false) as Label).text.begins_with("WISPHALO"),

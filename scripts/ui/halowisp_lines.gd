@@ -9,6 +9,7 @@ const TUTORIAL := {
 	&"m_relic": "Shiny things. Go on, stare at them.",
 	&"m_level": "Your hero is about to learn something. Your turn next.",
 	&"m_level_pick": "Take your time. I'm only immortal.",
+	&"k_rounds": "You thought that was all of them? Adorable.",
 	&"k_boss": "Big, angry and full of rules. Like me, but bigger.",
 	&"m_fight": "Look, enemies. They're not impressed either.",
 	&"m_elements": "See that shiny button? Press it. I'll wait.",
