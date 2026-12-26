@@ -120,6 +120,8 @@ var shop_locked: bool = false
 var shop_kept: Dictionary = {}
 ## The shop's surprise packs: what is on sale and whether the Legendary pack has been.
 var pack_state := PackRules.new()
+## The one shop level per world of David's hero.
+var starter_levels := StarterLevels.new()
 ## Fair rarity: what the free draws have offered.
 var quota := RarityQuota.new()
 var _rolled_gold: int = -1
@@ -908,6 +910,7 @@ func acquire(data: CardData, chooses := false) -> String:
 		return "You have %d totems, the most you can own." % rules.max_totems if data.is_totem() \
 				else "Your roster is full (%d heroes)." % roster_limit()
 	CardFinds.taken(self, data) # Before it is added.
+	var starter := starter_levels.owns(deck, data) # Before it is added too.
 	var owned := deck.size()
 	var text := upgrade_spell(data) if data.is_castable() and find_instance(data) != null else _add_or_merge(data)
 	if data.kind == CardData.Kind.HERO:
@@ -916,6 +919,8 @@ func acquire(data: CardData, chooses := false) -> String:
 			tutorial.fix_arrival(self, deck.back())
 		_acquired_heroes[data.id] = int(_acquired_heroes.get(data.id, 0)) + 1
 	reserve.erase(data)
+	if starter:
+		starter_levels.bought_act = act
 	changed.emit()
 	return text
 
@@ -1180,7 +1185,7 @@ func has_kit(data: CardData) -> bool:
 
 ## New, or one of yours can still gain a level: a hero at its highest level is never taken again.
 func _can_grow(data: CardData) -> bool:
-	if MergedHalves.is_gone(deck, data) or ItemRules.owned(deck, data):
+	if MergedHalves.is_gone(deck, data) or ItemRules.owned(deck, data) or starter_levels.is_spent(self, data):
 		return false
 	return level_after_acquire(data) <= max_level_of(data)
 
@@ -1245,7 +1250,8 @@ func remove_card(card: CardInstance) -> void:
 ## Cards that you can get now, locked ones included. Heroes waiting in the reserve only come from their picks.
 func _offer_pool() -> Array[CardData]:
 	return CardDB.reward_pool().filter(func(c: CardData) -> bool:
-		return _suits(c) and can_acquire(c) and not (_is_hero(c) and reserve.has(c)))
+		return _suits(c) and can_acquire(c) and not (_is_hero(c) and reserve.has(c)) \
+				and not starter_levels.is_starter(deck, c))
 
 
 ## A card for your class and this world. A class without heroes on the board has no use for
