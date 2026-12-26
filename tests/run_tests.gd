@@ -236,6 +236,7 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/unlock_tests.gd").new(self).run() # unlock: rules, finds, old saves
 	if _mine(): preload("res://tests/deed_tests.gd").new(self).run() # unlock: deed cards
 	if _mine(): await load("res://tests/chest_ui_tests.gd").new(self).run() # chest screen
+	if _mine(): await load("res://tests/relic_column_ui_tests.gd").new(self).run() # relic_column: one click takes a relic
 	if _mine(): await load("res://tests/card_find_ui_tests.gd").new(self).run() # card find screen
 	if _mine(): await load("res://tests/pause_menu_tests.gd").new(self).run() # pause
 	if _mine(): preload("res://tests/guide_size_tests.gd").new().run(self) # guides
