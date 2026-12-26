@@ -256,7 +256,7 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 	world = maxi(act, 1)
 	relic_rules = RelicRules.create(relics, relic_stacks, rng, relic_pool, world)
 	if relic_rules != null:
-		heroes = relic_rules.fuse(heroes)
+		heroes = RelicSetup.fuse(relic_rules, heroes)
 	commander = BattleUnit.new()
 	commander.id = "player"
 	commander.display_name = you.get_display_name() if you != null and you.is_you else "You"
@@ -319,7 +319,7 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 	blows.setup(self, encounter)
 	FightBooking._register_sources(self)
 	if relic_rules != null:
-		relic_rules.setup(self)
+		RelicSetup.setup(relic_rules, self)
 	fusion_rules = FusionRules.create(self)
 	hero_rules = HeroRules.create(self) # First: Heart of the Team shares PASSIVEs.
 	perk_rules = PerkRules.create(self)
@@ -464,7 +464,7 @@ func use_companions(cards: Array[CardInstance]) -> void:
 		unit.block = 0
 		companions.append(unit)
 	if relic_rules != null:
-		relic_rules.setup_companions(self)
+		RelicSetup.setup_companions(relic_rules, self)
 	for unit in companions:
 		if not unit.perk_rules.is_empty():
 			if perk_rules == null:
@@ -550,7 +550,7 @@ func start() -> Array[Dictionary]:
 				unit.flags["jump_at"] = tick
 				unit.flags["prey"] = ""
 	if relic_rules != null:
-		relic_rules.on_start(self)
+		RelicTurns.on_start(relic_rules, self)
 	if hero_rules != null:
 		hero_rules.on_start(self)
 	for unit in units:
@@ -729,7 +729,7 @@ func _end_of_turn() -> void:
 	if hero_rules != null and not finished:
 		hero_rules.on_turn_end(self)
 	if relic_rules != null:
-		relic_rules.on_turn_end(self)
+		RelicTurns.on_turn_end(relic_rules, self)
 	if bench_rules != null and not finished:
 		bench_rules.on_turn_end(self)
 	if not finished:

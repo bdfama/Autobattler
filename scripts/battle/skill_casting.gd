@@ -227,7 +227,7 @@ static func cast_hero_skill(sim: BattleSim, unit: BattleUnit, entry: Dictionary,
 	sim._caster = null
 	sim._current_element = -1
 	if sim.relic_rules != null:
-		sim.relic_rules.on_cast(sim, unit, entry, foes, power)
+		RelicCasts.on_cast(sim.relic_rules, sim, unit, entry, foes, power)
 
 
 ## A buff of a companion raises its own power, and helps You and the totems where the stat does

@@ -150,7 +150,7 @@ func _test_hp_rules() -> void:
 	sim = _fight("blood_mana_inverter")
 	hero = sim.units[0]
 	hp = hero.hp
-	sim.relic_rules.on_cast(sim, hero, {"unit": hero.data, "index": 0, "part": false}, [] as Array[BattleUnit], 10.0)
+	RelicCasts.on_cast(sim.relic_rules, sim, hero, {"unit": hero.data, "index": 0, "part": false}, [] as Array[BattleUnit], 10.0)
 	t.check(hp - hero.hp == 20, "Blood Mana: %d" % (hp - hero.hp))
 
 	var plain := _fight("prismatic_paradox").units[0].max_hp
@@ -176,7 +176,7 @@ func _test_heal_rules() -> void:
 	sim.relic_rules.on_tick(sim)
 	var back := mini(90, hero.max_hp)
 	t.check(hero.hp == back, "Phoenix Chip: returns with %d HP" % hero.hp)
-	sim.relic_rules.on_turn_end(sim)
+	RelicTurns.on_turn_end(sim.relic_rules, sim)
 	t.check(back - hero.hp == 38, "Phoenix Chip: drains %d" % (back - hero.hp))
 
 	sim = _fight("stasis_pod", [_of_class(UnitData.UnitClass.MAGE)])
@@ -201,19 +201,19 @@ func _test_heal_rules() -> void:
 	hero = sim.units[0]
 	hero.merged = true
 	hero.hp = 1
-	sim.relic_rules.on_start(sim)
+	RelicTurns.on_start(sim.relic_rules, sim)
 	t.check(hero.hp == 31, "Bio Overclock: %d" % hero.hp)
 
 	sim = _fight("tidal_heart", [_card_where(func(c: CardData) -> bool: return c.element == CardData.Element.WATER)])
 	hero = sim.units[0]
 	hero.hp = 1
-	sim.relic_rules.on_cast(sim, hero, {"unit": hero.data, "index": 0, "part": false}, [] as Array[BattleUnit], 10.0)
+	RelicCasts.on_cast(sim.relic_rules, sim, hero, {"unit": hero.data, "index": 0, "part": false}, [] as Array[BattleUnit], 10.0)
 	t.check(hero.hp == 21, "Tidal Heart: %d" % hero.hp)
 
 	sim = _fight("photosynthesis_plate", [_card_where(func(c: CardData) -> bool:
 		return c.element == CardData.Element.LIGHT and c.unit.hero_type == UnitData.HeroType.NATURE)])
 	hero = sim.units[0]
-	sim.relic_rules.on_cast(sim, hero, {"unit": hero.data, "index": 0, "part": false}, [] as Array[BattleUnit], 10.0)
+	RelicCasts.on_cast(sim.relic_rules, sim, hero, {"unit": hero.data, "index": 0, "part": false}, [] as Array[BattleUnit], 10.0)
 	t.check(hero.bonus_of("mend") == 12.0, "Photosynthesis Plate: %s" % hero.bonus_of("mend"))
 
 	sim = _fight("last_stand_relay")
@@ -234,7 +234,7 @@ func _test_heal_rules() -> void:
 
 	sim = _fight("overtime_panic_button")
 	sim.tick = sim.relic_rules.opening_end
-	sim.relic_rules.on_turn_end(sim)
+	RelicTurns.on_turn_end(sim.relic_rules, sim)
 	t.check(sim.units[0].bonus_of("hurt") == 2.0 and _foe(sim).bonus_of("hurt") == 32.0
 		and sim.units[0].bonus_of("extra_heal") == -2.0, "Overtime Panic Button")
 	t.check(sim.relic_rules.heal_amount(sim, _foe(sim), _foe(sim), 10) == 8, "enemies heal less too")

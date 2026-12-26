@@ -56,8 +56,8 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
   `status_rules.gd` (heal, Block, statuses, mods, stun), `move_rules.gd` (tick of a unit, hunters, spots), `death_rules.gd`,
   `fight_setup.gd` (building units), `fight_booking.gd` (fight stats).
 - Rules, one file each (`*_rules.gd`, e.g. `round_rules.gd`): `team_mult.gd`, recipe, ultimate, player_skill,
-  round (two rounds), relic (+`element_relics`, `relic_points`), boss (+`boss_skills`), ban, trick, linger, totem, perk, mark, wisphalo,
-  gold, shield (+`world_growth`: enemy Thorns/Burn damage and card Shield x`card_power`), bench (`set_bench`, only before the first End turn), hero (+`hero_moves`), fusion (+`fusion_set`, `fusion_nature`, `fusion_mech`).
+  round (two rounds), relic (+`relic_setup`, `relic_stats`, `relic_turns`, `relic_hits`, `relic_deaths`, `relic_casts`, `element_relics`, `relic_points`), boss (+`boss_skills`), ban, trick, linger, totem, perk, mark, wisphalo,
+  gold, shield (+`world_growth`: enemy Thorns/Burn damage and card Shield x`card_power`), bench (`set_bench`, only before the first End turn), hero (+`hero_moves`: fight state; casts without it in `fire_moves`, `tide_moves`, `dusk_moves`, `storm_moves`, `skill_moves`, shared `move_book`), fusion (+`fusion_set`, `fusion_nature`, `fusion_mech`).
 - `legend_cards.gd` (`sim.legends`: `stolen_hour`, `deja_vu`, `prism_night`, `army_of_the_fallen`, `reckoning`, `shared`; `legend_effect.gd`). A new gain of Block, Shield,
   Thorns, Regen or heal that bypasses `StatusRules` / `ShieldRules` calls `sim.legends.shared`.
 - `wisp_cards.gd` (HaloWisp Legendaries, `sim.wisp_cards`, always there; effect `halowisp_effect.gd`; `summons(sim)` runs
