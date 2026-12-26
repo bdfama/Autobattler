@@ -300,7 +300,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `move/wither` | Wither | ugly | code | 6 | short effect: Deal some times the Poison on an enemy as damage. The Poison stays. |
 | `other/jump_puff` | Landing of an Assassin | ugly | code | 2 | puff of dust |
 | `other/strip_blessings` | Strip Blessings (Elite Healer) | ugly | code | 6 | pale wave from the healer that pulls the shields and glows off your heroes |
-| `spell/light_debuff` | Light Debuff (3 cards) | ugly | code | 6 | blinding flash with stars |
+| `spell/light_debuff` | Light Debuff (2 cards) | ugly | code | 6 | blinding flash with stars |
 | `trick/hexer` | Hexer | ugly | code | 6 | purple hex scroll that flies into the draw pile |
 | `trick/taxer` | Taxer | ugly | code | 6 | tax stamp on the first card |
 | `trick/trapper` | Trapper | ugly | code | 6 | bear trap that slides into the draw pile |
