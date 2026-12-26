@@ -335,7 +335,7 @@ func _layout() -> void:
 			move_child(view, -1)
 
 
-## A skill that just got ready comes from its tile on the rail.
+## A skill that just got ready comes from its hero tile.
 func _fly_in(view: HandCard) -> void:
 	if not fly_from.is_valid() or not is_visible_in_tree():
 		return

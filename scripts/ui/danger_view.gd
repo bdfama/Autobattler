@@ -63,8 +63,8 @@ static func runs_to_you(sim: BattleSim, unit: BattleUnit, plan: Dictionary) -> b
 		and unit.stun_ticks < sim.turn_ticks() and sim.marks.is_running(unit) and not hits_you(sim, unit, plan)
 
 
-## `plans` as EnemyPlans.all(), empty while the turn runs.
-func update(sim: BattleSim, plans: Dictionary) -> void:
+## `plans` as EnemyPlans.all(), empty while the turn runs; `mine` is David's entry of TurnForecast.
+func update(sim: BattleSim, plans: Dictionary, mine: Dictionary = {}) -> void:
 	if sim.marks == null or sim.finished or not sim.commander.is_alive():
 		clear()
 		return
@@ -83,15 +83,17 @@ func update(sim: BattleSim, plans: Dictionary) -> void:
 			running += int(runs)
 			if runs or hits_you(sim, unit, plan):
 				_marked.append(unit.id)
-		var coming := EnemyPlans.on_you(plans, sim)
-		var count: int = coming["attackers"]
-		if count > 0:
-			_deadly = coming["deadly"]
-			losing = PlayerHp.to_hp(you.hp) - PlayerHp.to_hp(maxi(you.hp - coming["loss"], 0))
-			_line = "%s dies this turn!" % _player if _deadly else "%s %s %s: %s%s" % [_enemies(count),
-				"attacks" if count == 1 else "attack", _player,
+		var count: int = EnemyPlans.on_you(plans, sim)["attackers"]
+		_deadly = mine.get("falls", false)
+		losing = PlayerHp.to_hp(you.hp) - PlayerHp.to_hp(maxi(you.hp - mine.get("total", 0), 0))
+		if _deadly:
+			_line = "%s dies this turn!" % _player
+		elif count > 0:
+			_line = "%s %s %s: %s%s" % [_enemies(count), "attacks" if count == 1 else "attack", _player,
 				"-%s" % UiKit.number(losing) if losing > 0 else "blocked",
 				", %d on the way" % running if running > 0 else ""]
+		elif losing > 0:
+			_line = "%s loses %s this turn" % [_player, UiKit.number(losing)]
 		elif running > 0:
 			_line = "%s %s to %s" % [_enemies(running), "runs" if running == 1 else "run", _player]
 	_bar.show_danger(losing)

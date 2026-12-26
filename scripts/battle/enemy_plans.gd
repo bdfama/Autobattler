@@ -172,6 +172,8 @@ static func hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: 
 	var wheel := sim.relic_rules.wheel(sim, source, target, source.element) if sim.relic_rules != null \
 		else BattleSim.element_factor(sim.rules, source.element, target.defense_element())
 	damage = sim._target_side(damage, source, target, source.element, {}, wheel)
+	if basic:
+		damage *= BattleSim.defense_factor(target)
 	if target.is_commander and sim.skill_rules.draws(source):
 		damage *= sim.skill_rules.strike_share()
 	if sim.marks != null and target.is_commander:

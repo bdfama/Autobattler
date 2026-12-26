@@ -44,6 +44,7 @@ var _low: bool = false
 var _light: float = 0.0
 ## A weaker or second light: a hovered card, the tutorial.
 var _soft: float = 0.0
+var _soft_words: bool = true ## "Drop here" with the soft light.
 var _time: float = 0.0
 var _label: Label
 var _hover: bool = false
@@ -169,8 +170,9 @@ func light_up(strength: float) -> void:
 
 
 ## A second source of light, next to the held one: the brighter of the two shows.
-func light_softly(strength: float) -> void:
+func light_softly(strength: float, words: bool = true) -> void:
 	_soft = clampf(strength, 0.0, 1.0)
+	_soft_words = words
 	_show_light()
 
 
@@ -180,7 +182,7 @@ func light() -> float:
 
 func _show_light() -> void:
 	if _label != null:
-		_label.visible = light() > 0.0
+		_label.visible = _light > 0.0 or (_soft > 0.0 and _soft_words)
 		_label.modulate.a = 1.0 if light() >= 1.0 else 0.75
 	if _rim != null:
 		_rim.queue_redraw()

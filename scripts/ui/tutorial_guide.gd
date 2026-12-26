@@ -438,6 +438,10 @@ func _place(box: Vector2) -> Vector2:
 	var avoid: Array[Rect2] = []
 	if _step.has("avoid"):
 		avoid = _rects_of(_step["avoid"].call(_screen), _top_popup(_screen))
+	# The tiles left of the field (heroes and enemies) stay readable.
+	for list: Node in _screen.find_children("*List", "Control", false, false):
+		if list is TileList:
+			avoid.append_array(_rects_of((list as TileList).tiles(), _top_popup(_screen)))
 	var options := _options()
 	var edge := BAR_EDGE if _bar else MARGIN
 	var low := Vector2(MARGIN, edge)

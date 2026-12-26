@@ -1,6 +1,6 @@
 class_name DetailsPanel
 extends Control
-## Everything about one enemy, hero or David, right of the field over the hero rail; in the
+## Everything about one enemy, hero or David, right of the field (PanelDock moves it); in the
 ## middle of the equip screen. Long text scrolls. An enemy's content is EnemyInfo.
 
 ## The cross was clicked.
@@ -22,6 +22,10 @@ var _picked: String = "" ## The block of a hero whose text shows.
 var _content: VBoxContainer
 var _info: EnemyInfo
 var _key: Array = []
+var _forecast: Dictionary = {} ## TurnForecast.of() of this planning turn.
+var _names: Dictionary = {} ## unit id -> name
+var _shown_id: String = "" ## Sim id of the shown hero.
+var _you_hp: int = 0 ## David's HP in sim points.
 
 
 func _init() -> void:
@@ -117,6 +121,8 @@ func show_hero(hero: CardInstance, unit: BattleUnit) -> void:
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 4)
 	scroll.add_child(body)
+	_shown_id = unit.id
+	_fill_this_turn(body, hero)
 	for block: Dictionary in blocks:
 		if blocks.size() == 1 or block["key"] == _picked:
 			body.add_child(_block_view(block))
@@ -125,6 +131,32 @@ func show_hero(hero: CardInstance, unit: BattleUnit) -> void:
 		_content.add_child(_gear(hero))
 	if scrolled > 0:
 		scroll.set_deferred(&"scroll_vertical", scrolled)
+
+
+## What the planned turn takes from your side; the shown hero lists it under "This turn".
+func show_forecast(forecast: Dictionary, names: Dictionary, you_hp: int) -> void:
+	if forecast == _forecast:
+		return
+	_forecast = forecast.duplicate(true)
+	_names = names
+	_you_hp = you_hp
+	var body := _content.find_child("Body", true, false)
+	if shown() != &"hero" or body == null or body.get_child_count() == 0:
+		return
+	_fill_this_turn(body.get_child(0), _hero)
+
+
+func _fill_this_turn(body: Node, hero: CardInstance) -> void:
+	var old := body.find_child("ThisTurn", false, false)
+	if old != null:
+		body.remove_child(old)
+		old.queue_free()
+	var entry: Dictionary = _forecast.get(_shown_id, {})
+	if entry.get("total", 0) <= 0:
+		return
+	var list := HeroLoss.list_of(entry, _names, _you_hp if hero.is_you else -1)
+	body.add_child(list)
+	body.move_child(list, 0)
 
 
 func _clear() -> void:

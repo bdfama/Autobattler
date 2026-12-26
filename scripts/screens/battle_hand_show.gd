@@ -1,6 +1,6 @@
 class_name BattleHandShow
 extends RefCounted
-## What the hand, the rail and the hint show: the rows of the cards, refusals and waiting skills.
+## What the hand, the hero tiles and the hint show: the rows of the cards, refusals and waiting skills.
 ## Part of BattleScreen, which keeps the state.
 
 var screen: BattleScreen
@@ -10,7 +10,7 @@ func _init(owner_screen: BattleScreen) -> void:
 	screen = owner_screen
 
 
-## Deck cards and ready hero skills as items of the hand; the rail, the sort panel and the
+## Deck cards and ready hero skills as items of the hand; the hero tiles, the sort panel and the
 ## player skills with them.
 func _show_cards() -> void:
 	var fighting := screen.sim != null and screen.phase == BattleScreen.Phase.FIGHT
@@ -63,8 +63,8 @@ func _show_cards() -> void:
 		screen._slot.closed = screen.sim.slot_refusal(null)
 		screen._slot.refresh(screen._slots._slot_changeable())
 	if fighting:
-		screen._rail_rows = charging
-		_refresh_rail()
+		screen._skill_rows = charging
+		screen._look._sync_foes()
 		screen._player_tiles.refresh(own)
 	elif screen.preparing():
 		screen._player_tiles.refresh(_waiting_skill_rows())
@@ -84,32 +84,10 @@ func _waiting_skill_rows() -> Array[Dictionary]:
 	return rows
 
 
-## The rail: the charging skills and, while something is aimed, every other living hero.
-func _refresh_rail() -> void:
-	screen._rail_aiming = screen._aim.active()
-	var others: Array[BattleUnit] = []
-	if screen._rail_aiming:
-		for unit in screen.sim.living(BattleSim.Team.PLAYER):
-			if not screen._rail_rows.any(func(row: Dictionary) -> bool: return row["unit"] == unit):
-				others.append(unit)
-	screen._rail.quiet = screen._rail_aiming
-	screen._rail.refresh(screen.sim, screen._rail_rows, screen._sort.minimized and screen._slot == null, others)
-	_mark_tiles()
-
-
 ## While aiming, tiles that are a target glow and the others dim.
 func _sync_aim_tiles() -> void:
-	if screen.sim == null or screen.phase != BattleScreen.Phase.FIGHT:
-		return
-	if screen._aim.active() != screen._rail_aiming:
-		_refresh_rail()
-	else:
-		_mark_tiles()
-
-
-func _mark_tiles() -> void:
-	for unit in screen._rail.units:
-		screen._rail.tile_of(unit).set_aim((1 if screen._aim.tile_valid(unit) else -1) if screen._aim.active() else 0)
+	if screen.sim != null and screen.phase == BattleScreen.Phase.FIGHT:
+		screen._look._sync_foes()
 
 
 ## What playing an item does to the Mult: its outcome (the glow), the strip on its art and
@@ -216,7 +194,7 @@ func _refuse(view: HandCard, title: String, reason: String) -> void:
 func _refuse_drag(card: CardInstance, at: Vector2) -> void:
 	if screen.phase != BattleScreen.Phase.FIGHT or not screen.sim.planning or screen._busy():
 		return
-	if screen._slot != null and screen._slot.get_global_rect().has_point(at):
+	if screen._slot != null and screen._slot.is_visible_in_tree() and screen._slot.get_global_rect().has_point(at):
 		if card.data.kind == CardData.Kind.CURSE:
 			_refuse(screen._hand_view.card_of(card), card.data.display_name, "a curse can't go in the recipe slot")
 		elif screen.sim.slot_refusal(card) != "":

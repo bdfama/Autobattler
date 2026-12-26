@@ -140,6 +140,8 @@ var command_log: Array[Dictionary] = []
 ## For the run log (RunLog): the hardest hit of your side on an enemy, and the cards and skills played.
 var biggest_hit: int = 0
 var cards_played: int = 0
+## A dry run (TurnForecast): no crits, and no attack of an enemy misses.
+var forecasting: bool = false
 
 var _events: Array[Dictionary] = []
 var recorder := Callable() ## Gets every batch of events once (FightLog).

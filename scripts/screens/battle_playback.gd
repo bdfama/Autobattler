@@ -33,7 +33,12 @@ func _flash_relic(event: Dictionary) -> void:
 	tween.parallel().tween_property(icon, "modulate", Color.WHITE, 0.25)
 
 
-## A fallen hero (its event says by what): the line over the place and the chip. Returns the words for the log.
+## Who felled the hero `unit_id`, "" when it did not fall just now.
+func fallen_words(unit_id: String) -> String:
+	return _fallen.words(unit_id) if is_instance_valid(_fallen) else ""
+
+
+## A fallen hero (its event says by what): the line over the place. Returns the words for the log.
 func _show_fallen(event: Dictionary) -> String:
 	if not event.has("cause"):
 		return ""

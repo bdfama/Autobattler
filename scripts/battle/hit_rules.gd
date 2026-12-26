@@ -49,11 +49,11 @@ static func deal_damage(sim: BattleSim, source: BattleUnit, target: BattleUnit, 
 	var watchful := UnitPassives.has(target, &"watchful")
 	if watchful:
 		crit_factor = 1.0
-	if options.get("crit", 0) > 0 and sim.rng.randi_range(1, 100) <= options["crit"]:
+	if options.get("crit", 0) > 0 and not sim.forecasting and sim.rng.randi_range(1, 100) <= options["crit"]:
 		crit = true
 		damage *= crit_factor
 	var crits: bool = basic_attack or (source.kit and sim._in_hero_skill and not sim._reacting)
-	if crits and source.crit_chance > 0 and sim.rng.randi_range(1, 100) <= mini(source.crit_chance, 100 if source.data == null or source.data.hero_class == null \
+	if crits and source.crit_chance > 0 and not sim.forecasting and sim.rng.randi_range(1, 100) <= mini(source.crit_chance, 100 if source.data == null or source.data.hero_class == null \
 			or source.mod_of("crit") >= 100.0 else sim.rules.max_crit):
 		crit = true
 		damage *= crit_factor
@@ -119,7 +119,7 @@ static func deal_damage(sim: BattleSim, source: BattleUnit, target: BattleUnit, 
 	var hp_loss := total - blocked - shielded
 	var hp_before := target.hp
 	if hp_loss > 0:
-		DeathRules.note_blow(target, source, _hit_name(sim, source, basic_attack))
+		DeathRules.note_blow(target, source, _hit_name(sim, source, basic_attack), hp_loss)
 	sim._drop_hp(target, hp_loss)
 	if basic_attack:
 		sim.blows.note_turn(sim, source, target, hp_loss)
@@ -139,7 +139,7 @@ static func deal_damage(sim: BattleSim, source: BattleUnit, target: BattleUnit, 
 	sim.counts.last_element[target.id] = element
 	sim._emit("damage", {"source": source.id, "target": target.id, "amount": hp_loss, "blocked": blocked, "shielded": shielded,
 		"hp": target.hp, "block": target.block, "element": element, "crit": crit, "basic": basic_attack,
-		"effect": signi(int(signf(wheel - 1.0)))})
+		"effect": signi(int(signf(wheel - 1.0))), "cause": _hit_name(sim, source, basic_attack)})
 	if source.team == BattleSim.Team.PLAYER and target.team == BattleSim.Team.ENEMY:
 		sim.biggest_hit = maxi(sim.biggest_hit, hp_loss)
 	var thorns := HeroRules.thorns(target)
@@ -279,7 +279,7 @@ static func lose_hp(sim: BattleSim, target: BattleUnit, amount: int, cause: Stri
 	if amount > 0:
 		# A curse card goes by its own name.
 		var named: bool = sim._source.get("kind", &"") == &"curse" and cause in ["Curse", "Trap"]
-		DeathRules.note_blow(target, source, sim._source["name"] if named else cause)
+		DeathRules.note_blow(target, source, sim._source["name"] if named else cause, amount)
 	sim._drop_hp(target, amount)
 	if cause == "Burn":
 		sim.blows.note_turn(sim, source, target, amount)
@@ -293,7 +293,8 @@ static func lose_hp(sim: BattleSim, target: BattleUnit, amount: int, cause: Stri
 	sim._record_damage(source, target, removed, BattleSim.CAUSE_TYPES.get(cause, &"other"), 1.0, base_removed)
 	sim.counts.on_loss(source, target, removed, cause)
 	sim.counts.last_element[target.id] = CardData.Element.NEUTRAL
-	sim._emit("lose_hp", {"target": target.id, "amount": amount, "cause": cause, "hp": target.hp})
+	sim._emit("lose_hp", {"target": target.id, "amount": amount, "cause": cause, "hp": target.hp,
+		"source": source.id if source != null else ""})
 	sim._check_half_hp(target)
 	if not target.is_alive():
 		sim._on_died(target, source)
@@ -419,6 +420,8 @@ static func misses(sim: BattleSim, unit: BattleUnit, foe: BattleUnit) -> bool:
 	var dodge := foe.mod_of("dodge") / 100.0
 	var blind := BattleUnit.BLIND_MISS if unit.get_status(BattleUnit.Status.BLIND) > 0 else 0.0
 	var chance := 1.0 - (1.0 - miss) * (1.0 - dodge) * (1.0 - blind)
+	if sim.forecasting and unit.team == BattleSim.Team.ENEMY:
+		return false
 	return chance > 0.0 and sim.rng.randf() < chance
 
 

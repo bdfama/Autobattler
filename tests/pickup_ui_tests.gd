@@ -381,8 +381,8 @@ func _test_rage_and_cross() -> void:
 	var hero: BattleUnit = await _open_skill()
 	_sim.add_status(hero, BattleUnit.Status.RAGE, 2)
 	_screen._refresh_hand()
-	var tile: RailTile = _screen.get("_rail").tile_of(hero)
-	t.check(tile != null and tile.time_text() == "In a\nRage", "the rail says the SKILL waits")
+	var tile: Control = _screen.get("_panels").allies.tile_of(hero.id)
+	t.check(tile != null and tile.time_text().contains("Rage"), "the hero tile says the SKILL waits")
 	var icons: Array = []
 	for status: int in [BattleUnit.Status.RAGE, BattleUnit.Status.SLOW, BattleUnit.Status.BLIND]:
 		var texture := UiKit.icon_texture("status/" + UnitToken.STATUS_ICONS[status])

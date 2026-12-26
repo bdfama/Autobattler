@@ -13,7 +13,7 @@ func _init(owner_screen: BattleScreen) -> void:
 ## The bans and tricks stand under the boss rule, or under the names of the enemies.
 func _place_threats() -> void:
 	var top := screen.MONITOR_AT.y
-	var panels := screen._rounds.right_bottom()
+	var panels := screen._panels.right_bottom()
 	if panels > 0.0:
 		top = panels + 4.0
 	elif screen._foes.visible:
@@ -28,20 +28,9 @@ func _make_room_for_bench() -> void:
 	var bench := screen._bench_places
 	if bench == null or not screen.preparing():
 		return
-	var low := screen._rounds.right_bottom() if screen._threats.is_empty() else screen._threats.bottom()
+	var low := screen._panels.right_bottom() if screen._threats.is_empty() else screen._threats.bottom()
 	var last := screen.BENCH_END - bench.get_combined_minimum_size().y
 	bench.position.y = clampf(low + 6.0, screen.BENCH_TOP, maxf(screen.BENCH_TOP, last))
-
-
-## The rail and the damage monitor keep clear of the boss rule panel and of each other.
-func _place_side_panels() -> void:
-	_place_threats()
-	var panels := screen._rounds.right_bottom()
-	var top := panels + 6.0 if panels > 0.0 else screen.MONITOR_AT.y
-	screen._rail.set_top(maxf(top, ChargeRail.TOP))
-	if not screen._threats.is_empty():
-		top = screen._threats.bottom() + 4.0
-	screen._stats.position = Vector2(minf(screen.MONITOR_AT.x, screen._rail.position.x - 6.0 - screen.MONITOR_WIDTH), top)
 
 
 ## The gold of this fight beside the gold in the header; hidden until something is earned.

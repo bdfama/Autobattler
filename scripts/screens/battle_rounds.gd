@@ -8,7 +8,7 @@ const HURRY := 6.0
 ## How far above its cell a new enemy drops in from.
 const DROP := 70.0
 const ARRIVE_SECONDS := 0.45
-## Right edge of the panels in the fight, left of the hero tiles (FightThreats.FIGHT_RIGHT).
+## Right edge of the panels in the fight.
 const FIGHT_RIGHT := FightThreats.FIGHT_RIGHT
 
 var screen: BattleScreen
@@ -64,16 +64,6 @@ func show_names() -> void:
 	screen._team.equip_screen.show_foes(last, RunState.act, null if first == last else first)
 
 
-## Where the lowest of the panels of the rounds and the boss ends; 0 without any.
-func right_bottom() -> float:
-	var low := 0.0
-	if peek != null and peek.visible:
-		low = peek.bottom()
-	if screen._boss_rule != null and screen._boss_rule.visible:
-		low = maxf(low, screen._boss_rule.bottom())
-	return low
-
-
 ## Every frame of the fight: the label at the turn counter and which panels show.
 func sync() -> void:
 	var sim := screen.sim
@@ -85,7 +75,6 @@ func sync() -> void:
 		peek.position = Vector2(FIGHT_RIGHT - peek.get_combined_minimum_size().x, 56)
 	if screen._boss_rule != null and sim.rounds() > 1:
 		screen._boss_rule.visible = next == null
-		screen._boss_rule.position.y = 56.0
 
 
 ## How much faster the running turn plays: nothing is left to fight, round 2 waits for its end.
@@ -161,7 +150,7 @@ func on_round_start(event: Dictionary) -> void:
 	sync()
 	screen._threat._freeze_hand()
 	screen._threats.show_fight(screen.sim)
-	screen._threat._place_side_panels()
+	screen._threat._place_threats()
 	screen._refresh_hand()
 	var who := RunState.current_encounter().display_name
 	screen.add_child(RoundBanner.create(event["round"], who))

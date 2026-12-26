@@ -50,14 +50,15 @@ func _test_list() -> void:
 	var area: Rect2 = list.get_global_rect()
 	for tile: Control in list.tiles():
 		t.check(area.grow(1).encloses(tile.get_global_rect()) and tile.get_global_rect().end.y <= 528.0, "clear of the plate")
+		t.check(not tile.get_global_rect().intersects(_screen._panels.allies.get_global_rect()), "under your heroes")
 	var tile: Control = list.tiles()[0]
 	t.check(tile.hp == foes[0].hp and tile.max_hp == foes[0].max_hp, "with its HP")
 	tile.clicked.emit()
 	_screen._process(0.05)
-	t.check(details.enemy_id() == foes[0].id and tile.selected and not _screen._rail.visible, "details over the rail")
+	t.check(details.enemy_id() == foes[0].id and tile.selected, "its details are open")
 	details.find_child("Close", false, false).pressed.emit()
 	_screen._process(0.05)
-	t.check(details.shown() == &"" and _screen._rail.visible, "closing shows the rail again")
+	t.check(details.shown() == &"", "and close")
 	var token: Control = _screen._tokens[foes[0].id]
 	token.set_hp(0, foes[0].max_hp)
 	foes[0].hp = 0
@@ -100,11 +101,12 @@ func _test_targets() -> void:
 
 
 func _test_heights() -> void:
-	var list: GDScript = load("res://scripts/ui/enemy_list.gd")
-	t.check(list.tile_height(3) == 66.0, "full tiles for a few")
-	for count in [6, 8, 12]:
-		var tall: float = list.tile_height(count)
-		t.check(tall < 66.0 and 154.0 + count * tall + (count - 1) * 5.0 <= 512.0, "%d enemies fit: %s" % [count, tall])
+	var list: GDScript = load("res://scripts/ui/tile_list.gd")
+	t.check(list.share(0, 3)["tall"] == 66.0, "full tiles for a few")
+	for count: Array in [[1, 4], [3, 3], [1, 8], [7, 8], [5, 12]]:
+		var layout: Dictionary = list.share(count[0], count[1])
+		var high: float = list.height_of(count[0], layout) + list.height_of(count[1], layout) + 8.0
+		t.check(154.0 + high <= 508.0 and layout["tall"] >= 16.0, "%s fit: %s" % [count, layout["tall"]])
 
 
 ## A full field (the Grave Caller calls three more): plans over the board for one enemy only, and
