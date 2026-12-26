@@ -9,7 +9,10 @@ func apply(sim: BattleSim, source: BattleUnit, _level: int, focus: BattleUnit = 
 	for t in sim.effect_targets(source, self, focus):
 		var loss := mini(amount, t.hp - 1)
 		if loss > 0:
+			var before := t.hp
 			sim.lose_hp(t, loss, "Sacrifice")
+			if t == sim.commander and t.hp < before:
+				BuildRelics.on_hp_cost(sim)
 
 
 func describe(level: int) -> String:

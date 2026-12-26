@@ -337,7 +337,7 @@ func _kind_line() -> String:
 		CardData.Kind.SKILL:
 			return "Item" if card_data.is_passive() else "Item with a SKILL · " + CardData.combo_type_name(card_data.combo_type)
 		CardData.Kind.CURSE:
-			return "Curse · remove at shop, rest or burn"
+			return "Curse · remove at a shop"
 		_:
 			return "%s · %s" % [CardData.kind_name(card_data.kind), CardData.combo_type_name(card_data.combo_type)]
 

@@ -68,6 +68,7 @@ static func play_spell(sim: BattleSim, card: CardInstance, focus: BattleUnit = n
 	CardOrder._end_detonate(sim)
 	sim._relic_hook(func(effect: RelicEffect) -> bool: return effect.on_card_played(sim))
 	sim.counts.cards_this_turn += 1
+	BuildRelics.on_card(sim)
 	if sim.hero_rules != null and from_hand and not sim.finished:
 		sim.hero_rules.on_card(sim, card)
 	sim.surges.check()
@@ -230,7 +231,7 @@ static func trigger_curse(sim: BattleSim, card: CardInstance) -> void:
 	sim.command_log.append({"tick": sim.tick, "turn": sim.turn, "curse": true, "card": String(card.data.id), "level": card.level})
 	sim._emit("curse", {"name": card.get_display_name(), "card_id": String(card.data.id)})
 	var previous_source := sim._source
-	sim._source = {}
+	sim._source = FightSources.source(&"curse", card.data.id, card.get_display_name(), sim.commander)
 	sim._current_element = CardData.Element.NEUTRAL
 	sim._caster = sim.commander
 	for effect in card.data.effects:

@@ -206,7 +206,17 @@ func _build_toll() -> void:
 	add_child(_toll)
 
 
+## A sealed element's card carries a padlock above its reason.
+func padlocked() -> bool:
+	return refusal.ends_with(" is sealed")
+
+
 func _draw_ice() -> void:
+	if padlocked():
+		var at := Vector2(SIZE.x / 2.0, 22)
+		_refused.draw_circle(at, 19.0, UiKit.OUTLINE)
+		_refused.draw_circle(at, 17.0, UiKit.INK)
+		BossQueenExtra._draw_lock(_refused, at, 22.0, 1.0)
 	if not frozen:
 		return
 	_refused.draw_rect(Rect2(Vector2.ZERO, SIZE), Color(0.45, 0.8, 1.0, 0.42))
@@ -441,7 +451,7 @@ func _apply() -> void:
 	_toll.visible = toll > 0 and refusal == ""
 	if _banner.visible or refusal != "":
 		face.show_strip(false)
-	var shining := lit() and not selected and outcome != "burn"
+	var shining := lit() and not selected
 	set_process(shining)
 	_halo.visible = shining
 	if lit():
@@ -452,8 +462,6 @@ func _apply() -> void:
 		face.set_glow(Color.WHITE, 1.0)
 	elif refusal != "":
 		face.set_glow(ICE, 0.9 if frozen else 0.0)
-	elif outcome == "burn":
-		face.set_glow(UiKit.element_color(CardData.Element.FIRE), 1.0)
 	elif outcome == "break":
 		face.set_glow(BREAK_COLOR, 0.7)
 	else:

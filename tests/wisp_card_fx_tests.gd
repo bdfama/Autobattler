@@ -20,10 +20,11 @@ func run() -> void:
 		t.check(fx.mouse_filter == Control.MOUSE_FILTER_IGNORE, "the mouse goes through")
 		for child: Control in fx.get_children():
 			t.check(child.mouse_filter == Control.MOUSE_FILTER_IGNORE, "also through its parts")
-		await _play(fx, 4.0)
+		await _play(fx, fx.seconds() + 0.5)
 		t.check(fx.is_queued_for_deletion(), "%s ends by itself" % kind)
 		await t.process_frame
 		_test_lines(script, kind)
+	await _test_disguise(script)
 	var drunk: Control = script.new(&"drunk")
 	t.root.add_child(drunk)
 	drunk.set_process(false)
@@ -44,12 +45,28 @@ func run() -> void:
 		await _test_queue())
 
 
+## The sexy one is himself, then the woman in the smoke, then himself again.
+func _test_disguise(script: GDScript) -> void:
+	var fx: Control = script.new(&"sexy")
+	t.root.add_child(fx)
+	fx.set_process(false)
+	var figure: Control = fx.get_child(0)
+	await _play(fx, 0.4)
+	t.check(figure.visible and not fx.is_disguised(), "he flies in as himself")
+	await _play(fx, 1.6)
+	t.check(fx.is_disguised() and not figure.visible, "then only she is there")
+	await _play(fx, 1.7)
+	t.check(figure.visible and not fx.is_disguised(), "and he is back before he goes")
+	fx.free()
+	await t.process_frame
+
+
 func _play(fx: Control, seconds: float) -> void:
 	for i in int(seconds / 0.05):
 		if fx.is_queued_for_deletion():
 			return
 		fx.advance(0.05)
-		if i % 6 == 0:
+		if i % 6 == 0 and not fx.is_queued_for_deletion():
 			await t.process_frame
 
 

@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
+[ext_resource type="Texture2D" path="res://art/relics/set/furnace_sigil.png" id="art"]
+
+[sub_resource type="Resource" id="rule"]
+script = ExtResource("2")
+rule = &"smoke_screen"
+values = {"shield": 8.0}
+per_world = Array[String]([])
+mods = Array[Dictionary]([])
+text = "The first time each turn an enemy gets Burn from your side, {you} gains {shield} Shield."
+growth = 0
+max_stacks = 0
+needs = "element:3|cards:3"
+on_dice = true
+
+[resource]
+script = ExtResource("3")
+id = &"smoke_screen"
+display_name = "Smoke Screen"
+art = ExtResource("art")
+rarity = 2
+needs_heroes = false
+element = 3
+effects = Array[ExtResource("1")]([SubResource("rule")])

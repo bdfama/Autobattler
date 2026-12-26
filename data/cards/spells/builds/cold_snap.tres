@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/frostbite_nova.png" id="a"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="x"]
+
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("x")
+amount = 30.0
+per_level = 14.0
+target = 2
+double_if = 4
+
+[resource]
+script = ExtResource("c")
+id = &"cold_snap"
+display_name = "Cold Snap"
+flavor_text = "Slow things break first."
+for_class = &"warrior"
+element = 1
+combo_type = 2
+rarity = 2
+cost = 2
+art = ExtResource("a")
+spell_group = 1
+effects = Array[ExtResource("e")]([SubResource("E0")])
+aim_radius = 1.6

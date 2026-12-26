@@ -27,7 +27,7 @@ const LATE_CONTENT_FLOOR := 2
 		CardData.Rarity.EPIC]
 
 @export_group("Cards")
-@export var max_spell_copies: int = 3
+@export var max_spell_copies: int = 2
 @export var base_hand_size: int = 5
 ## You never hold more cards than this; extra draws stay in the deck. Perks and relics can raise it (RunHand).
 @export var max_hand_size: int = 5
@@ -151,6 +151,8 @@ const LATE_CONTENT_FLOOR := 2
 ## Enemy abilities add at most this many curse cards to your deck per fight
 ## (long fights would otherwise fill it, since curses stay).
 @export var max_curses_per_fight: int = 2
+## Most curses without effects (Dead Weight) a hand holds; one drawn above it is discarded for another card.
+@export var max_idle_curses: int = 3
 ## Damage factor of a critical hit.
 @export var crit_multiplier: float = 1.5
 ## Most Block a unit can hold. Each point stops one whole skill; basic attacks go through it.
@@ -213,8 +215,6 @@ const LATE_CONTENT_FLOOR := 2
 @export var recipe_card_worth_per_level: int = 12
 ## Damage of recipes per world (every recipe has one fixed strength); the last value goes for all later worlds.
 @export var recipe_act_power: Array[float] = [1.0]
-## From this Mult on a curse may go in the slot; brewing burns it out of the deck for good.
-@export var recipe_burn_mult: float = 2.0
 ## Four elements that are no recipe do this share of their cards together, on one enemy.
 @export var recipe_miss_share: float = 0.5
 ## Mult that a recipe adds for its own hit.

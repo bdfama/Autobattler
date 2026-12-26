@@ -309,7 +309,7 @@ func _build_description(level: int) -> String:
 				# One enemy without an area: the player clicks it (BattleSim.card_picks).
 				text = text.replace("the strongest enemy", "the chosen enemy").replace("the weakest enemy", "the chosen enemy")
 			if kind == Kind.CURSE:
-				return "When drawn: " + text if text != "" else "Does nothing. Takes a spot in your hand."
+				return "When drawn: %s Then it leaves your hand." % text if text != "" else "Does nothing. Stays in your hand."
 			if kind == Kind.SKILL:
 				var cast := GameRules.after_text(skill_turns()) + ": " + text
 				if gear_skill == &"":

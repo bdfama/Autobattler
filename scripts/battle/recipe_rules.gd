@@ -6,14 +6,17 @@ extends RefCounted
 ## brew() carries it out; a right order at `rules.recipe_perfect_mult` is PERFECT. Four elements of a recipe (RecipeData,
 ## any order) make its super skill, always a Detonate; in the wrong order it does half the damage.
 ## Anything else is a miss, a small hit. The only rng is the
-## wheel, rolled once in seal(). A curse can go in while the Mult is high (can_burn) and is burned by
-## the brew. Off until BattleSim.use_recipes().
+## wheel, rolled once in seal(). A curse never goes in.
+## Off until BattleSim.use_recipes().
 
 const SIZE := 4
 ## Every recipe has one fixed strength, times its own `power`.
 const STRENGTH := 2.0
 ## Every recipe gives You this share of your max HP back: a big moment for a weak build too.
 const YOU_HEAL := 0.12
+## Instead, for a recipe with at least HOT_CARDS Fire or Lightning cards in its order.
+const YOU_HEAL_HOT := 0.25
+const HOT_CARDS := 2
 ## Attacks per turn the heroes get while a recipe's haste lasts.
 const HASTE_ATTACKS := 1.0
 const HASTE_KEY := "recipe:haste"
@@ -84,11 +87,20 @@ func next_eaten() -> StringName:
 	return &""
 
 
+## The elements of the slot; RecipeData.ANY for a card that counts as any (element_of).
 func elements() -> Array[int]:
 	var result: Array[int] = []
 	for entry in slot:
-		result.append(entry["element"])
+		result.append(element_of(entry["card"]) if entry["card"] != null else int(entry["element"]))
 	return result
+
+
+## What `card` counts as in the slot: with Blank Page a Strike is any element.
+func element_of(card: CardInstance) -> int:
+	var relics := _sim().relic_rules
+	if card.data.id == &"strike" and relics != null and relics.has(&"blank_page"):
+		return RecipeData.ANY
+	return int(card.data.element)
 
 
 ## Four cards, not sealed yet.
@@ -146,21 +158,9 @@ func carried() -> Array[Dictionary]:
 	return result
 
 
-## A curse can be burned in the slot from `rules.recipe_burn_mult` on.
-func can_burn(card: CardInstance) -> bool:
-	return card != null and card.data.kind == CardData.Kind.CURSE \
-			and _sim().mult.value() >= _sim().rules.recipe_burn_mult - BattleSim.AIM_EPSILON
-
-
-## Curses in the slot; brew() burns them and the caller removes them from the run.
-func burned() -> int:
-	return slot.filter(func(entry: Dictionary) -> bool:
-		return entry["card"] != null and entry["card"].data.kind == CardData.Kind.CURSE).size()
-
-
 ## Puts a card in the slot; the caller takes it out of the hand.
 func slot_card(card: CardInstance) -> bool:
-	if not can_slot() or card == null or _sim().slot_refusal(card) != "" or not (card.data.is_castable() or can_burn(card)):
+	if not can_slot() or card == null or _sim().slot_refusal(card) != "" or not card.data.is_castable():
 		return false
 	_sim().command_log.append({"tick": _sim().tick, "turn": _sim().turn, "slot": String(card.data.id), "level": card.level})
 	_add(card.get_display_name(), int(card.data.element), card_worth(card), card.data.art, card)
@@ -231,11 +231,9 @@ func _skill_art(unit: BattleUnit, id: StringName) -> Texture2D:
 	return null
 
 
-## What a card is worth in the slot: the damage it does to one target, before the Mult. A curse
-## has the flat worth, its damage is aimed at you.
+## What a card is worth in the slot: the damage it does to one target, before the Mult.
 func card_worth(card: CardInstance) -> int:
-	var damage := 0 if card.data.kind == CardData.Kind.CURSE else _damage_of(card.data.effects, card.effect_level())
-	return _or_default(damage, card.effect_level())
+	return _or_default(_damage_of(card.data.effects, card.effect_level()), card.effect_level())
 
 
 ## The same for the next skill of `unit`.
@@ -254,7 +252,7 @@ func skill_worth(unit: BattleUnit) -> int:
 ## The plan of a sealed slot; empty before seal() and after the fight.
 ## {"recipe": RecipeData or null, "elements", "worth", "right" (cards in order, from the first),
 ## "order" (1, or the share left in the wrong order), "mult", "wheel", "part", "factor",
-## "damage" (one target, before Block), "burned" (curses in the slot), "respun", "perfect"}.
+## "damage" (one target, before Block), "respun", "perfect"}.
 func pending() -> Dictionary:
 	return {} if _sim().finished else _plan.duplicate()
 
@@ -318,7 +316,7 @@ func brew() -> bool:
 	var targets := _targets(sim, recipe)
 	var id: StringName = recipe.id if recipe != null else MISS
 	sim._emit("recipe", {"id": recipe.id if recipe != null else &"",
-		"right": plan["right"], "damage": plan["damage"], "burned": plan["burned"], "perfect": plan["perfect"],
+		"right": plan["right"], "damage": plan["damage"], "perfect": plan["perfect"],
 		"targets": targets.map(func(u: BattleUnit) -> String: return u.id), "elements": plan["elements"]})
 	sim.gold_rules.on_brew(plan, brewed)
 	var you := sim.commander
@@ -370,19 +368,36 @@ func _add(display_name: String, element: int, worth: int, art: Texture2D, card: 
 	_slotted_turn = _sim().turn
 
 
+## The recipe a full slot of these elements makes; null = none. A Strike that counts as any element
+## can fit more than one: a recipe you know goes first, then the most cards in the right place.
+func recipe_of(found: Array[int]) -> RecipeData:
+	var best: RecipeData = null
+	var best_score := -1
+	for candidate in _list:
+		if not candidate.fits(found) or eaten.has(candidate.id):
+			continue
+		var score := candidate.right_count(found) + (SIZE + 1 if known.has(candidate.id) else 0)
+		if score > best_score:
+			best = candidate
+			best_score = score
+	return best
+
+
 func _make_plan() -> Dictionary:
 	var sim := _sim()
 	var found := elements()
 	var worth := 0
 	for entry in slot:
 		worth += entry["worth"]
-	var recipe: RecipeData = null
-	for candidate in _list:
-		if candidate.key() == RecipeData.key_of(found) and not eaten.has(candidate.id):
-			recipe = candidate
-			break
-	var plan := {"recipe": recipe, "elements": found, "worth": worth, "right": 0, "order": 1.0, "mult": sim.mult.value(),
-		"wheel": PackedFloat32Array(), "part": -1, "factor": 1.0, "burned": burned(),
+	var recipe := recipe_of(found)
+	var real: Array[int] = []
+	if recipe != null:
+		real.assign(recipe.filled(found))
+	else:
+		for entry in slot:
+			real.append(entry["element"])
+	var plan := {"recipe": recipe, "elements": real, "worth": worth, "right": 0, "order": 1.0, "mult": sim.mult.value(),
+		"wheel": PackedFloat32Array(), "part": -1, "factor": 1.0,
 		"respun": false, "perfect": false, "base": roundi(worth * sim.rules.recipe_miss_share)}
 	if recipe != null:
 		plan["right"] = recipe.right_count(found)
@@ -430,6 +445,10 @@ func _hit_extras(sim: BattleSim, recipe: RecipeData, targets: Array[BattleUnit])
 			sim.add_status(foe, BattleUnit.Status.POISON, recipe.poison)
 		if recipe.stun_turns > 0.0:
 			sim.stun(foe, sim.ticks(recipe.stun_turns))
+		if recipe.silence_turns > 0:
+			sim.add_status(foe, BattleUnit.Status.SILENCE, recipe.silence_turns)
+		if recipe.blind_turns > 0:
+			sim.add_status(foe, BattleUnit.Status.BLIND, recipe.blind_turns)
 	if recipe.push_back:
 		_push_back(sim, alive)
 	if recipe.pull_together:
@@ -469,10 +488,19 @@ func _help_your_side(sim: BattleSim, recipe: RecipeData) -> void:
 	sim._source = FightSources.source(&"recipe", recipe.id, recipe.display_name, sim.commander)
 	sim._caster = sim.commander
 	var heroes := sim.living(BattleSim.Team.PLAYER)
-	sim.heal(sim.commander, roundi(sim.commander.max_hp * YOU_HEAL), sim.commander)
+	sim.heal(sim.commander, roundi(sim.commander.max_hp * you_heal_share(recipe)), sim.commander)
 	if recipe.heal > 0.0:
 		for unit: BattleUnit in heroes + ([sim.commander] as Array[BattleUnit]):
 			sim.heal(unit, roundi(unit.max_hp * recipe.heal), sim.commander)
+	if recipe.heal_flat > 0 or recipe.regen > 0:
+		# A heal for all heroes reaches You too (HealRules).
+		var fighters := heroes.filter(func(u: BattleUnit) -> bool: return not u.summoned and not u.companion and not u.is_totem())
+		for unit in HealRules.with_you(sim, fighters):
+			if recipe.heal_flat > 0:
+				sim.heal(unit, PlayerHp.to_points(recipe.heal_flat) if unit.is_commander
+					else roundi(recipe.heal_flat * sim.card_power), sim.commander)
+			if recipe.regen > 0:
+				sim.add_status(unit, BattleUnit.Status.REGEN, recipe.regen)
 	if recipe.haste_turns > 0.0:
 		for unit in heroes:
 			sim.add_mod(unit, HASTE_KEY, {"speed": HASTE_ATTACKS}, recipe.haste_turns)
@@ -490,6 +518,18 @@ func _help_your_side(sim: BattleSim, recipe: RecipeData) -> void:
 	if recipe.charge_heroes and not sim.living(BattleSim.Team.ENEMY).is_empty():
 		for unit in heroes:
 			sim.gain_mana(unit, unit.max_mana)
+
+
+## The share of your max HP a brew of `recipe` gives you back.
+static func you_heal_share(recipe: RecipeData) -> float:
+	var hot := recipe.order.filter(func(element: int) -> bool:
+		return element == CardData.Element.FIRE or element == CardData.Element.LIGHTNING).size()
+	return YOU_HEAL_HOT if hot >= HOT_CARDS else YOU_HEAL
+
+
+## The line of the book about that heal, for a Player of `max_hp` HP.
+static func heal_line(recipe: RecipeData, max_hp: int) -> String:
+	return "Heals {you} %d HP." % roundi(max_hp * you_heal_share(recipe))
 
 
 ## The most common element, the first one of equals.

@@ -35,7 +35,7 @@ var zoom: int = 2:
 		size = custom_minimum_size
 		queue_redraw()
 
-## &"drunk", &"adhd", &"saint", &"sexy" or nothing.
+## &"drunk", &"adhd", &"saint" or nothing.
 var look: StringName = &"":
 	set(value):
 		look = value

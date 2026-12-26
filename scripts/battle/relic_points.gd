@@ -16,6 +16,11 @@ static func hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, element:
 		points += source.bonus_of("reaction_hit")
 	if source.team != BattleSim.Team.PLAYER:
 		return points
+	points += rules.build_state.get("encore", 0.0)
+	if target.get_status(BattleUnit.Status.SLOW) > 0 or target.get_status(BattleUnit.Status.BLIND) > 0:
+		points += rules.val_or(&"thin_ice", "damage")
+	if StatusRules.is_poisoned(target):
+		points += rules.val_or(&"grave_dust", "damage")
 	if element == CardData.Element.LIGHT:
 		if target.element == CardData.Element.DARK:
 			points += rules.val_or(&"stormglass", "shadow")
@@ -34,8 +39,6 @@ static func hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, element:
 		points -= rules.val_or(&"bounty", "cost_healthy")
 	if sim.tick < int(source.flags.get("thief_until", 0)) and source.flags.get("thief_foe", "") == target.id:
 		points += rules.val_or(&"thief", "dealt")
-	if not sim.is_reacting():
-		points -= rules.val_or(&"chain", "cost_dealt")
 	points -= rules.val_or(&"wild_deck", "cost_dealt")
 	return points
 
@@ -65,7 +68,7 @@ static func you_leech(sim: BattleSim) -> void:
 				points += effect.you_leech(sim.world)
 				from = relic
 	var you := sim.commander
-	if points <= 0 or not you.is_alive() or you.hp >= you.max_hp:
+	if points <= 0 or not you.is_alive() or (you.hp >= you.max_hp and not BuildRelics.takes_overheal(sim, you)):
 		return
 	var reacting := sim._reacting
 	sim._reacting = false

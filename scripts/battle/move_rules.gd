@@ -51,13 +51,17 @@ static func _drawn_to(sim: BattleSim, unit: BattleUnit) -> BattleUnit:
 ## Whether a BACKLINE hunter jumps to its next target instead of walking.
 static func will_jump(sim: BattleSim, unit: BattleUnit) -> bool:
 	return is_hunter(sim, unit) and unit.flags.has("jump_at") and _drawn_to(sim, unit) == null and not sim.skill_rules.draws(unit) \
-		and not (sim.marks != null and sim.marks.goes_for_you(unit))
+		and not (sim.marks != null and (sim.marks.goes_for_you(unit) or sim.marks.held_by(unit) != null))
 
 
-## The turn starts to run: every hunter looks up its target again, as it was announced.
+## The turn starts to run: every hunter looks up its target again, as it was announced, and whoever is held
+## in melee (MarkRules) turns to that hero before it casts.
 static func _aim_hunters(sim: BattleSim) -> void:
 	for unit in sim.units:
-		if unit.is_alive() and is_hunter(sim, unit) and not _taunted_by_totem(sim, unit):
+		var held: BattleUnit = sim.marks.held_by(unit) if sim.marks != null and unit.is_alive() else null
+		if held != null:
+			unit.target = held
+		elif unit.is_alive() and is_hunter(sim, unit) and not _taunted_by_totem(sim, unit):
 			unit.target = hunt_target(sim, unit)
 
 
@@ -175,10 +179,13 @@ static func _act(sim: BattleSim, unit: BattleUnit) -> void:
 	if sim.marks != null and sim.marks.goes_for_you(unit):
 		sim.marks.act(unit)
 		return
-	if unit.flags.has("prey") and _hunt(sim, unit):
+	var held: BattleUnit = sim.marks.held_by(unit) if sim.marks != null else null
+	if held == null and unit.flags.has("prey") and _hunt(sim, unit):
 		return
-	var hunts := is_hunter(sim, unit)
-	if hunts:
+	var hunts := held == null and is_hunter(sim, unit)
+	if held != null:
+		unit.target = held
+	elif hunts:
 		unit.target = _hunter_aim(sim, unit)
 	var ordered := sim.ordered_target(unit)
 	if ordered != null:
@@ -191,7 +198,7 @@ static func _act(sim: BattleSim, unit: BattleUnit) -> void:
 		taunt = sim.totem_rules.taunter(sim, unit)
 	if taunt != null:
 		unit.target = taunt
-	elif ordered == null:
+	elif ordered == null and held == null:
 		unit.target = ReachRules.hittable(sim, unit, unit.target)
 	var siege := sim.fusion_rules != null and sim.fusion_rules.sieging(unit)
 	var foe := unit.target

@@ -27,7 +27,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | Effect | Name | Now | Made with | Cost | To draw |
 |---|---|---|---|---|---|
 | `spell/dark_strike` | Dark Strike (8 cards) | none | nothing | 6 | dark claw slash on one enemy |
-| `spell/light_strike` | Light Strike (3 cards) | none | nothing | 6 | golden blade of light on one enemy |
+| `spell/light_strike` | Light Strike (4 cards) | none | nothing | 6 | golden blade of light on one enemy |
 | `recipe/beam` | Pattern beam | ugly | code | 12 | huge beam of light with an impact |
 | `recipe/four` | Pattern four | ugly | code | 12 | four seals that spin and merge |
 | `recipe/ice` | Pattern ice | ugly | code | 12 | ice crystals out of the floor |
@@ -40,7 +40,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `skill/earth` | Earth skill | ugly | code | 8 | rocks and roots that burst out of the floor |
 | `skill/light` | Light skill | ugly | code | 8 | holy light that comes down with a star burst |
 | `skill/lightning` | Lightning skill | ugly | code | 8 | thick bolt with a bright core and sparks; now a thin line |
-| `spell/buff` | Buff (37 cards) | ugly | code | 6 | rising arrows and a shield glint, recolored per element |
+| `spell/buff` | Buff (39 cards) | ugly | code | 6 | rising arrows and a shield glint, recolored per element |
 | `spell/heal` | Heal (25 cards) | ugly | code | 6 | rising ring of light with small crosses, recolored per element |
 | `spell/light` | Light (7 cards) | ugly | code | 8 | pillar of holy light that bursts on the floor |
 | `other/shot_hit` | Hit of a projectile | plain | code | 4 | small burst per element |
@@ -155,7 +155,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `skill/eclipse` | Eclipse | ugly | borrowed | 8 | black sun with a burning rim |
 | `skill/flash` | Starflash | ugly | code | 8 | star that flashes with bolts |
 | `skill/quake` | Thunderquake | ugly | code | 8 | cracked floor with lightning out of the cracks |
-| `spell/earth` | Earth (5 cards) | ugly | borrowed | 8 | rock spikes and roots that break out of the floor; now the rings of Bloom Tide |
+| `spell/earth` | Earth (6 cards) | ugly | borrowed | 8 | rock spikes and roots that break out of the floor; now the rings of Bloom Tide |
 | `spell/fire_debuff` | Fire Debuff (5 cards) | ugly | code | 6 | smouldering floor with a melting armor mark |
 | `spell/lightning` | Lightning (5 cards) | ugly | code | 8 | thick bolt from the sky with a shock ring on the floor |
 | `spell/lightning_debuff` | Lightning Debuff (4 cards) | ugly | code | 6 | crackling cage of small bolts around an enemy |
@@ -196,7 +196,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `other/merge` | Merge animation | plain | code | 14 | energy shell, clash and burst around the two heroes |
 | `other/perfect` | PERFECT | plain | code | 8 | HaloWisp comes into view and says PERFECT! in big pixel letters that fade, a sassy line under it; seven entrances |
 | `other/round_start` | Round 2 | plain | code | 6 | ROUND 2 banner that slams in over the field, the new enemies drop in with a dust burst |
-| `other/wisp_cards` | HaloWisp Legendaries | plain | code | 16 | HaloWisp in four looks: drunk with a mug, hyper with coffee and afterimages, saint with cape and staff, bikini model joke on a catwalk throwing hearts |
+| `other/wisp_cards` | HaloWisp Legendaries | plain | code | 16 | HaloWisp in four looks: drunk with a mug, hyper with coffee and afterimages, saint with cape and staff, the fourth puffs into a woman in beachwear (halo and wings kept), blows a heart at the mob and puffs back into his grumpy self |
 | `other/world_end` | WISPHALO | plain | code | 8 | HaloWisp flies in, casts, and a gold halo off his head grows over the whole field, stronger each turn; a mending look when it heals |
 | `player_skill/arcane_barrier` | Mirror Moon | plain | code | 8 | silver moon of water that hangs over your side, then flares and throws the skill back at its caster |
 | `player_skill/eclipse_form` | Eclipse Form | plain | code | 8 | sun and moon side by side to choose from; the chosen one fills the screen |
@@ -301,8 +301,8 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `other/jump_puff` | Landing of an Assassin | ugly | code | 2 | puff of dust |
 | `other/strip_blessings` | Strip Blessings (Elite Healer) | ugly | code | 6 | pale wave from the healer that pulls the shields and glows off your heroes |
 | `spell/earth_strike` | Earth Strike (1 cards) | ugly | code | 6 | a heavy stone or root slams into one enemy and throws up dust and bits of earth |
-| `spell/light_debuff` | Light Debuff (2 cards) | ugly | code | 6 | blinding flash with stars |
-| `spell/lightning_strike` | Lightning Strike (3 cards) | ugly | code | 6 | a jagged lightning bolt snaps down on one enemy with a crackle of sparks |
+| `spell/light_debuff` | Light Debuff (3 cards) | ugly | code | 6 | blinding flash with stars |
+| `spell/lightning_strike` | Lightning Strike (4 cards) | ugly | code | 6 | a jagged lightning bolt snaps down on one enemy with a crackle of sparks |
 | `trick/hexer` | Hexer | ugly | code | 6 | purple hex scroll that flies into the draw pile |
 | `trick/taxer` | Taxer | ugly | code | 6 | tax stamp on the first card |
 | `trick/trapper` | Trapper | ugly | code | 6 | bear trap that slides into the draw pile |

@@ -27,7 +27,7 @@ var recipe_slot: Array[Dictionary] = []
 ## Heroes and gear from your deck that you don't have yet. Hero and skill picks come from
 ## here; rewards keep offering the gear.
 var reserve: Array[CardData] = []
-## Heroes that died this run, as they were; shops sell them back (buy_back).
+## Heroes that died this run, as they were; shops sell them back once (buy_back).
 var fallen: Array[CardInstance] = []
 ## Choices waiting for the player, oldest first: {"kind": &"deck_hero" | &"deck_skill" |
 ## &"deck_spell" | &"recruit", "options": Array[CardData]}. Read them with next_pick(), which rolls the options.
@@ -63,8 +63,6 @@ var spare_finds: Dictionary = {}
 var final_boss_id: StringName = &""
 ## Encounter ids of the bosses of the worlds before the last one, in order.
 var boss_ids: Array[StringName] = []
-## Heroes and skills of the previous fight ("" = no fight yet), see RunRewards.fingerprint().
-var _team_fingerprint: String = ""
 ## Negative lasting effects from elites. Removed at the shop (gold).
 var afflictions: Array[RelicData] = []
 ## Temporary buffs: [{"relic": RelicData, "fights": int}], counted down per fight.
@@ -122,6 +120,8 @@ var shop_kept: Dictionary = {}
 var pack_state := PackRules.new()
 ## The one shop level per world of David's hero.
 var starter_levels := StarterLevels.new()
+## Items stolen in the last fight that paid out.
+var theft := RunSteal.new()
 ## Fair rarity: what the free draws have offered.
 var quota := RarityQuota.new()
 var _rolled_gold: int = -1
@@ -499,6 +499,11 @@ func first_encounter() -> EncounterData:
 ## `earned`: what heroes and cards earned during the fight (BattleSim.gold_earned), counted by the first call.
 func roll_battle_gold(earned: int = 0) -> int:
 	return RunRewards.roll_battle_gold(self, earned)
+
+
+## Call for a won fight: the items it stole go to the bag, once per fight.
+func steal_items(count: int) -> Array[CardData]:
+	return theft.take(self, count)
 
 
 ## Call once per fight, before finish_battle(); `gold` as the victory screen shows it.
@@ -1171,13 +1176,9 @@ func level_after_acquire(data: CardData) -> int:
 	return existing.level + 1
 
 
-## The highest level: a hero on the board stops at 3 (HeroMoveData.LEVELS); spells, skill cards, totems,
-## companions and player skills at rules.max_level.
+## The highest level of this card (RunLevels.max_level).
 func max_level_of(data: CardData) -> int:
-	if data.fixed_level:
-		return 1
-	var hero := places_heroes() and data.kind == CardData.Kind.HERO and not data.is_totem()
-	return mini(rules.max_level, HeroMoveData.LEVELS) if hero else rules.max_level
+	return RunLevels.max_level(self, data, find_instance(data) if data.kind == CardData.Kind.HERO else null)
 
 
 ## Whether this card is a hero with its own CARDs and SKILLs for this class.
@@ -1212,7 +1213,12 @@ func can_buy_back(hero: CardInstance) -> bool:
 	return RunShop.can_buy_back(self, hero)
 
 
-## Pays for a fallen hero, who returns to the bench as it was. "" if that can't be done.
+## A throwaway copy of a fallen hero as it would come back.
+func returning_hero(hero: CardInstance) -> CardInstance:
+	return RunShop.returning_hero(hero)
+
+
+## Pays for a fallen hero, who returns to the bench one level lower. "" if that can't be done.
 func buy_back(hero: CardInstance) -> String:
 	return RunShop.buy_back(self, hero)
 

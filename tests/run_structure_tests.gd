@@ -110,7 +110,7 @@ func _test_decks() -> void:
 		older.append(id)
 	save.saved_decks["warrior"] = older
 	var moved: Array[CardData] = save.get_deck(warrior)
-	t.check(db.library.validate_deck(moved, warrior) == "" and moved.has(t.card("flashover")) and moved.count(t.card("strike")) == 4,
+	t.check(db.library.validate_deck(moved, warrior) == "" and moved.has(t.card("flashover")) and moved.count(t.card("strike")) == 1,
 		"a deck from before the Strikes keeps its other cards")
 	t.check(moved.has(t.card("cryo_frame")) and not moved.has(t.card("nullwing")), "and its first hero")
 	save.saved_decks.clear()
@@ -911,7 +911,7 @@ func _test_upgrades() -> void:
 	run_state.pending_level_ups.clear()
 	run_state.upgrade_spell(strike)
 	var copies: Array = run_state.copies_of(strike)
-	t.check(copies.size() == 4 and copies.all(func(c: CardInstance) -> bool: return c.level == 2), "an upgrade counts for every copy")
+	t.check(copies.size() == 1 and copies.all(func(c: CardInstance) -> bool: return c.level == 2), "an upgrade counts for every copy")
 	t.check(run_state.pending_level_ups.is_empty(), "David picks no perk for it")
 	run_state.card_raise = true
 	t.check(run_state.raise_card(run_state.find_instance(t.card("fire_strike"))) != "" and run_state.pending_level_ups.is_empty(),
@@ -920,18 +920,16 @@ func _test_upgrades() -> void:
 	for c: CardInstance in copies:
 		c.perks.assign(perks)
 	_test_old_perk_choices(strike)
-	copies = run_state.copies_of(strike)
-	var grip: RelicData = db.library.relics[&"stone_grip"]
-	t.check(RunOffers.relic_useful(run_state, grip, run_state.heroes()), "the grip fits the Warrior")
-	t.check(not RunOffers.relic_useful(run_state, db.library.relics[&"dawn_prism"], run_state.heroes()), "the prism does not")
-	run_state.add_relic(grip)
-	copies = run_state.copies_of(t.card("earth_strike"))
-	t.check(run_state.copies_of(strike).is_empty() and copies.size() == 4, "a relic changes the element of a basic attack")
-	t.check(copies.all(func(c: CardInstance) -> bool: return c.level == 2 and c.perks == perks),
-		"and it keeps its level and upgrades")
+	var prism: RelicData = db.library.relics[&"dawn_prism"]
+	t.check(not RunOffers.relic_useful(run_state, prism, run_state.heroes()), "the prism does not fit the Warrior")
 	run_state.start_run(mage, 6)
 	run_state.upgrade_spell(t.card("dark_strike"))
 	run_state.choose_perk(0)
-	run_state.add_relic(db.library.relics[&"dawn_prism"])
+	t.check(RunOffers.relic_useful(run_state, prism, run_state.heroes()), "it fits the Mage")
+	for c: CardInstance in run_state.copies_of(t.card("dark_strike")):
+		c.perks.assign(perks)
+	run_state.add_relic(prism)
+	t.check(run_state.copies_of(t.card("dark_strike")).is_empty(), "a relic changes the element of a basic attack")
 	copies = run_state.copies_of(t.card("light_strike"))
 	t.check(copies.size() == 8 and copies.all(func(c: CardInstance) -> bool: return c.level == 2), "two sorts become one, at the best level")
+	t.check(copies.any(func(c: CardInstance) -> bool: return c.perks == perks), "and it keeps its upgrades")

@@ -211,8 +211,8 @@ func refresh(open: bool) -> void:
 	how.position = Vector2(13, 36)
 	_content.add_child(how)
 	if have.size() == RecipeRules.SIZE:
-		var exact := not fitting.is_empty()
-		var shown: RecipeData = fitting[0] if exact else null
+		var made := _rules.recipe_of(have)
+		var shown: RecipeData = made if fitting.has(made) else null
 		if shown != null:
 			right = shown.right_count(have)
 		for i in RecipeRules.SIZE:
@@ -315,7 +315,7 @@ func _add_cell(index: int, best: RecipeData, right: int, filled: int) -> void:
 			picture.clip_contents = true
 			cell.add_child(picture)
 		var side := 24 if art != null else 34
-		var mark := RecipeKit.icon(entry["element"], side)
+		var mark: Control = RecipeKit.any_element(side) if _rules.elements()[index] == RecipeData.ANY else RecipeKit.icon(entry["element"], side)
 		mark.position = CELL - Vector2(side + 2, side + 2) if art != null else (CELL - Vector2(side, side)) / 2.0
 		cell.add_child(mark)
 		var face: Dictionary = FightCards.card_face(entry["card"]) if entry["card"] != null \

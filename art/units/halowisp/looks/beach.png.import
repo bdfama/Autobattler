@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bxo24wa72uean"
-path="res://.godot/imported/nomads_compass.png-750da22b704132c2cedb0e5a9592ee37.ctex"
+uid="uid://bxa6lx0lyd5di"
+path="res://.godot/imported/beach.png-8986d093d465b9613d6419413adbe5b0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/relics/set/nomads_compass.png"
-dest_files=["res://.godot/imported/nomads_compass.png-750da22b704132c2cedb0e5a9592ee37.ctex"]
+source_file="res://art/units/halowisp/looks/beach.png"
+dest_files=["res://.godot/imported/beach.png-8986d093d465b9613d6419413adbe5b0.ctex"]
 
 [params]
 

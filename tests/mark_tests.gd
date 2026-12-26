@@ -23,6 +23,7 @@ func run() -> void:
 	_test_random_hits()
 	_test_drawn_away()
 	_test_on_you()
+	_test_held_in_melee()
 
 
 ## A fight in which nobody falls and only the enemies do damage.
@@ -234,6 +235,8 @@ func _test_plan_comes_true() -> void:
 	for factor: float in [1.0, 2.0]:
 		t.lib.rules.mark_damage = [factor] as Array[float]
 		var sim := _fight(2)
+		for foe in sim.living(BattleSim.Team.ENEMY):
+			_shape(foe, 4, false) # Ranged: the heroes can't hold them.
 		sim.start()
 		var total := 0
 		for turn in 3:
@@ -335,3 +338,36 @@ func _test_on_you() -> void:
 	t.check(shielded["loss"] == full["loss"] - 1, "Shield takes from the loss")
 	sim.commander.hp = 1
 	t.check(EnemyPlans.on_you(EnemyPlans.all(sim), sim)["deadly"], "deadly at 1 HP")
+
+
+## A marked walker or flyer next to a hero that fights it stays there, and the plan says so.
+func _test_held_in_melee() -> void:
+	for case: Array in [[false, UnitData.Hunt.NEAREST], [true, UnitData.Hunt.NEAREST], [false, UnitData.Hunt.PLAYER]]:
+		var sim := _lone(Vector2i(3, 4), 1, case[0], [Vector2i(3, 5), Vector2i(2, 4)])
+		var foe: BattleUnit = sim.living(BattleSim.Team.ENEMY)[0]
+		var heroes := sim.living(BattleSim.Team.PLAYER)
+		foe.data.hunt = case[1]
+		sim.marks.marked.assign([foe])
+		heroes[0].target = null
+		heroes[1].target = null
+		foe.target = null
+		t.check(sim.marks.goes_for_you(foe), "next to heroes that ignore it, it goes for You")
+		heroes[0].target = foe
+		t.check(not sim.marks.goes_for_you(foe) and sim.marks.held_by(foe) == heroes[0], "a hero in melee holds it (flies %s)" % case[0])
+		for hero in heroes:
+			hero.stun_ticks = 1000
+		var plan := EnemyPlans.of(sim, foe)
+		t.check(plan["target"] == heroes[0], "the plan shows that hero")
+		var events := sim.run_turn()
+		t.check(foe.cell == Vector2i(3, 4) and events.any(func(e: Dictionary) -> bool:
+			return e["type"] == "damage" and e["source"] == foe.id and e["target"] == heroes[0].id) \
+			and not events.any(func(e: Dictionary) -> bool: return e.get("source", "") == foe.id and e.get("target", "") == sim.commander.id),
+			"and it fights that hero, not You")
+		heroes[0].target = foe
+		sim.marks.draw()
+		t.check(not foe in sim.marks.marked, "a held enemy gets no mark")
+	var far := _lone(Vector2i(3, 4), 4, false, [Vector2i(3, 5)])
+	var shooter: BattleUnit = far.living(BattleSim.Team.ENEMY)[0]
+	far.living(BattleSim.Team.PLAYER)[0].target = shooter
+	far.marks.marked.assign([shooter])
+	t.check(far.marks.goes_for_you(shooter), "a ranged enemy is not held")

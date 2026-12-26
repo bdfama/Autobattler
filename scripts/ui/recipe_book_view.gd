@@ -5,8 +5,8 @@ extends Control
 ## The tree stands still while it is open, so it is safe over a fight. Esc or Close frees it.
 
 const PAGE := Vector2(612, 634)
-const ROWS := 13
-const ROW := Vector2(592, 47)
+const ROWS := 15
+const ROW := Vector2(592, 41)
 
 var _was_paused := false
 ## Recipes a boss tore out in the fight this book was opened in.
@@ -116,7 +116,8 @@ func _entry(recipe: RecipeData, book: RecipeBook) -> Control:
 	if recipe.id in _eaten:
 		_strike_out(row, icons, name_label)
 		return row
-	var words := "%s %s" % [RecipeKit.hits_text(recipe), PlayerClassData.fill_you(recipe.text)]
+	var words := PlayerClassData.fill_you("%s %s %s" % [RecipeKit.hits_text(recipe), recipe.text,
+		RecipeRules.heal_line(recipe, RunState.max_hp)])
 	var rules := RulesText.create(words, CardData.Element.NEUTRAL, 292, 13, UiKit.INK)
 	rules.name = "Text"
 	rules.tooltip_text = words

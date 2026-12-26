@@ -352,7 +352,7 @@ func _test_recipe_slot() -> void:
 	t.check(_screen._wisp.speaks(), "HaloWisp says PERFECT after the brew")
 	await _close()
 	await _test_carried()
-	await _test_burn()
+	await _test_curses()
 	_save._recipe_data = data
 	_save._recipe_books.clear()
 
@@ -388,30 +388,23 @@ func _test_carried() -> void:
 	await _close()
 
 
-## A curse is burned in the slot from Mult x2 on and leaves the run.
-func _test_burn() -> void:
-	var state: Node = t.root.get_node("RunState")
+## A curse with effects strikes and leaves the hand, Dead Weight stays; neither goes in the slot.
+func _test_curses() -> void:
 	await _open({Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
-	_screen.speed = 4.0
-	_give(["hex", "mist_step", "mist_step", "mist_step"])
-	var cards: Array = _screen.hand.duplicate()
-	var hex: CardInstance = cards[0]
-	state.deck.append(hex)
-	_screen._on_card_clicked(hex)
-	t.check(_screen._hint.text.contains("At Mult x2") and not _screen._slots.slot_card(hex)
-			and _screen._hand_view.card_of(hex).outcome != "burn", "below x2 a curse stays out")
-	_screen.sim.mult.add(state.rules.recipe_burn_mult, &"cards")
-	_screen._refresh_hand()
-	var view = _screen._hand_view.card_of(hex)
-	_screen._on_card_clicked(hex)
-	t.check(view.outcome == "burn" and not view.dimmed and _screen._hint.text.begins_with("Drag it into"), "from x2 it glows")
-	t.check(_screen._slots.slot_card(hex) and _screen._slots.take_back(0) and _screen.hand.has(hex) and state.deck.has(hex), "taken back")
-	await _slot_over_turns(cards)
-	_screen._refresh_hand()
-	t.check(_screen._slots.brew_slot(), "brewed with a curse")
-	await _finish_brew()
-	t.check(not state.deck.has(hex) and not _screen.deck.all_cards().has(hex)
-			and _screen.deck.all_cards().has(cards[1]), "the curse is burned, the others come back")
+	_give(["hex", "dead_weight"])
+	var hex: CardInstance = _screen.hand[0]
+	var weight: CardInstance = _screen.hand[1]
+	_screen._on_card_clicked(weight)
+	t.check(_screen._hint.text.contains("stays in your hand") and not _screen._slots.slot_card(weight)
+			and not _screen._slots.slot_card(hex), "no curse goes in the slot")
+	_screen._cards._refuse_drag(weight, _screen._slot.get_global_rect().get_center())
+	t.check(_screen._hint.text.contains("can't go in the recipe slot"), "a drag on the slot says why")
+	_screen.deck.last_drawn.assign([hex, weight])
+	_screen._on_new_hand()
+	await t.create_timer(1.3).timeout
+	t.check(not _screen.hand.has(hex) and _screen.deck.discard.has(hex) and _screen._hand_view.card_of(hex) == null,
+		"the striking curse leaves the hand")
+	t.check(_screen.hand.has(weight) and _screen._hand_view.card_of(weight) != null, "Dead Weight stays")
 	await _close()
 
 

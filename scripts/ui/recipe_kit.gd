@@ -11,6 +11,16 @@ static func icon(element: int, side: int, alpha: float = 1.0) -> TextureRect:
 	return rect
 
 
+## A card that counts as any element (relic Blank Page).
+static func any_element(side: int) -> Label:
+	var mark := unknown(side)
+	mark.name = "AnyElement"
+	mark.text = "*"
+	mark.add_theme_color_override("font_color", UiKit.GOLD)
+	mark.tooltip_text = "Counts as any element"
+	return mark
+
+
 ## The "?" in place of an element that is still secret.
 static func unknown(side: int) -> Label:
 	var mark := UiKit.small_label("?", roundi(side * 0.85), UiKit.MUTED)

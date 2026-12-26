@@ -34,8 +34,8 @@ static func read(text: String) -> Dictionary:
 		notes.append("%d card%s not in this version." % [gone, " is" if gone == 1 else "s are"])
 	var extra: int = made.get("extra", 0)
 	if extra > 0:
-		notes.append("%d extra %s left out: only 1 of the same Detonate or Legendary card." % [extra,
-				"copy" if extra == 1 else "copies"])
+		notes.append("%d extra %s left out: at most 1 of the same Legendary and %d of any other card." % [extra,
+				"copy" if extra == 1 else "copies", CardDB.rules.max_spell_copies])
 	return {"ok": true, "player_class": player_class, "deck": deck, "notice": " ".join(notes),
 		"complete": locked.is_empty() and gone == 0 and extra == 0}
 

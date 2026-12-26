@@ -88,7 +88,7 @@ func _test_table() -> void:
 
 func _test_worlds() -> void:
 	for entry: Array in [["prismatic_paradox", "hurt"], ["solar_flare_overcharge", "hit:5"], ["living_chassis", "mend"],
-			["leeching_edge", "leech"], ["leeching_edge", "extra_heal"], ["reaction_amplifier", "reaction_hit"]]:
+			["leeching_edge", "leech"], ["leeching_edge", "extra_heal"]]:
 		var one: float = _fight(entry[0], ["ember_knight"], 1).units[0].bonus_of(entry[1])
 		var two: float = _fight(entry[0], ["ember_knight"], 2).units[0].bonus_of(entry[1])
 		t.check(one != 0.0 and two == 2.0 * one, "%s: %s grows per world: %s, %s" % [entry[0], entry[1], one, two])
@@ -125,8 +125,6 @@ func _test_hit_rules() -> void:
 	sim = _fight("elemental_thief")
 	sim.units[0].flags.merge({"thief_until": HIGH_HP, "thief_foe": _foe(sim).id}, true)
 	t.check(_points(sim, sim.units[0], _foe(sim)) == 18.0, "Elemental Thief: more on the robbed")
-	sim = _fight("chain_reaction_catalyst")
-	t.check(_points(sim, sim.units[0], _foe(sim)) == -10.0, "Catalyst: other hits are weaker")
 	sim = _fight("wild_deck")
 	t.check(_points(sim, sim.units[0], _foe(sim)) == -8.0 and _points(sim, _foe(sim), sim.units[0]) == 0.0,
 		"Wild Deck: your hits are weaker")

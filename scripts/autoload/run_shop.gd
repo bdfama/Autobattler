@@ -130,30 +130,60 @@ static func open_recipe_pack(run: Node) -> Array[RecipeData]:
 	return pages
 
 
+## Card price, more for every level above 1 that the hero comes back with.
 static func buy_back_price(run: Node, hero: CardInstance) -> int:
-	return hero.data.get_shop_price() + run.rules.buy_back_level_price * (hero.level - 1)
+	return hero.data.get_shop_price() + run.rules.buy_back_level_price * (_return_level(hero) - 1)
 
 
-## Room in the roster for this fallen hero.
+## Room in the roster for this fallen hero, who was not bought back before.
 static func can_buy_back(run: Node, hero: CardInstance) -> bool:
-	return run.places_heroes() and run.fallen.has(hero) and run.heroes().size() < run.roster_limit()
+	return run.places_heroes() and run.fallen.has(hero) and not hero.bought_back and run.heroes().size() < run.roster_limit()
 
 
-## Pays for a fallen hero, who returns to the bench as it was. "" if that can't be done.
+## Pays for a fallen hero, who returns to the bench one level lower (lower()). "" if that can't be done.
 static func buy_back(run: Node, hero: CardInstance) -> String:
-	if not can_buy_back(run, hero) or run.gold < buy_back_price(run, hero):
+	var price := buy_back_price(run, hero) # Before the level drops.
+	if not can_buy_back(run, hero) or run.gold < price:
 		return ""
 	run.fallen.erase(hero)
+	lower(hero)
 	run.deck.append(hero)
-	run.spend_gold(buy_back_price(run, hero)) # Emits `changed`.
+	run.spend_gold(price) # Emits `changed`.
 	return "%s joins your bench." % hero.data.display_name
 
 
-## The fallen heroes a shop shows, highest level first.
+static func _return_level(hero: CardInstance) -> int:
+	return maxi(hero.level - 1, 1)
+
+
+## What coming back costs a hero: a level, and from level 2 its newest perk while it has another.
+static func lower(hero: CardInstance) -> void:
+	if hero.level == 2 and hero.perks.size() > 1:
+		hero.perks.pop_back()
+	hero.level = _return_level(hero)
+	if hero.uses_kit():
+		hero.part_level = hero.level
+	hero.bought_back = true
+
+
+## A throwaway copy of a fallen hero as it would come back. Changes nothing.
+static func returning_hero(hero: CardInstance) -> CardInstance:
+	var copy := CardInstance.new(hero.data, hero.level)
+	copy.part = hero.part
+	copy.part_level = hero.part_level
+	copy.origin = hero.origin
+	copy.perks = hero.perks.duplicate()
+	copy.skill_picks = hero.skill_picks.duplicate()
+	copy.scars = hero.scars
+	lower(copy)
+	return copy
+
+
+## The fallen heroes a shop sells, highest level first; never one that was bought back before.
 static func shop_fallen(run: Node) -> Array[CardInstance]:
 	var list: Array[CardInstance] = []
 	if run.places_heroes():
-		list.assign(run.fallen)
+		list.assign(run.fallen.filter(func(c: CardInstance) -> bool: return not c.bought_back))
 		list.sort_custom(func(a: CardInstance, b: CardInstance) -> bool:
 			return a.level > b.level or (a.level == b.level and a.uid < b.uid))
 	return list.slice(0, run.SHOP_FALLEN)

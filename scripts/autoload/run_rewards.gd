@@ -90,10 +90,6 @@ static func open_chest(run: Node) -> void:
 ## `seconds`: length of the fight, -1 if unknown.
 static func finish_battle(run: Node, winner: String, player_hp: int, downed: Array[CardInstance] = [], wounds: Dictionary = {},
 		seconds: float = -1.0) -> String:
-	# Taken before fallen heroes leave the board.
-	var team_print := fingerprint(run)
-	var team_changed: bool = run._team_fingerprint != "" and team_print != run._team_fingerprint
-	run._team_fingerprint = team_print
 	run._granted.clear()
 	run.merges_left = run.rules.merges_per_fight
 	run.hp = mini(PlayerHp.to_hp(player_hp), run.max_hp)
@@ -148,7 +144,7 @@ static func finish_battle(run: Node, winner: String, player_hp: int, downed: Arr
 	run.last_fast_gold = fast_gold(run, run._pace_turns)
 	run._pace_turns = 0
 	run.gold += run.last_interest + run.last_gold_reward + run.last_fast_gold
-	grow_relics(run, not downed.is_empty(), team_changed, seconds)
+	grow_relics(run, not downed.is_empty(), seconds)
 	add_scars(run, wounds)
 	if run.map[run.current_node].type == MapNode.Type.BOSS:
 		# Every boss of the run gives a relic. The last boss of an act opens the next act.
@@ -197,7 +193,8 @@ static func _skip_rewards(run: Node) -> void:
 
 
 ## Fallen heroes are gone for good, a merged one with both halves; their gear goes to the bag,
-## unlocked. Together they queue one pick of a new hero, not in Eternal (the shop buys them back).
+## unlocked. Together they queue one pick of a new hero, not in Eternal. The shop sells each back once;
+## the pick names those in "back", "gone" is true without any.
 static func bury(run: Node, dead: Array[CardInstance]) -> void:
 	if dead.is_empty():
 		return
@@ -220,6 +217,9 @@ static func bury(run: Node, dead: Array[CardInstance]) -> void:
 	pick["fallen"] = " and ".join(dead.map(func(hero: CardInstance) -> String: return hero.data.display_name))
 	pick["level"] = dead.map(func(hero: CardInstance) -> int: return replacement_level(lowest, hero.level)).max()
 	pick["exclude"] = exclude
+	var back := dead.filter(func(hero: CardInstance) -> bool: return not hero.bought_back)
+	pick["back"] = " and ".join(back.map(func(hero: CardInstance) -> String: return hero.data.display_name))
+	pick["gone"] = back.is_empty()
 	if starter:
 		pick["starter"] = true # The hero taken here becomes the starter.
 
@@ -240,26 +240,8 @@ static func record_class_win(run: Node) -> void:
 			return
 
 
-## Sorted board heroes (or companions) and the skills of those heroes and you, without position,
-## level or items.
-static func fingerprint(run: Node) -> String:
-	var team: Array[String] = []
-	var skills: Array[String] = []
-	var holders: Array = run.board.values() + run.companions()
-	for hero: CardInstance in holders:
-		team.append("%s:%d:%s" % [hero.data.id, hero.origin, hero.part.id if hero.part != null else &""])
-	if run.you != null:
-		holders.append(run.you)
-	for holder: CardInstance in holders:
-		for skill in holder.skills:
-			skills.append("%s:%s" % [skill.data.id, skill.part.id if skill.part != null else &""])
-	team.sort()
-	skills.sort()
-	return ",".join(team) + "|" + ",".join(skills)
-
-
 ## Stacks of the growth relics after a won fight.
-static func grow_relics(run: Node, fell: bool, team_changed: bool, seconds: float) -> void:
+static func grow_relics(run: Node, fell: bool, seconds: float) -> void:
 	for relic in run.relics:
 		for effect in relic.effects:
 			var rule := effect as RuleRelicEffect
@@ -283,8 +265,6 @@ static func grow_relics(run: Node, fell: bool, team_changed: bool, seconds: floa
 						run.last_gold_reward += bonus
 					elif seconds > float(rule.values["slow"]):
 						stacks -= 1
-				RuleRelicEffect.Growth.CHANGED:
-					stacks += int(team_changed)
 			run.relic_stacks[relic.id] = clampi(stacks, 0, rule.max_stacks)
 
 

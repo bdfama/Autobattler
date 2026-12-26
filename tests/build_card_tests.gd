@@ -129,4 +129,8 @@ func _test_helpers() -> void:
 
 func _test_texts() -> void:
 	t.check(t.card("open_vein").build_description(1).contains("DAVID loses %d HP" % PlayerHp.to_hp(6)), "a text about You")
+	var limited: CountDamageEffect = t.card("burn_it_down").effects[0]
+	var burned := BattleUnit.new()
+	burned.statuses[BattleUnit.Status.BURN] = 80
+	t.check(limited.counted(_fight(), burned) == 50.0 and limited.describe(0).ends_with("(at most 50)"), "Burn It Down counts at most 50 Burn")
 	t.check(t.card("burn_it_down").build_description(1).contains(" for each Burn on the target"), "the text names what it counts")

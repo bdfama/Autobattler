@@ -86,8 +86,8 @@ func _test_old_decks() -> void:
 		and deck.has(t.card("war_cry")) and save.saved_decks["warrior"] == old, "an old deck keeps its first hero, the save stays")
 	save.named_decks = {"warrior": [{"name": "Old", "cards": Array(old)}]}
 	var kept: Array[CardData] = save.kept_deck(warrior, "Old")
-	t.check(ContentLibrary.hero_count(kept) == 1 and kept.has(t.card("cryo_frame")) and kept.size() == warrior.deck_size()
-		and save.named_decks["warrior"][0]["cards"].size() == old.size(), "a named deck too, without losing it")
+	t.check(ContentLibrary.hero_count(kept) == 1 and kept.has(t.card("cryo_frame")) and kept.size() == warrior.deck_size() - 3
+		and save.named_decks["warrior"][0]["cards"].size() == old.size(), "a named deck too, with free places for the extra Strikes")
 	var two: Array[CardData] = save.starting_deck(warrior)
 	two[two.find(t.card("war_cry"))] = t.card("cryo_frame")
 	t.check(db.library.validate_deck(two, warrior).contains("exactly 1 hero"), "two heroes are refused")
@@ -110,7 +110,7 @@ func _test_ready_decks() -> void:
 	t.check(list.size() == 8 and save.ready_decks(db.library.classes[&"mage"]).is_empty(), "eight ready decks for David")
 	for entry: Dictionary in list:
 		var deck: Array[CardData] = save.ready_deck(warrior, entry["name"])
-		t.check(db.library.validate_deck(deck, warrior) == "" and entry["text"] != "" and entry["cards"].size() == 9,
+		t.check(db.library.validate_deck(deck, warrior) == "" and entry["text"] != "" and entry["cards"].size() == 12,
 			"%s is valid: %s" % [entry["name"], db.library.validate_deck(deck, warrior)])
 		t.check(deck.all(func(c: CardData) -> bool: return not c.shelved and c.fits_class(&"warrior") and c.unlocked_by_default),
 			"%s: only cards you have" % entry["name"])
@@ -120,9 +120,9 @@ func _test_ready_decks() -> void:
 ## The HaloWisp Legendaries in a run: they never level or merge, and the run says what HaloWisp picks from.
 func _test_wisp_cards() -> void:
 	run_state.start_run(warrior, 3, save.ready_deck(warrior, "HaloWisp Party"))
-	var ids: Array[StringName] = [&"drunk_halowisp", &"adhd_halowisp", &"saint_halowisp"]
+	var ids: Array[StringName] = [&"drunk_halowisp", &"adhd_halowisp", &"saint_halowisp", &"charming_halowisp"]
 	var wisps: Array = run_state.deck.filter(func(c: CardInstance) -> bool: return ids.has(c.data.id))
-	t.check(wisps.size() == 3 and wisps.all(func(c: CardInstance) -> bool:
+	t.check(wisps.size() == 4 and wisps.all(func(c: CardInstance) -> bool:
 		return c.data.rarity == CardData.Rarity.LEGENDARY and c.data.combo_type == CardData.ComboType.BRIDGE and c.get_cost() <= 3 \
 			and run_state.max_level_of(c.data) == 1 and not run_state.upgradable_spells().has(c) \
 			and not run_state.can_acquire(c.data)), "HaloWisp cards: Legendary Bridges that never level")

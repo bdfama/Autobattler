@@ -196,8 +196,6 @@ var _full_reaction: bool = false
 ## A hero skill sets off one reaction per cast, however many enemies it hits.
 var _skill_reacted: bool = false
 var _in_hero_skill: bool = false
-## Name of the reaction that is resolving.
-var _reaction_name: String = ""
 var _reaction_element: int = -1 ## Element of the hit that set the reaction off; its damage is booked as that type.
 ## Damage dealt by relics leaves no marks.
 var _no_marks: bool = false
@@ -658,7 +656,9 @@ func step() -> Array[Dictionary]:
 
 ## The turn is over: WISPHALO, then skills charge and the player plays again.
 func _next_turn() -> void:
+	BuildRelics.turn_ends(self)
 	_end_of_turn()
+	BuildRelics.flush(self) # Of Burn deaths, while the enemies are still Slowed.
 	_check_end()
 	if finished:
 		return
@@ -684,6 +684,8 @@ func _next_turn() -> void:
 		marks.draw()
 	EnemyPlans.draw_targets(self)
 	_emit("turn_start", {"turn": turn})
+	counts.on_turn_start()
+	BuildRelics.on_turn_start(self)
 	if trick_rules != null:
 		trick_rules.on_turn(self)
 	if round_rules != null:
@@ -946,10 +948,6 @@ static func element_factor(p_rules: GameRules, attack_element: int, target_eleme
 
 func is_reacting() -> bool:
 	return _reacting
-
-
-func reaction_name() -> String:
-	return _reaction_name if _reacting else ""
 
 
 func is_magic() -> bool:

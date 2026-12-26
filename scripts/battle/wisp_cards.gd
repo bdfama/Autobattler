@@ -134,6 +134,14 @@ func summons(sim: BattleSim) -> FusionRules:
 	return sim.fusion_rules if sim.fusion_rules != null else _core
 
 
+## summons(), made when there is none yet. It becomes the fusion rules of the fight, so that the sim
+## ticks it and what is summoned fades in time.
+func ensure_summons(sim: BattleSim) -> FusionRules:
+	if sim.fusion_rules == null:
+		sim.fusion_rules = _core if _core != null else FusionRules.new()
+	return sim.fusion_rules
+
+
 ## The leader of an Epic, or in an Epic without one by name its toughest enemies.
 func _is_big(sim: BattleSim, unit: BattleUnit) -> bool:
 	if sim._encounter_kind == EncounterData.Kind.NORMAL:

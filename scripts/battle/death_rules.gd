@@ -60,8 +60,18 @@ static func _check_half_hp(sim: BattleSim, target: BattleUnit) -> void:
 	sim._relic_hook(func(effect: RelicEffect) -> bool: return effect.on_half_hp(sim, target))
 
 
+## Remembers what last took HP from a hero, for its "died" event: who ("" = nobody on the other side) and
+## the name of the skill, status, card or floor.
+static func note_blow(target: BattleUnit, source: BattleUnit, cause: String) -> void:
+	var by := source.display_name if source != null and source.team != target.team else ""
+	target.flags["blow"] = {"by": by, "cause": cause}
+
+
 static func _on_died(sim: BattleSim, unit: BattleUnit, killer: BattleUnit = null) -> void:
-	sim._emit("died", {"unit": unit.id})
+	var died := {"unit": unit.id}
+	if unit.team == BattleSim.Team.PLAYER and not unit.is_commander and not unit.summoned:
+		died.merge(unit.flags.get("blow", {"by": "", "cause": ""}))
+	sim._emit("died", died)
 	if unit.summoned:
 		unit.target = null
 		return
@@ -76,6 +86,7 @@ static func _on_died(sim: BattleSim, unit: BattleUnit, killer: BattleUnit = null
 	if sim.trick_rules != null:
 		sim.trick_rules.on_died(sim, unit)
 	sim.gold_rules.on_died(unit, killer) # Before _check_end(): the last kill pays.
+	BuildRelics.on_died(sim, unit)
 	if sim.fusion_rules != null:
 		sim.fusion_rules.on_died(sim, unit)
 	if sim.perk_rules != null:

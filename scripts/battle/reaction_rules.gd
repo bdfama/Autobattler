@@ -35,7 +35,6 @@ static func mark_or_react(sim: BattleSim, source: BattleUnit, target: BattleUnit
 		return
 	var strength := target.mark_bonus
 	target.mark_bonus = 0
-	var old_mark := target.mark
 	target.mark = CardData.Element.NEUTRAL
 	target.mark_ready_tick = sim.tick + sim.ticks(sim.rules.reaction_cooldown_turns)
 	if rain > 0:
@@ -57,7 +56,6 @@ static func mark_or_react(sim: BattleSim, source: BattleUnit, target: BattleUnit
 	sim._aim = BattleSim.NO_AIM
 	sim._chosen = null
 	sim._reacting = true
-	sim._reaction_name = combo.display_name
 	sim._reaction_element = element
 	sim._reaction_damage = source.mod_of("reaction_hit") + strength
 	sim._full_reaction = sim._amplify_mark
@@ -75,8 +73,6 @@ static func mark_or_react(sim: BattleSim, source: BattleUnit, target: BattleUnit
 	sim._spell = previous[5]
 	sim._source = previous[6]
 	sim._chosen = previous[7]
-	if sim.relic_rules != null:
-		sim.relic_rules.on_reaction(sim, source, target, combo, old_mark)
 
 
 ## Leaves a mark (or sets off a reaction) as if this unit hit the enemy with `element`. At most

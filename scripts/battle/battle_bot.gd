@@ -87,25 +87,25 @@ static func _own_focus(sim: BattleSim, card: CardInstance) -> BattleUnit:
 
 
 ## Brews a sealed slot, or a full one when a Detonate is worth it; that one is first put in the order
-## of the recipe its elements make, if there is one. The brewed cards go to the discard of `deck`,
-## curses are burned.
+## of the recipe its elements make, if there is one. The brewed cards go to the discard of `deck`.
 static func brew_slot(sim: BattleSim, deck: FightDeck = null) -> void:
 	var fresh := sim.recipes.can_brew() and _detonate_now(sim)
 	if not (fresh or sim.recipes.is_waiting()):
 		return
 	if fresh:
-		var key := RecipeData.key_of(sim.recipes.elements())
+		var held := sim.recipes.elements()
 		for recipe in sim.recipes.list():
-			if recipe.key() == key:
+			if recipe.fits(held):
 				for i in RecipeRules.SIZE:
-					sim.recipes.move(sim.recipes.elements().find(recipe.order[i], i), i)
+					var from := sim.recipes.elements().find(recipe.order[i], i)
+					sim.recipes.move(from if from >= 0 else sim.recipes.elements().find(RecipeData.ANY, i), i)
 				break
 	var entries := sim.recipes.carried()
 	if not sim.recipes.brew() or deck == null:
 		return
 	for entry in entries:
 		var card: CardInstance = entry["card"]
-		if card != null and card.data.kind != CardData.Kind.CURSE:
+		if card != null:
 			deck.put_away(card)
 
 
@@ -178,25 +178,23 @@ static func pick_focus(sim: BattleSim, card: CardInstance) -> BattleUnit:
 	return DavidTarget.bot_pick(sim, card.data)
 
 
-## The card to put in the recipe slot: one that keeps a recipe possible, the best order first,
-## then a curse that can burn, then the highest worth; any card when none does. Null when nothing
-## can go in.
+## The card to put in the recipe slot: one that keeps a recipe possible, among those the best order,
+## then the highest worth; any card when none does. No curses. Null when nothing can go in.
 static func pick_slot(sim: BattleSim, cards: Array[CardInstance]) -> CardInstance:
 	if not sim.recipes.can_slot():
 		return null
 	var best: CardInstance = null
 	var best_score: Array = []
 	for card in cards:
-		var curse := sim.recipes.can_burn(card)
-		if not (card.data.is_castable() or curse) or sim.slot_refusal(card) != "":
+		if not card.data.is_castable() or sim.slot_refusal(card) != "":
 			continue
 		var elements := sim.recipes.elements()
-		elements.append(int(card.data.element))
+		elements.append(sim.recipes.element_of(card))
 		var right := -1
 		for recipe in sim.recipes.list():
 			if recipe.missing(elements) != null and not sim.recipes.eaten.has(recipe.id):
 				right = maxi(right, recipe.right_count(elements))
-		var score := [right, int(curse), sim.recipes.card_worth(card)]
+		var score := [int(right >= 0), right, sim.recipes.card_worth(card)]
 		if best == null or score > best_score:
 			best = card
 			best_score = score

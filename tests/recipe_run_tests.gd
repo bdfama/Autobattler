@@ -140,7 +140,7 @@ func _test_pages() -> void:
 	_forget()
 	run_state.start_run(t.lib.classes[&"warrior"], 5)
 	var all: Array[RecipeData] = run_state.recipes()
-	t.check(all.size() == 25 and all.all(func(r: RecipeData) -> bool: return r.for_class == &"warrior"), "the recipes of this Player")
+	t.check(all.size() == 30 and all.all(func(r: RecipeData) -> bool: return r.for_class == &"warrior"), "the recipes of this Player")
 	var book: RecipeBook = save_manager.recipe_book(&"warrior")
 
 	var pages: Array[RecipeData] = run_state.random_recipes(3)

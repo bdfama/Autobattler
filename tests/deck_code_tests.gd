@@ -90,22 +90,25 @@ func _test_locked_cards() -> void:
 	t.check(DeckShare.read(DeckCode.encode(deck, player))["deck"].has(locked), "an open one comes along")
 
 
-## One copy of the same Detonate or Legendary card in a built deck; older decks are trimmed.
+## One copy of the same Legendary and two of any other card in a built deck; older decks are trimmed.
 func _test_copy_limits() -> void:
 	_save.ignore_locks = true
 	var rules: GameRules = _db.library.rules
 	for player: PlayerClassData in _db.all_classes():
 		var open: Array = _db.all_cards().filter(func(c: CardData) -> bool: return not c.shelved and c.is_castable() \
 				and c.fits_class(player.id) and not player.own_cards.has(c))
-		var detonates := open.filter(func(c: CardData) -> bool: return c.combo_type == CardData.ComboType.DETONATE)
-		var legends := open.filter(func(c: CardData) -> bool: return c.rarity == CardData.Rarity.LEGENDARY \
-				and c.combo_type != CardData.ComboType.DETONATE)
-		var plain := open.filter(func(c: CardData) -> bool: return c.combo_type != CardData.ComboType.DETONATE \
-				and c.rarity != CardData.Rarity.LEGENDARY)
-		t.check(_db.library.max_copies(plain[0], player) == rules.max_spell_copies, "%s: other cards keep their limit" % player.id)
+		var legends := open.filter(func(c: CardData) -> bool: return c.rarity == CardData.Rarity.LEGENDARY)
+		var detonate: CardData = open.filter(func(c: CardData) -> bool: return c.combo_type == CardData.ComboType.DETONATE \
+				and c.rarity != CardData.Rarity.LEGENDARY)[0]
+		var plain: CardData = open.filter(func(c: CardData) -> bool: return c.combo_type != CardData.ComboType.DETONATE \
+				and c.rarity != CardData.Rarity.LEGENDARY)[0]
+		for card: CardData in [plain, detonate]:
+			t.check(_db.library.max_copies(card, player) == 2, "%s: two of %s" % [player.id, card.id])
+			t.check(DeckGroups.refusal([card, card], player, card).contains("Max 2"), "%s: not a third" % player.id)
+		t.check(DeckGroups.refusal([legends[0]], player, legends[1]) == "", "%s: different Legendaries go together" % player.id)
 		var start: Array[CardData] = _save.starting_deck(player)
 		t.check(_db.library.validate_deck(start, player) == "", "%s: the starting deck is within the limits" % player.id)
-		for pair: Array in [[detonates, "Detonate"], [legends, "Legendary"]]:
+		for pair: Array in [[legends, "Legendary"]]:
 			if pair[0].is_empty():
 				continue
 			var card: CardData = pair[0][0]

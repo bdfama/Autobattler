@@ -37,7 +37,7 @@ func _calm(sim: BattleSim) -> Array[BattleUnit]:
 
 
 func _state(unit: BattleUnit) -> String:
-	return str([unit.hp, unit.statuses, unit.mods, unit.mana, unit.attack, unit.block, unit.cell, unit.stun_ticks])
+	return str([unit.hp, unit.statuses, unit.mods, unit.mana, unit.attack, unit.block, unit.cell, unit.stun_ticks, unit.team])
 
 
 func _test_every_card() -> void:

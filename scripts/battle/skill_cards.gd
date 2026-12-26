@@ -15,7 +15,9 @@ static func played(sim: BattleSim, unit: BattleUnit) -> void:
 	if unit.hero_skills.is_empty() or not counts_for(unit, sim._hero_entry(unit, unit.next_skill)):
 		return
 	sim.counts.cards_this_turn += 1
+	sim.counts.skills_this_turn += 1
 	sim.counts.skill_turn[unit.id] = sim.turn
+	BuildRelics.on_card(sim)
 
 
 ## The first cast of a SKILL (repeats never come here).

@@ -2,8 +2,8 @@ class_name WisphaloRules
 extends RefCounted
 ## WISPHALO (code name: world end). From `rules.world_end_turn` on, at every turn end everyone alive
 ## on both sides loses `rules.world_end_steps` of max HP at once: no Block, resists, Mult, thorns or
-## reflect. Bosses take half. Relic rules: `doomsday` and `halo_shard` start it sooner (`early`),
-## `doomsday` spares your side the first `spared` hits, `falling_halo` lets each Detonate pull it
+## reflect. Bosses take half. Relic rules: `doomsday` starts it sooner (`early`)
+## and spares your side the first `spared` hits, `falling_halo` lets each Detonate pull it
 ## `closer`, `wisps_blessing` turns the first hit on your side into healing.
 ## Holds no reference to the sim.
 
@@ -26,7 +26,7 @@ func restart(turn: int) -> void:
 
 ## The turn at whose end it first strikes.
 func start(sim: BattleSim) -> int:
-	var early := _val(sim, &"doomsday", "early") + _val(sim, &"halo_shard", "early")
+	var early := _val(sim, &"doomsday", "early")
 	return sim.rules.world_end_turn + _shift - int(early) - _pulled
 
 
@@ -78,6 +78,7 @@ func strike(sim: BattleSim) -> void:
 			continue
 		if yours and (spared or blessed):
 			continue
+		DeathRules.note_blow(unit, null, CAUSE)
 		if unit.is_boss:
 			sim._drop_hp(unit, _share(unit, amount * BOSS_SHARE))
 		elif last:

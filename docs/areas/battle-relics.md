@@ -20,7 +20,7 @@
 - The opening is the first `OPENING_TURNS` (2). Rush classes get `rules.timing_bonus` skill power in it, Stall classes after it.
 - You get a third (`YOU_STEAL`) of lifesteal from these relics: alone you deal so much damage that full lifesteal decides a run.
 - Player skills that wait or raise (`PlayerSkillEffect`, state in `PlayerSkillRules`, `sim.skill_rules`): Last Order, Iron Thorns, Shield Wall, Echo, Attunement. `sim.unlock_facts()` gives the facts of a fight to `RunState.note_fight` for the unlock goals.
-- `FightDeck`: hand, pile, discard and energy of a fight, shared by the battle screen and the bot. The hand stays: `end_turn()` only discards curses, `new_hand()` at `turn_start` draws `hand_size` more up to `hand_limit` deck cards (`RunState.hand_limit()`, default `rules.max_hand_size`); `last_drawn` = its new cards (only those curses strike). Cards leave for the recipe slot with `take()` at any time in planning, for free; `give_back` always fits. `kept` = cards outside the deck (bond card). The bot plays poor cards when the next draw would not fit.
+- `FightDeck`: hand, pile, discard and energy of a fight, shared by the battle screen and the bot. The hand stays. A curse with effects strikes when drawn (caller: `sim.trigger_curse()`, then `put_curse_away()`, to the discard); one without (Dead Weight) stays and takes a place, at most `rules.max_idle_curses` (3), one drawn above that is discarded for another card. `new_hand()` at `turn_start` draws `hand_size` more up to `hand_limit` deck cards (`RunState.hand_limit()`, default `rules.max_hand_size`); `last_drawn` = its new cards (only those curses strike). Cards leave for the recipe slot with `take()` at any time in planning, for free; `give_back` always fits. `kept` = cards outside the deck (bond card). The bot plays poor cards when the next draw would not fit.
 
 ## Fight deck and gear stats
 - Gear stats: `CardData.bonus_*`; `bonus_stats` = StatMod keys for the whole fight (mod `gear:<id>`), `bonus_block` / `bonus_thorns` at the start. `BattleUnit.total_skill_power()` is the "Skill power" on the hero panel.
@@ -30,3 +30,9 @@
 - `use_gold(recipe_gold, per_right)` (PlayerClassData) pays whole recipes; `CardData.gold_in_recipe` pays in the slot when the brew is a recipe, in any order, `gold_on_kill` for kills by the card's own effects (not zones or DoT).
 - Event `gold` {unit, at, amount, kind: kill / attacks / recipe / card}; `gold_earned()`, `gold_rows()`, `unlock_facts()["gold"]`. The run does not add it to its gold here.
 - Strong relics (Epic and Legendary, shop and bosses; `tests/start_relic_tests.gd`): the element ones act on every card from your hand in `ElementRelics.before_card` / `after_card` (hero SKILLs don't count); `TeamMult.wild` / `detonate_keeps` (Wild Deck's price is points in `RelicPoints`) carry Wild Deck and Endless Fuse, Weightless Deck is a negative `extra_cost`.
+- Relics for builds that miss something (`BuildRelics`, static, state in `RelicRules.build_state`): Shield made while a turn ends waits until
+  the old Shield is gone; Cold Iron's Slow counts one turn more because statuses count down at the turn end. Thin Ice and Grave Dust are in
+  `RelicPoints.hit`. Blank Page: `RecipeRules.elements()` gives `RecipeData.ANY` for `strike`; `recipe_of()` picks the recipe (a known one first).
+- Also in `BuildRelics`: Encore (points in `RelicPoints.hit`), Avalanche (noted at a death, `flush()` later), Frozen Assets and Sticky Fingers
+  (gold through `GoldRules.pay_relic`, own cap; a stolen item is only counted, `RunSteal` gives it after a won fight), Wellspring.
+- Cards that make a Spirit use `SpiritEffect` (`WispCards.ensure_summons`); per-turn counts of cards are in `FightCounts.on_turn_start()`.

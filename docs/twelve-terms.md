@@ -50,7 +50,7 @@ Battle side (done):
 - True damage now only ignores the element wheel (armor is gone); Block still takes it.
 - Fusion skills Rootquake etc: Stun 1 s (their `root` value is unused).
 - Hero twists: Mech +2, Light +5 `block_percent` (their old armor bonus still feeds skill power).
-- You relics: Duelist's Vow alone -> 18 Strength per world, Lone Fang 12 per world (Strength also raises spells).
+- You relics: Lone Fang 12 per world (Strength also raises spells).
 - Warrior Spirit 7 Strength per world and +2 per burst; Blessing of Fury and Mage passive 8 Strength per world.
 - Muscle Brain Swap: each hero gains Strength = 100% of its attack (old effect was mostly skill damage).
 - Bunker Magnet: Block 15% of max HP (was 60% of the Sentinel's resists). Scrap Reclaimer: other Mechs gain Block 15%.

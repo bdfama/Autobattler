@@ -1,6 +1,6 @@
 extends SceneTree
 # Every relic in the same fights with and without it. N, SHARD (of 4), ONLY, SOLO, SET
-const NEEDS := {"static_overgrowth": ["element:5", "element:2"], "steam_engine_core": ["element:3", "element:1"], "thermal_superconductor": ["element:3", "element:5"]}
+const NEEDS := {"thermal_superconductor": ["element:3", "element:5"]}
 const LEVELS := [[1, 2, 10, 3], [2, 3, 10, 4], [3, 3, 9, 4]] # act, level, floor, heroes
 var lib
 var heroes := []

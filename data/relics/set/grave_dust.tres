@@ -3,24 +3,26 @@
 [ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
 [ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
-[ext_resource type="Texture2D" path="res://art/relics/set/reaction_amplifier.png" id="art"]
+[ext_resource type="Texture2D" path="res://art/relics/set/necrotic_compost.png" id="art"]
 
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
-rule = &""
-values = {"react": 16.0, "cost_attacks": 1.0}
-per_world = Array[String](["react"])
-mods = Array[Dictionary]([{"who": "all", "when": "always", "stat": "reaction_hit", "value": "react"}, {"who": "heroes", "when": "always", "stat": "speed", "value": "-cost_attacks"}])
-text = "Reactions deal +{react} damage per world. Heroes get {-cost_attacks}."
+rule = &"grave_dust"
+values = {"damage": 8.0}
+per_world = Array[String](["damage"])
+mods = Array[Dictionary]([])
+text = "Your hits on a Poisoned enemy do {damage} more damage per world."
 growth = 0
 max_stacks = 0
-needs = ""
+needs = "element:4|cards:4"
 on_dice = true
 
 [resource]
 script = ExtResource("3")
-id = &"reaction_amplifier"
-display_name = "Reaction Amplifier"
+id = &"grave_dust"
+display_name = "Grave Dust"
 art = ExtResource("art")
-rarity = 4
+rarity = 2
+needs_heroes = false
+element = 4
 effects = Array[ExtResource("1")]([SubResource("rule")])

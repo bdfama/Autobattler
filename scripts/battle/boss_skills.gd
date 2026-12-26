@@ -19,6 +19,7 @@ var boss: BattleUnit
 ## Set while a skill deals its damage: `power` counts from the attack stat, which already has the
 ## factor of the form (BossRules.damage_factor).
 var casting: bool = false
+var casting_name: String = "" ## Of the skill that is being cast.
 
 ## Weak, so that the sim and its boss don't keep each other alive.
 var _sim_ref: WeakRef
@@ -141,6 +142,7 @@ func _cast(sim: BattleSim, skill: BossSkillData) -> void:
 	sim._caster = boss
 	sim._source = sim._cast_source(boss, &"hero_skill", skill.id, skill.display_name)
 	casting = true
+	casting_name = skill.display_name
 	var outer_skill := sim.begin_skill()
 	var mirrored := _harms(sim, skill) and sim.skill_rules.begin_mirror(sim, boss)
 	if mirrored and skill.id in NO_HITS:

@@ -154,6 +154,10 @@ func _initialize() -> void:
 	if _mine(): load("res://tests/flat_number_tests.gd").new(self).run() # flatnumbers
 	if _mine(): load("res://tests/legendary_item_tests.gd").new(self).run() # legendary items
 	if _mine(): load("res://tests/start_relic_tests.gd").new(self).run() # start relics
+	if _mine(): load("res://tests/stolen_item_tests.gd").new(self).run() # stolen_items
+	if _mine(): await _with_templates(func() -> void: await load("res://tests/build_relic_tests.gd").new(self).run()) # build_relics
+	if _mine(): load("res://tests/spirit_card_tests.gd").new(self).run() # spirit_cards
+	if _mine(): load("res://tests/slow_card_tests.gd").new(self).run() # slow_cards
 	if _mine(): load("res://tests/relic_flat_tests.gd").new(self).run() # relicflat
 	if _mine(): load("res://tests/david_tests.gd").new(self).run() # david: prices, fast win gold, one hero, ready decks
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/fusion_tests.gd").new(self).run())
@@ -169,6 +173,7 @@ func _initialize() -> void:
 	if _mine(): await _with_templates(func() -> void: await preload("res://tests/pick_tests.gd").new(self).run())
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/mage_battle_tests.gd").new(self).run())
 	if _mine(): await _with_templates(func() -> void: await preload("res://tests/fight_screen_tests.gd").new(self).run())
+	if _mine(): await _with_templates(func() -> void: await load("res://tests/five_points_ui_tests.gd").new(self).run()) # five_points_ui
 	if _mine(): await load("res://tests/prep_screen_tests.gd").new(self).run() # prep: equip screen and hero row
 	if _mine(): await _with_templates(func() -> void: await load("res://tests/pickup_ui_tests.gd").new(self).run()) # pickup: a click only picks a card or skill up
 	if _mine(): await load("res://tests/bench_ui_tests.gd").new(self).run() # bench ui
@@ -200,6 +205,7 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/run_structure_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/ban_run_tests.gd").new(self).run() # bans and tricks
 	if _mine(): preload("res://tests/run_choice_tests.gd").new(self).run() # choices ahead, fallen heroes
+	if _mine(): load("res://tests/buy_back_tests.gd").new(self).run() # buy_back: once, a level lower
 	if _mine(): preload("res://tests/shop_tests.gd").new(self).run() # shop after every fight
 	if _mine(): load("res://tests/starter_level_tests.gd").new(self).run() # starter_level: one shop level per world
 	if _mine(): load("res://tests/tutorial_tests.gd").new(self).run() # tutorial
@@ -394,7 +400,7 @@ func _test_curses() -> void:
 	check(lib.afflictions.size() >= 2, "afflictions load")
 	for c: CardData in curses:
 		check(not c.in_reward_pool and not c.merges() and not c.is_castable(), "curse %s is not a normal card" % c.id)
-	check(card("cursed_blade").build_description() == "When drawn: Deal 12 damage to all heroes. Deal 12 damage to DAVID.", "curse text: " + card("cursed_blade").build_description())
+	check(card("cursed_blade").build_description() == "When drawn: Deal 12 damage to all heroes. Deal 12 damage to DAVID. Then it leaves your hand.", "curse text: " + card("cursed_blade").build_description())
 	var sim := _sim([_hero("tide_guardian", Vector2i(3, 5)), _hero("thorn_archer", Vector2i(3, 9))], "slimes")
 	sim.start()
 	for u in sim.units:
@@ -1945,7 +1951,6 @@ func _fresh_run() -> Node:
 	run.relics.clear()
 	run.relic_stacks.clear()
 	run.bosses_beaten = 0
-	run._team_fingerprint = ""
 	run.afflictions.clear()
 	run.blessings.clear()
 	run.pending_level_ups.clear()
@@ -2335,7 +2340,7 @@ func _test_come_at_me_skills() -> void:
 
 func _test_player_skill_bar() -> void:
 	root.size = Vector2i(1280, 720)
-	var screen := await _battle_screen(0, {Vector2i(3, 6): CardInstance.new(card("aegis_01"))})
+	var screen := await _battle_screen(0, {Vector2i(3, 6): CardInstance.new(card("aegis_01")), Vector2i(2, 6): CardInstance.new(card("aegis_01"))})
 	screen.call("_start_fight")
 	var bar: Control = screen.get("_player_tiles")
 	var sim: BattleSim = screen.get("sim")
@@ -2358,6 +2363,15 @@ func _test_player_skill_bar() -> void:
 	check(screen.play_player_skill(0) and aimer.active() and sim.player_skill_cards()[0]["ready"], "one press only picks the Detonate up")
 	check(screen.play_player_skill(0) and not sim.player_skill_cards()[0]["ready"], "the second sets it off, without aiming")
 	check(sim.living(BattleSim.Team.ENEMY).all(func(u: BattleUnit) -> bool: return u.hp < u.max_hp), "and hits the whole field, your half too")
+	screen.free()
+	# With one hero, Rally has one target: the key casts it at once.
+	screen = await _battle_screen(0, {Vector2i(3, 6): CardInstance.new(card("aegis_01"))})
+	screen.call("_start_fight")
+	sim = screen.get("sim")
+	sim._player_charge[1] = sim.player_skills[1].data.player_charge_turns()
+	screen.call("_after_events")
+	_key(KEY_W)
+	check(not screen.get("_aim").active() and not sim.player_skill_cards()[1]["ready"], "with one target W casts at once")
 	screen.free()
 
 
@@ -2837,7 +2851,6 @@ func _test_you_relics() -> void:
 	var gear := _you([_plain_gear(2, 0)])
 	var base := _solo(gear).commander.strength
 	check(_solo(gear, relic.call("lone_fang")).commander.strength > base, "lone fang")
-	check(_solo(gear, relic.call("duelists_vow")).commander.strength > base, "duelist's vow")
 	check(lib.relics[&"spare_belt"].effects[0].you_slots() == 1, "spare belt")
 	var sim := _solo(null, relic.call("blood_pact"), 20)
 	_clear_defenses(sim.units[0])
@@ -2920,15 +2933,20 @@ func _test_rule_relics() -> void:
 				logs.append([sim.winner, sim.tick, sim.team_stats().map(func(row: Dictionary) -> Array: return [row["damage"], row["taken"]])])
 			plain[setup] = logs[0]
 			changed = changed or logs[0] != logs[1]
-		# The anvil only boosts other relics; Steam Blast needs cards (granted_card_tests); Second Spin waits for your choice (recipe_ui_tests).
+		# The anvil only boosts other relics; Second Spin waits for your choice (recipe_ui_tests).
 		# Necrotic Compost needs enemies that die Poisoned (relic_flat_tests).
 		# The merged SKILL relics have their own test (_test_merged_skill_relics); the relics per element need cards or SKILLs too (gear_relic_tests), Falling Halo needs a Detonate (turns_tests).
-		check(changed or relic.id in [&"relic_forgers_anvil", &"second_spin", &"steam_engine_core",
+		check(changed or relic.id in [&"relic_forgers_anvil", &"second_spin",
 			&"halo_bridge", &"hellmouth", &"path_of_light", &"restless_dead", &"storm_engine", &"verdant_crown", &"eclipse_battery",
 			&"endless_fuse", &"falling_halo", &"phoenix_feather", &"storm_conductor", &"tidal_pearl", &"weightless_deck",
 			&"cross_wire_module", &"two_hearts",
-			&"necrotic_compost"], "%s changes a fight" % relic.id)
-	check(count == 111, "the set has 111 relics")
+			&"necrotic_compost",
+			# Need cards, SKILLs, Rage or a recipe: build_relic_tests.
+			&"blank_page", &"cooling_valve", &"deep_roots", &"empty_chair", &"rain_gauge", &"red_ledger", &"static_cloak",
+			&"thin_ice", &"third_eye",
+			# Need Slow, Blind or a Water card: slow_card_tests.
+			&"avalanche", &"frozen_assets", &"sticky_fingers", &"wellspring"], "%s changes a fight" % relic.id)
+	check(count == 126, "the set has 126 relics")
 
 
 ## The relics for the SKILLs of merged heroes, on their own: the mixed teams above don't always show them.
@@ -3121,7 +3139,7 @@ func _test_relic_growth() -> void:
 	win.call(false)
 	check(stacks.call(RuleRelicEffect.Growth.WIN) == 1 and stacks.call(RuleRelicEffect.Growth.WIN_KEEP_ALIVE) == 1
 		and stacks.call(RuleRelicEffect.Growth.FLAWLESS) == 1 and stacks.call(RuleRelicEffect.Growth.HARD_WIN) == 0, "growth after a clean win")
-	check(stacks.call(RuleRelicEffect.Growth.FAST_WIN) == 0 and stacks.call(RuleRelicEffect.Growth.CHANGED) == 0, "unknown time and first fight give nothing")
+	check(stacks.call(RuleRelicEffect.Growth.FAST_WIN) == 0, "unknown time gives nothing")
 	var gold_before: int = run.gold
 	win.call(false, 10.0)
 	check(stacks.call(RuleRelicEffect.Growth.FAST_WIN) == 1 and run.gold - gold_before == run.last_gold_reward + run.last_interest,
@@ -3132,20 +3150,10 @@ func _test_relic_growth() -> void:
 	check(stacks.call(RuleRelicEffect.Growth.WIN) == 3 and stacks.call(RuleRelicEffect.Growth.FAST_WIN) == 3, "stacks stop at the maximum")
 	check(run.last_gold_reward >= map_node.encounter.gold_min + 7, "gold also at max stacks")
 	win.call(false, 30.0)
-	check(stacks.call(RuleRelicEffect.Growth.FAST_WIN) == 3 and stacks.call(RuleRelicEffect.Growth.CHANGED) == 0, "a medium win and the same team")
+	check(stacks.call(RuleRelicEffect.Growth.FAST_WIN) == 3, "a medium win")
 	win.call(true, 50.0)
 	check(stacks.call(RuleRelicEffect.Growth.WIN_KEEP_ALIVE) == 2 and stacks.call(RuleRelicEffect.Growth.FLAWLESS) == 1
 		and stacks.call(RuleRelicEffect.Growth.HARD_WIN) == 1 and stacks.call(RuleRelicEffect.Growth.FAST_WIN) == 2, "growth after a hero fell")
-	run.move_hero(Vector2i(3, 5), Vector2i(2, 6))
-	knight.level = 2
-	win.call(false)
-	check(stacks.call(RuleRelicEffect.Growth.CHANGED) == 0, "position and level don't change the team")
-	run.place_hero(archer, Vector2i(3, 9))
-	win.call(true) # The new hero falls: the team at the start counts.
-	check(stacks.call(RuleRelicEffect.Growth.CHANGED) == 1, "a new hero changes the team")
-	run.you.items.append(CardInstance.new(card("fire_nova")))
-	win.call(false)
-	check(stacks.call(RuleRelicEffect.Growth.CHANGED) == 2, "a new skill changes the team")
 	var kept: int = stacks.call(RuleRelicEffect.Growth.WIN)
 	run.relic_stacks[relics[RuleRelicEffect.Growth.WIN].id] = 1
 	run.relics.erase(relics[RuleRelicEffect.Growth.WIN])

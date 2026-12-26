@@ -51,6 +51,8 @@ func open(yours: BattleSim = null) -> void:
 
 ## The outermost blow of your side that killed 2 or more enemies without a PERFECT is a `big_play`.
 func close(sim: BattleSim) -> void:
+	if _depth == 1:
+		BuildRelics.flush(sim) # Still part of this blow.
 	_depth -= 1
 	if _depth == 0:
 		var kills := sim.counts.enemy_deaths - _deaths

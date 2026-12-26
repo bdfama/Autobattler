@@ -410,7 +410,6 @@ func _test_worth_and_acts() -> void:
 	var plain := _card(FIRE, 0)
 	plain.level = 3
 	t.check(sim.recipes.card_worth(plain) == rules.recipe_card_worth + 2 * rules.recipe_card_worth_per_level, "flat worth grows per level")
-	t.check(sim.recipes.card_worth(_curse()) == rules.recipe_card_worth, "a curse has the flat worth")
 	var powers := rules.recipe_act_power
 	for act: int in [1, 2, 3, 5]:
 		var power: float = powers[mini(act, powers.size()) - 1]
@@ -430,31 +429,13 @@ func _test_worth_and_acts() -> void:
 func _test_curses() -> void:
 	var sim := _fight(_recipe())
 	var curse := _curse()
-	t.check(not sim.recipes.can_burn(curse) and not sim.recipes.slot_card(curse), "no curse at a low Mult")
-	var hand: Array[CardInstance] = [curse]
-	t.check(BattleBot.pick_slot(sim, hand) == null, "the bot leaves it")
-	sim.mult.add(t.lib.rules.recipe_burn_mult - 1.0, &"cards")
-	t.check(sim.recipes.can_burn(curse) and not sim.recipes.can_burn(_card(DARK)), "only curses burn")
-	t.check(BattleBot.pick_slot(sim, [_card(DARK), curse] as Array[CardInstance]) == curse, "the bot prefers a curse")
-	t.check(sim.recipes.slot_card(curse) and sim.recipes.take_back(0) == curse, "it comes back out")
-	sim.recipes.slot_card(curse)
-	_fill(sim, [DARK, LIGHT, LIGHT])
-	sim.recipes.seal()
-	t.check(sim.recipes.pending()["burned"] == 1, "the plan counts curses")
-	sim.take_events()
-	sim.recipes.brew()
-	t.check(sim.take_events()[0]["burned"] == 1, "the event too")
-	sim = _fight(_recipe())
 	sim.mult.add(5.0, &"cards")
-	_fill(sim, [DARK, LIGHT, LIGHT])
-	var kept: Array = sim.recipes.carried().map(func(e: Dictionary) -> CardInstance: return e["card"])
-	var cards: Array[CardInstance] = [_curse()]
-	var deck := FightDeck.new(t.lib.rules, cards, 4, 0, sim.rng)
-	deck.new_hand()
-	BattleBot.play_turn(sim, deck)
-	t.check(sim.recipes.slot.is_empty() and not deck.all_cards().has(cards[0]), "a burned curse leaves the deck")
-	t.check(kept.all(func(c: CardInstance) -> bool: return deck.discard.has(c) or deck.hand.has(c) or deck.draw_pile.has(c)),
-		"the brewed cards are put away")
+	t.check(not sim.recipes.slot_card(curse) and sim.recipes.slot.is_empty(), "no curse goes in the slot, whatever the Mult")
+	t.check(BattleBot.pick_slot(sim, [curse] as Array[CardInstance]) == null, "the bot leaves it")
+	var dark := _card(DARK)
+	t.check(BattleBot.pick_slot(sim, [curse, dark] as Array[CardInstance]) == dark, "and takes another card")
+	var cards: Array[CardInstance]
+	var deck: FightDeck
 	sim = _fight(_recipe())
 	cards = [_card(DARK), _card(LIGHT)]
 	deck = FightDeck.new(t.lib.rules, cards, 4, 0, sim.rng)
@@ -499,4 +480,4 @@ func _test_every_recipe() -> void:
 		_fill(sim, recipe.order)
 		if sim.recipes.seal() and sim.recipes.pending().get("recipe") == recipe and sim.recipes.brew() and sim.recipes.slot.is_empty():
 			count += 1
-	t.check(count == 50, "all 50 recipes brew: %d" % count)
+	t.check(count == 55, "all 55 recipes brew: %d" % count)
