@@ -162,6 +162,7 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/warrior_card_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/build_card_tests.gd").new(self).run()
 	if _mine(): load("res://tests/skill_line_tests.gd").new(self).run() # skill lines, live damage
+	if _mine(): await load("res://tests/detonate_say_tests.gd").new(self).run() # detonate_say: HaloWisp on a Detonate
 	if _mine(): load("res://tests/surge_tests.gd").new(self).run() # surge: element surges
 	if _mine(): await load("res://tests/round_ui_tests.gd").new(self).run() # round_ui: banner, peek, both rounds
 	if _mine(): await load("res://tests/surge_ui_tests.gd").new(self).run() # surge_ui: banner, pictures, glow

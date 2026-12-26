@@ -2,7 +2,7 @@
 
 Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it here.
 
-318 effects: 45 final, 273 dummy (about 1950 PixelLab generations).
+319 effects: 45 final, 274 dummy (about 1956 PixelLab generations).
 
 | Group | Final | Dummy | Shows nothing | Ugly | Cost |
 |---|---|---|---|---|---|
@@ -20,7 +20,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | Boss bans | 0 | 7 | 0 | 7 | 42 |
 | Epic tricks | 0 | 7 | 0 | 7 | 42 |
 | Burning, thorny and wet cells | 0 | 7 | 0 | 2 | 40 |
-| Other | 0 | 12 | 0 | 4 | 79 |
+| Other | 0 | 13 | 0 | 5 | 85 |
 
 ## Priority 1: in almost every fight (26, about 234 generations)
 
@@ -53,7 +53,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `spell/dark` | Dark (11 cards) | plain | borrowed | 8 | shadow orb that implodes and bursts; now the vortex of Abyssal Drown |
 | `spell/neutral_strike` | Neutral Strike (1 cards) | plain | code | 6 | white sword slash without an element |
 
-## Priority 2: often (162, about 1214 generations)
+## Priority 2: often (163, about 1220 generations)
 
 | Effect | Name | Now | Made with | Cost | To draw |
 |---|---|---|---|---|---|
@@ -140,6 +140,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `move/voltstrider` | Chain Blink | ugly | code | 10 | big show over the field: Flash past the enemies: some damage for every card you played this fight. |
 | `move/wildspark` | Phoenix Rush | ugly | code | 10 | big show over the field: Rush burning through the enemies for some damage each run. Goes on until a run kills nobody. |
 | `other/dark_storm` | Eclipse Battery storm | ugly | code | 8 | dark storm cloud that strikes all enemies when a turn ends, bigger as it grows |
+| `other/detonate_say` | Detonate line | ugly | code | 6 | HaloWisp flies by after a Detonate and tells in pixel letters what it did |
 | `other/tide_rain` | Tidal Pearl rain | ugly | code | 6 | rain over the field that gets heavier with every Water card |
 | `recipe/black_thunder` | Black Thunder | ugly | borrowed | 12 | big version for the whole field; now pictures of other elements |
 | `recipe/dawn_bloom` | Dawn Bloom | ugly | borrowed | 12 | big version for the whole field; now pictures of other elements |
