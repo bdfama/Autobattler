@@ -125,7 +125,7 @@ static func _stat_word(stat: String, value: float) -> String:
 static func _own_verb(stat: String, value: float, plural: bool) -> String:
 	var verb := ("take" if stat == "hurt" else "heal") + ("" if plural else "s")
 	if stat == "leech_both":
-		return "%s %s for every hit %s" % [verb, number(value), "they give or take" if plural else "it gives or takes"]
+		return "%s %s HP for every hit %s" % [verb, number(value), "they give or take" if plural else "it gives or takes"]
 	if stat == "leech":
 		return "%s %s HP with every hit" % [verb, number(value)]
 	if stat == "mend":
@@ -173,7 +173,13 @@ func describe_in(level: int, circle: bool) -> String:
 		clauses.append("%s %s" % ["gets" if one else "get", join_words(gains)])
 	clauses.append_array(states)
 	var text := sentence(noun(circle)) + " " + join_words(clauses)
-	text += _length_text(level)
+	if amounts.has("leech_both") and turns > 0.0:
+		# The length goes first, else it reads as a part of "every hit".
+		text = "For %s, %s %s" % [GameRules.duration_text(get_turns(level)), noun(circle), join_words(clauses)]
+	elif amounts.keys() == ["mend"] and get_turns(level) == 1.0:
+		text = text.replace("of each turn", "of the turn")
+	else:
+		text += _length_text(level)
 	if when == When.OPENING:
 		text += " (first %s only)" % GameRules.turns_text(BattleSim.OPENING_TURNS)
 	elif when == When.LATE:

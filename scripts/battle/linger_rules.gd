@@ -30,7 +30,9 @@ func add(sim: BattleSim, card: CardInstance, casts: int) -> void:
 	spell.merge({"touched": [], "healed": [], "hits": []}, true)
 	var area := {"id": "spell_zone_%d" % _count, "card_id": String(card.data.id), "name": card.get_display_name(),
 		"kind": String(card.data.lingering_kind()), "cells": cells, "turns": card.data.linger_turns,
-		"element": int(card.data.element), "aim": sim._aim, "radius": sim._aim_radius, "shape": sim._aim_shape,
+		"element": int(card.data.element),
+		# With `you_effects` David has his own version; the zone on the field leaves him out.
+		"you": card.data.you_effects.is_empty(), "aim": sim._aim, "radius": sim._aim_radius, "shape": sim._aim_shape,
 		"age": 0, "total": sim.ticks(card.data.linger_turns), "parts": parts, "spell": spell,
 		"source": sim._source, "level": card.effect_level(), "mult": sim.mult.hit_value()}
 	_areas.append(area)
@@ -104,7 +106,7 @@ func _pulse(sim: BattleSim, area: Dictionary) -> void:
 		var effect: Effect = part["effect"]
 		sim._current_element = part["element"]
 		var standing := _standing(sim, area, effect.targets_enemies())
-		if not effect.targets_enemies() and effect.covers_player() and sim.commander.is_alive() and not standing.has(sim.commander):
+		if area["you"] and not effect.targets_enemies() and effect.covers_player() and sim.commander.is_alive() and not standing.has(sim.commander):
 			standing.append(sim.commander)
 		for unit in standing:
 			if effect is DamageEffect:
@@ -131,6 +133,6 @@ func _standing(sim: BattleSim, area: Dictionary, enemies: bool) -> Array[BattleU
 	var cells: Array = area["cells"]
 	var result := sim.living(BattleSim.Team.ENEMY if enemies else BattleSim.Team.PLAYER).filter(
 		func(u: BattleUnit) -> bool: return cells.has(u.cell))
-	if not enemies and not sim._has_fighters() and sim.commander.is_alive():
+	if area["you"] and not enemies and not sim._has_fighters() and sim.commander.is_alive():
 		result.append(sim.commander)
 	return result

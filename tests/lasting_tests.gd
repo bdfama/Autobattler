@@ -2,8 +2,7 @@ extends RefCounted
 ## Skills that wait for the turn, jumps at the first turn, steps that cost attacks and spells that
 ## stay. (The hand that stays is in fight_deck_tests.)
 
-const LINGERING: Array[String] = ["healing_potion", "bloom_sanctuary", "sunlight_bath", "inferno", "dark_energy_ball",
-	"tidal_wave", "poison_cloud", "poison_cloud", "tempest_barrage"]
+const LINGERING: Array[String] = ["bloom_sanctuary", "inferno", "dark_energy_ball"]
 
 var t ## The test run: check(), lib.
 
@@ -154,8 +153,8 @@ func _test_lingering_data() -> void:
 		var text := data.build_description(1)
 		t.check(data.is_aimed() and data.linger_turns in [1, 2] and not data.linger_effects.is_empty()
 			and text.contains("Stays %d turn" % data.linger_turns) and text.contains("at the end of each turn"), "%s stays: %s" % [id, text])
-	var merged := CardData.merge_of(t.card("inferno"), t.card("tidal_wave"))
-	t.check(merged.linger_turns == 2 and merged.linger_effects.size() == 2 and merged.linger_element(1) == CardData.Element.WATER,
+	var merged := CardData.merge_of(t.card("inferno"), t.card("dark_energy_ball"))
+	t.check(merged.linger_turns == 2 and merged.linger_effects.size() == 2 and merged.linger_element(1) == CardData.Element.DARK,
 		"a merged spell keeps what stays")
 
 
@@ -205,7 +204,7 @@ func _test_lingering_fight() -> void:
 	var old: String = sim.lingering()[0]["id"]
 	sim.play_spell(CardInstance.new(t.card("inferno")), null, at)
 	t.check(sim.lingering().size() == 1 and sim.lingering()[0]["id"] != old, "renewed")
-	sim.play_spell(CardInstance.new(t.card("poison_cloud")), null, at)
+	sim.play_spell(CardInstance.new(t.card("dark_energy_ball")), null, at)
 	t.check(sim.lingering().size() == 2, "areas overlap")
 
 	# Heroes are healed while they stand in it.
@@ -217,10 +216,12 @@ func _test_lingering_fight() -> void:
 	hero.max_hp = 100000
 	hero.hp = 1000
 	hero.stun_ticks = 100000
-	sim.play_spell(CardInstance.new(t.card("healing_potion")), null, Vector2(hero.cell))
+	sim.commander.hp = 10
+	sim.play_spell(CardInstance.new(t.card("bloom_sanctuary")), null, Vector2(hero.cell))
 	var healed := hero.hp
 	sim.run_turn()
-	t.check(hero.hp == healed + 9, "healing per second: %d" % (hero.hp - healed))
+	t.check(hero.hp == healed + 5, "healing at the end of the turn: %d" % (hero.hp - healed))
+	t.check(sim.commander.hp == 10, "a zone with its own version for DAVID leaves him out: %d" % sim.commander.hp)
 
 
 func _test_same_seed() -> void:

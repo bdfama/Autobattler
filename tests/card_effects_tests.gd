@@ -21,6 +21,7 @@ func run() -> void:
 	_test_opening_rage()
 	_test_on_david()
 	_test_counts_and_texts()
+	_test_card_words()
 
 
 func _fight(heroes: int = 2) -> BattleSim:
@@ -141,7 +142,7 @@ func _test_burn_and_leech() -> void:
 	t.check(_text([crit], 4) == "A hero's attacks always Crit for 1 turn.", _text([crit], 4))
 	t.check(_text([dodge], 4).ends_with("or a hero dodges half of all attacks for 1 turn."), _text([dodge], 4))
 	t.check(_text([burns]) == "A hero applies 3 Burn with every attack for 1 turn.", _text([burns]))
-	t.check(_text([both]).contains("heals 7 for every hit it gives or takes"), _text([both]))
+	t.check(_text([both]).contains("heals 7 HP for every hit it gives or takes"), _text([both]))
 	var back := _mod({"burn_attackers": 4.0}, Effect.Target.ALL_ALLIES, 2.0)
 	t.check(_text([back]) == "For 2 turns every enemy that attacks a hero gets 4 Burn.", _text([back]))
 	sim = _fight()
@@ -266,6 +267,24 @@ func _test_on_david() -> void:
 	t.check(BattleBot.pick_focus(sim, card) == sim.commander, "then picks him")
 	var heal := _effect(HealEffect, Effect.Target.YOU, {"amount": float(PlayerHp.to_points(10)), "per_level": 0.0})
 	t.check(_text([heal]) == "%s heals 10." % name, _text([heal]))
+
+
+func _test_card_words() -> void:
+	var strike: String = t.card("fire_strike").build_description()
+	t.check(strike == "Deal 10 damage twice. Apply 2 Burn each time.", strike)
+	var name := PlayerClassData.card_name()
+	var spiked: String = t.card("spiked_armor").build_description()
+	t.check(spiked == "%s gains 5 Thorns and 10 Shield." % name, spiked)
+	var flush: String = t.card("ember_cauterize").build_description()
+	t.check(flush.ends_with("Heal 10 to it. Apply 5 Burn to it."), flush)
+	var venom: CardData = t.card("thorn_prick")
+	t.check((venom.effects[0] as ApplyStatusEffect).get_stacks(5) == 5, "Poison stops at 5 turns")
+	var sim := _fight()
+	t.check(sim.card_picks(CardInstance.new(t.card("open_vein"))).is_empty(), "drawing picks no enemy")
+	var hp := _heroes(sim)[0].hp
+	sim.play_spell(t._spell_of([_mod({"mend": 5.0}, Effect.Target.ALL_ALLIES)]))
+	sim.run_turn()
+	t.check(_heroes(sim)[0].hp > hp, "a heal for 1 turn lands at the end of it")
 
 
 func _test_counts_and_texts() -> void:

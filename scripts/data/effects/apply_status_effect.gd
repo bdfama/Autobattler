@@ -21,6 +21,8 @@ const LONGEST: Array[BattleUnit.Status] = [BattleUnit.Status.RAGE, BattleUnit.St
 @export var dark_adds: int = 0
 @export var max_turns: int = 3
 
+static var _max_poison: int = GameRules.new().max_poison
+
 
 ## Duration of a timed status at this level.
 func get_turns(level: int) -> float:
@@ -36,6 +38,8 @@ func get_stacks(level: int) -> int:
 		return GameRules.stun_units(get_turns(level))
 	if is_timed():
 		return int(get_turns(level))
+	if status == BattleUnit.Status.POISON:
+		return mini(stacks + per_level * level, _max_poison)
 	return stacks + per_level * level
 
 
@@ -117,10 +121,12 @@ func describe(level: int) -> String:
 			return "Gain " + timed + _tail(level)
 		if target != Target.ENEMY or target_count > 1 or status == BattleUnit.Status.RAGE:
 			return describe_in(level, false)
-		if dark_adds > 0 or status in [BattleUnit.Status.SLOW, BattleUnit.Status.BLIND]:
+		if _verb() or dark_adds > 0:
 			timed = "%s an enemy for %s" % [status_name, GameRules.duration_text(get_turns(level))]
 		return timed + _tail(level)
 	if target == Target.SELF:
 		return "Gain %d %s" % [get_stacks(level), status_name]
+	if target == Target.YOU:
+		return "%s gains %d %s" % [PlayerClassData.card_name(), get_stacks(level), status_name]
 	var you := HealRules.and_you() if HealRules.reaches_you(self) else ""
 	return "Apply %d %s%s%s" % [get_stacks(level), status_name, target_suffix(), you]

@@ -128,7 +128,7 @@ static func best_aim(sim: BattleSim, card: CardInstance) -> Vector2:
 		return Vector2(sim.skill_rules.banner_spot(sim, card.data, BattleSim.NO_AIM))
 	var enemies := card.data.aims_at_enemies()
 	var side := sim.living(BattleSim.Team.ENEMY if enemies else BattleSim.Team.PLAYER)
-	var heals := card.data.effects.any(func(e: Effect) -> bool:
+	var heals := (card.data.effects + card.data.linger_effects).any(func(e: Effect) -> bool:
 		return (e is HealEffect or e is ReviveEffect) and not e.targets_enemies())
 	var wanted := wanted_target(sim, card.data, side, enemies, heals)
 	var best := Vector2(BattleSim.BOARD_WIDTH / 2, 2 if enemies else BattleSim.PLAYER_FIRST_ROW + 2)

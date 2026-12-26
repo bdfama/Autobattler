@@ -55,11 +55,16 @@ func describe(_level: int) -> String:
 
 
 func targets_enemies() -> bool:
-	return target in ENEMY_TARGETS
+	return has_target() and target in ENEMY_TARGETS
+
+
+## False for draw and energy effects: whatever their data says, nobody is picked.
+func has_target() -> bool:
+	return true
 
 
 static func any_picks_enemy(effects: Array) -> bool:
-	return effects.any(func(e: Effect) -> bool: return e != null and e.target in PICKED_ENEMIES)
+	return effects.any(func(e: Effect) -> bool: return e != null and e.has_target() and e.target in PICKED_ENEMIES)
 
 
 ## describe() on a card; `circle` when this effect only reaches the aimed circle.

@@ -625,7 +625,7 @@ func _cast_frost_shard(core: FusionRules, sim: BattleSim, made: Dictionary) -> A
 
 
 func _cast_holy_ray(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array[BattleUnit]:
-	return _bolt(core, sim, made, BattleUnit.Status.SHOCK, 1)
+	return _bolt(core, sim, made, BattleUnit.Status.BLIND, 1)
 
 
 func _cast_shadow_bolt(core: FusionRules, sim: BattleSim, made: Dictionary) -> Array[BattleUnit]:

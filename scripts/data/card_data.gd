@@ -271,8 +271,12 @@ func _build_description(level: int) -> String:
 					return "%s: %s" % [c.display_name, c.build_description(level)])))
 			var parts: PackedStringArray = []
 			var before := "" # Who the previous effect reached: not named twice.
-			for effect in effects:
-				if effect != null:
+			var skip := 0
+			for i in effects.size():
+				var effect := effects[i]
+				if skip > 0:
+					skip -= 1
+				elif effect != null:
 					var who := effect.noun(true) if effect.target != Effect.Target.SELF else ""
 					var part := _effect_text(effect, level)
 					var plain := effect.noun(is_aimed() and effect.targets_enemies() == aims_at_enemies())
@@ -281,8 +285,18 @@ func _build_description(level: int) -> String:
 						who = named
 						if not part.contains(named):
 							part = part.replace(plain, named).replace(Effect.sentence(plain), Effect.sentence(named))
-					parts.append(_shorten(part, who, effect.is_plural()) if who == before and who != "" else part)
+					if who != before or who == "":
+						parts.append(part)
+					elif effect.target != Effect.Target.YOU:
+						parts.append(_shorten(part, who, effect.is_plural()))
+					elif parts[-1].begins_with(who + " gains ") and part.begins_with(who + " gains "):
+						parts[-1] += " and " + part.substr((who + " gains ").length())
+					else:
+						parts.append(part)
 					before = who
+					skip = _repeats_per_hit(i, level)
+					if skip > 0:
+						parts.append(_shorten(_effect_text(effects[i + 1], level), effects[i + 1].noun(false), false) + " each time")
 			var text := ". ".join(parts) + ("." if parts.size() > 0 else "")
 			# Effects word their area as a circle; lines rename it.
 			if is_aimed() and _area_words() != "":
@@ -298,7 +312,7 @@ func _build_description(level: int) -> String:
 					return cast
 				return "%s On %s: %s" % [_item_description(level), PlayerClassData.card_name(), cast] if on_you_text else _item_description(level)
 			if linger_turns > 0:
-				text += " " + linger_text(level)
+				text = (text + " " + linger_text(level)).strip_edges()
 			if not you_effects.is_empty():
 				text += " " + _you_text(level)
 			if is_merged_spell():
@@ -316,7 +330,8 @@ func _you_text(level: int) -> String:
 	for effect in you_effects:
 		if effect != null:
 			var part := effect.describe(level - 1)
-			parts.append(part.left(1).to_lower() + part.substr(1))
+			# "On DAVID:" already says who.
+			parts.append((part.left(1).to_lower() + part.substr(1)).trim_prefix("the chosen hero "))
 	return "On %s: %s." % [PlayerClassData.card_name(), ". ".join(parts)]
 
 
@@ -343,7 +358,8 @@ func _named(effect: Effect, plain: String) -> String:
 		return plain + HealRules.and_you() if effect.covers_player() and not ShieldRules.names_you(effects, effect) else plain
 	if not DavidTarget.asks_click(self, effect):
 		return plain
-	var david := DavidTarget.takes(self) and not DavidTarget.hero_only(effect)
+	# With `you_effects` David gets something else, told apart.
+	var david := you_effects.is_empty() and DavidTarget.takes(self) and not DavidTarget.hero_only(effect)
 	if is_aimed():
 		return "%s or %s" % [plain, PlayerClassData.card_name()] if david else plain
 	var one := "a hero or totem" if effect is HealEffect and (effect as HealEffect).missing_percent > 0 else "a hero"
@@ -390,7 +406,7 @@ func linger_text(level: int = 1) -> String:
 		elif effect is BlockEffect:
 			parts.append("1 Block at the end of each turn to heroes in it")
 	var text := "Stays %d turn%s: %s." % [linger_turns, "" if linger_turns == 1 else "s", " and ".join(parts)]
-	return text.replace("to heroes in it", "to heroes in it" + HealRules.and_you())
+	return text.replace("to heroes in it", "to heroes in it" + HealRules.and_you()) if you_effects.is_empty() else text
 
 
 func lingering_kind() -> StringName:
@@ -436,8 +452,32 @@ static func _shorten(text: String, who: String, plural: bool) -> String:
 	var owner := "their" if plural else "its"
 	for mine: String in [who + "'s", who + "'"] + (["an enemy's"] if who.begins_with("the enemy") else []):
 		text = text.replace(Effect.sentence(mine), Effect.sentence(owner)).replace(mine, owner)
-	return text.replace(Effect.sentence(who), "They" if plural else "It").replace(" to " + who, "") \
-		.replace(who, "them" if plural else "it")
+	# "Deal 10 damage. Stun it for 1 turn."
+	if who == "the enemy":
+		text = text.replace(" an enemy ", " it ")
+	var subject := "They" if plural else "It"
+	var object := "them" if plural else "it"
+	if Effect.sentence(who) == who:
+		# A name ("DAVID or a hero"): capitals only where a sentence starts.
+		if text.begins_with(who):
+			text = subject + text.substr(who.length())
+		return text.replace(who, object)
+	return text.replace(Effect.sentence(who), subject).replace(" to " + who, "").replace(who, object)
+
+
+## How many effects after `i` are told as one "... each time": the same status once for every hit.
+func _repeats_per_hit(i: int, level: int) -> int:
+	var hit := effects[i] as DamageEffect
+	if hit == null or hit.hits < 2 or i + hit.hits >= effects.size():
+		return 0
+	var first := effects[i + 1] as ApplyStatusEffect
+	if first == null:
+		return 0
+	for k in range(2, hit.hits + 1):
+		var other := effects[i + k] as ApplyStatusEffect
+		if other == null or other.target != first.target or _effect_text(other, level) != _effect_text(first, level):
+			return 0
+	return hit.hits
 
 
 ## Effects on the aimed side only reach the circle, and say so.

@@ -29,6 +29,8 @@ enum DoubleIf { NONE, BURNING, BELOW_HALF, POISONED }
 
 const DOUBLE_TEXTS := {DoubleIf.BURNING: "on a Burning enemy", DoubleIf.BELOW_HALF: "below half HP",
 	DoubleIf.POISONED: "on a Poisoned enemy"}
+const AREA_DOUBLE_TEXTS := {DoubleIf.BURNING: "on Burning enemies", DoubleIf.BELOW_HALF: "below half HP",
+	DoubleIf.POISONED: "on Poisoned enemies"}
 
 
 ## Whole number, for texts.
@@ -97,8 +99,13 @@ func describe(level: int) -> String:
 func describe_in(level: int, circle: bool) -> String:
 	var text := "Deal %d damage" % get_amount(level)
 	if hits > 1:
-		text += " %d times" % hits
-	text += circle_suffix() if circle else target_suffix()
+		text += " twice" if hits == 2 else " %d times" % hits
+	if circle:
+		text += circle_suffix()
+	elif hits > 1 and target == Target.RANDOM_ENEMY and target_count <= 1:
+		text += " to random enemies"
+	else:
+		text += target_suffix()
 	var extras: PackedStringArray = []
 	if true_damage:
 		extras.append("ignores Block and elements")
@@ -112,5 +119,6 @@ func describe_in(level: int, circle: bool) -> String:
 	if jumps > 0:
 		text += ". It jumps to %d more %s" % [jumps, "enemy" if jumps == 1 else "enemies"]
 	if double_if != DoubleIf.NONE:
-		text += ". Double " + DOUBLE_TEXTS[double_if]
+		var area := circle or target == Target.ALL_ENEMIES
+		text += ". Double " + (AREA_DOUBLE_TEXTS if area else DOUBLE_TEXTS)[double_if]
 	return text
