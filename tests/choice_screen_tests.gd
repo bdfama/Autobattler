@@ -139,11 +139,12 @@ func _test_buy_back() -> void:
 	shop._open_fallen(0)
 	var buy := shop.find_child("Buy", true, false) as Button
 	t.check(buy != null, "the close-up sells it")
+	t.check(str(OfferPopup.fallen_info(hero)["blocks"]).contains("one level lower"), "and says what it costs")
 	var gold: int = state.gold
 	var price: int = state.buy_back_price(hero)
 	buy.pressed.emit()
 	await t.process_frame
-	t.check(state.deck.has(hero) and hero.level == 2 and state.gold == gold - price, "bought back as it was")
+	t.check(state.deck.has(hero) and hero.level == 1 and hero.bought_back and state.gold == gold - price, "bought back one level lower")
 	shop._build()
 	t.check(shop.find_child("Offer_fallen_0", true, false).find_child("Sold", true, false) != null, "stays sold")
 	shop.free()

@@ -150,10 +150,14 @@ static func instance_info(card: CardInstance) -> Dictionary:
 	return info
 
 
-## A fallen hero, as it was, for the price of buying it back.
+## A fallen hero, as it would come back, for the price of buying it back.
 static func fallen_info(hero: CardInstance) -> Dictionary:
-	var info := instance_info(hero)
-	info["kind"] = "Level %d · %s" % [hero.level, info["kind"]]
+	var back := RunState.returning_hero(hero)
+	var info := instance_info(back)
+	info["kind"] = "Level %d · %s" % [back.level, info["kind"]]
+	info["blocks"].push_front(["Only once", "%s from now on it stops at level %d." % [
+			"Comes back one level lower, and" if back.level < hero.level else "You can buy it back once, and",
+			HeroMoveData.LEVELS - 1], false])
 	info["price"] = RunState.buy_back_price(hero)
 	info["buy"] = "Buy back"
 	if not RunState.can_buy_back(hero):

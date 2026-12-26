@@ -142,8 +142,8 @@ func _add_why(pick: Dictionary) -> void:
 	var words := UiKit.label(reason, 20, UiKit.GOLD)
 	words.name = "Why"
 	line.add_child(words)
-	if pick.get("why") == &"fallen" and RunState.places_heroes():
-		var back := UiKit.label("You can buy %s back in the shop after a fight." % pick.get("fallen", "them"), 17, UiKit.MUTED)
+	if pick.get("why") == &"fallen" and RunState.places_heroes() and not pick.get("gone", false):
+		var back := UiKit.label("You can buy %s back once in the shop, one level lower." % pick.get("back", pick.get("fallen", "them")), 17, UiKit.MUTED)
 		back.name = "BuyBack"
 		line.add_child(back)
 

@@ -35,7 +35,7 @@ static func _matching_hero(run: Node, data: CardData, origin: CardInstance.Origi
 			hybrids.append(card)
 	var found := same + hybrids
 	for card in found:
-		if card.level < run.max_level_of(card.data):
+		if card.level < RunLevels.card_cap(run, card):
 			return card
 	return found[0] if not found.is_empty() else null
 
@@ -116,12 +116,14 @@ static func merge_preview(run: Node, keep: CardInstance, other: CardInstance, dr
 	copy.perks = keep.perks.duplicate()
 	copy.wound = keep.wound
 	copy.scars = keep.scars
+	copy.bought_back = keep.bought_back
 	copy.skill_picks = keep.skill_picks.duplicate()
 	_blend(run, copy, other, dropped, detonate)
 	return copy
 
 
 static func _blend(run: Node, keep: CardInstance, other: CardInstance, dropped: Array[int] = [], detonate := -1) -> void:
+	keep.bought_back = keep.bought_back or other.bought_back
 	if keep.uses_kit() and other.uses_kit():
 		_blend_kits(run, keep, other)
 		return
@@ -129,7 +131,9 @@ static func _blend(run: Node, keep: CardInstance, other: CardInstance, dropped: 
 	keep.part_level = other.level
 	keep.perks.append_array(other.perks)
 	# One above the highest of the two, so the result is always at least level 2.
-	keep.level = mini(maxi(keep.level, other.level) + 1, run.max_level_of(keep.data))
+	# A bought back half stops the gain, but takes no level away.
+	var highest := maxi(keep.level, other.level)
+	keep.level = maxi(highest, mini(highest + 1, RunLevels.card_cap(run, keep)))
 	if keep.data.kind == CardData.Kind.HERO:
 		keep.origin = CardInstance.Origin.HYBRID
 		keep.scars = maxi(keep.scars, other.scars)

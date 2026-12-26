@@ -4,7 +4,8 @@ extends RefCounted
 ## and nothing else gives it one (the free level of a world boss aside). One lives in
 ## RunState.starter_levels and is saved with the run. Without ids (Gwyn, old saves) nothing changes.
 
-## Card ids of the starter and of the heroes that replaced a fallen one.
+## Card id of the starter: at first that of the deck, later of the hero that replaced it when it fell.
+## Old saves can hold more than one.
 var ids: Array[StringName] = []
 ## The act (world) whose shop level is taken, 0 before the first.
 var bought_act: int = 0
@@ -13,6 +14,12 @@ var bought_act: int = 0
 func note(data: CardData) -> void:
 	if not ids.has(data.id):
 		ids.append(data.id)
+
+
+## `data` is the starter from now on.
+func replace(data: CardData) -> void:
+	ids.clear()
+	note(data)
 
 
 ## A starter or a merged hero with a starter in it.
