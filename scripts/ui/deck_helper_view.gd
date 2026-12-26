@@ -162,7 +162,7 @@ func _fill_heroes() -> void:
 		var tile := _tile("Hero_%s" % hero.id, HERO_TILE, hero == _hero, _choose_hero.bind(hero))
 		tile.tooltip_text = _stats(hero)
 		var words := tile.get_child(0) as VBoxContainer
-		words.add_child(_face(hero, HERO_FACE))
+		words.add_child(DeckParts.card_picture(hero, HERO_FACE))
 		words.add_child(_name_label(hero.display_name, HERO_TILE.x - 16, 17))
 		var element := _row(4)
 		element.add_child(MultView.element_icon(hero.element, 18))
@@ -354,17 +354,9 @@ func _card_tile(card: CardData) -> Control:
 	view.name = "View"
 	view.pressed.connect(_add.bind(card))
 	tile.add_child(view)
-	var frame := Panel.new()
+	var frame := DeckParts.gold_rim(CARD_SIZE)
 	frame.name = "Frame"
-	frame.size = CARD_SIZE
 	frame.z_index = 1 # A hovered card raises itself.
-	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var gold := StyleBoxFlat.new()
-	gold.draw_center = false
-	gold.border_color = Color("ffd76a")
-	gold.set_border_width_all(3)
-	gold.set_corner_radius_all(8)
-	frame.add_theme_stylebox_override("panel", gold)
 	tile.add_child(frame)
 	var badge := OfferTile.plate(UiKit.OUTLINE, Color("ffd76a"), 4)
 	badge.name = "Count"
@@ -426,29 +418,10 @@ func _fill_picks(side: VBoxContainer) -> void:
 
 ## Count, name, cost and element of one picked card; a click takes a copy out.
 func _pick_row(card: CardData, width: float) -> Button:
-	var b := Button.new()
+	var b := DeckParts.row(card, _picks.count(card), Vector2(width, PICK_ROW_HEIGHT))
 	b.name = "Pick_%s" % card.id
-	b.custom_minimum_size = Vector2(width, PICK_ROW_HEIGHT)
 	b.tooltip_text = "Take one %s out" % card.display_name
-	var style := UiKit.panel_style(UiKit.INSET, UiKit.TRIM, 1)
-	for state: String in ["normal", "hover", "pressed"]:
-		b.add_theme_stylebox_override(state, style)
-	b.mouse_entered.connect(func() -> void: b.modulate = Color(1.25, 1.25, 1.25))
-	b.mouse_exited.connect(func() -> void: b.modulate = Color.WHITE)
 	b.pressed.connect(_take.bind(card))
-	var line := _row(5)
-	line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	line.offset_left = 7
-	line.offset_right = -7
-	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	line.add_child(UiKit.label("%dx" % _picks.count(card), 17, UiKit.GOLD))
-	var title := UiKit.label(card.display_name, 17, UiKit.INK)
-	UiKit.fit_label(title, width - 76, 12)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	line.add_child(title)
-	line.add_child(UiKit.label(str(card.cost), 17, CardFace.COST_COLOR))
-	line.add_child(MultView.element_icon(card.element, 18))
-	b.add_child(line)
 	return b
 
 
@@ -496,17 +469,6 @@ func _hint() -> String:
 
 
 # --- Small parts ---
-
-
-func _face(card: CardData, side: float) -> Control:
-	var picture: Control = null
-	if ContentLibrary.is_hero(card):
-		picture = PortraitView.create(card.unit, Vector2(side, side), RunState.offered_origin(card))
-	if picture == null:
-		picture = PieceIcon.make_picture(card, side)
-	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	picture.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	return picture
 
 
 func _name_label(text: String, width: float, size: int, color: Color = UiKit.INK) -> Label:
