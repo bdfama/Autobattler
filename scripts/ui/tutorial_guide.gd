@@ -173,7 +173,9 @@ func update() -> void:
 	for step in _steps:
 		if not step["on"].has(_screen_name) or RunState.tutorial.has_seen(step["id"]) or not step["when"].call(_screen):
 			continue
-		var rects := _rects_of(step["target"].call(_screen), popup)
+		var rects: Array[Rect2] = [Rect2(SCREEN.get_center(), Vector2.ZERO)] # "alone": about nothing on screen.
+		if not step.get("alone", false):
+			rects = _rects_of(step["target"].call(_screen), popup)
 		if rects.is_empty():
 			continue
 		if _step.get("id") != step["id"]:
@@ -202,7 +204,7 @@ func figure_rect() -> Rect2:
 
 
 func target_rects() -> Array[Rect2]:
-	return _rects
+	return [] if _step.get("alone", false) else _rects
 
 
 func words() -> String:
@@ -456,6 +458,8 @@ func _place(box: Vector2) -> Vector2:
 			spots.append(Vector2(low.x, y))
 			spots.append(Vector2(right, y))
 		mid = spots[0]
+	if _step.get("alone", false):
+		spots = [mid]
 	var best := low
 	var best_score := INF
 	for i in spots.size():
@@ -539,6 +543,8 @@ func _draw_tail() -> void:
 
 
 func _draw_frame() -> void:
+	if _step.get("alone", false):
+		return
 	for rect in _rects:
 		_frame.draw_rect(rect.grow(5), UiKit.OUTLINE, false, 7.0)
 		_frame.draw_rect(rect.grow(5), UiKit.GOLD, false, 3.0)

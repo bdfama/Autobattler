@@ -224,7 +224,7 @@ func _check_wisp(id: StringName, box: Rect2) -> void:
 
 ## No box lies over anything the player chooses between.
 func _check_options(id: StringName, box: Rect2) -> void:
-	var by_step := {&"m_welcome": ["Pick_*"], &"m_relic": ["Pick_*"], &"m_level": ["Option_*"],
+	var by_step := {&"m_relic": ["Pick_*"], &"m_level": ["Option_*"],
 		&"m_level_pick": ["Option_*"], &"r_take": ["Reward_*", "Relic_*", "Totem_*"],
 		&"s_choose": ["Offer_*", "Pack_*", "Service", "Reroll", "Lock", "Leave", "BanBreaker", "SwapBoss"], &"e_raise": []}
 	if not by_step.has(id):
