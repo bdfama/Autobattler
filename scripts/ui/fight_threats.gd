@@ -39,12 +39,6 @@ var titles_in_row: bool = false:
 			return
 		titles_in_row = value
 		_rebuild()
-## Right edge in the fight; further left when hero tiles would lie under it.
-var fight_right: float = FIGHT_RIGHT:
-	set(value):
-		if value != fight_right:
-			fight_right = value
-			place()
 var _fighting: bool = false
 var _look: BattleSim
 var _later: BattleSim
@@ -256,4 +250,4 @@ func _clear() -> void:
 func place() -> void:
 	size = Vector2.ZERO
 	size = get_combined_minimum_size()
-	position = Vector2((fight_right if _fighting else PLAN_RIGHT) - size.x, top)
+	position = Vector2((FIGHT_RIGHT if _fighting else PLAN_RIGHT) - size.x, top)
