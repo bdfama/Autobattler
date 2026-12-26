@@ -8,6 +8,9 @@ extends Control
 const SIDES: Array[int] = [34, 30, 26]
 const GAP := 3
 const MORE_WIDTH := 54
+## Eternal: a relic or item switched off for good is greyed and says so.
+const OFF_WORDS := "Switched off for good"
+const OFF_DIM := Color(0.4, 0.4, 0.46)
 
 ## Replaces the RelicList popup.
 var on_open: Callable
@@ -30,19 +33,27 @@ func setup(host: Control) -> RelicBar:
 
 func refresh() -> void:
 	var state := [RunState.relics.duplicate(), RunState.blessings.map(func(b: Dictionary) -> int: return b["fights"]),
-		RunState.relic_stacks.duplicate(), size.x]
+		RunState.relic_stacks.duplicate(), size.x, RunState.relics_off.duplicate()]
 	if state == _shown:
 		return
 	_shown = state
 	for child in get_children():
 		remove_child(child) # So the new icons get the plain "Relic_<id>" names.
 		child.queue_free()
-	var total := RunState.relics.size() + RunState.blessings.size()
+	var working := RunState.relics.size() + RunState.blessings.size()
+	var total := working + RunState.relics_off.size()
 	var fit := fitting(total, size.x)
 	var side: int = fit["side"]
 	for i in fit["count"]:
-		var blessing: Dictionary = RunState.blessings[i - RunState.relics.size()] if i >= RunState.relics.size() else {}
-		var icon := _icon(blessing["relic"] if not blessing.is_empty() else RunState.relics[i], side, blessing.get("fights", 0))
+		var blessing: Dictionary = RunState.blessings[i - RunState.relics.size()] \
+				if i >= RunState.relics.size() and i < working else {}
+		var icon: Button
+		if i >= working:
+			icon = _icon(RunState.relics_off[i - working], side, 0)
+			icon.modulate = OFF_DIM
+			icon.tooltip_text += "\n" + OFF_WORDS
+		else:
+			icon = _icon(blessing["relic"] if not blessing.is_empty() else RunState.relics[i], side, blessing.get("fights", 0))
 		icon.position = Vector2(i * (side + GAP), (34 - side) / 2)
 		add_child(icon)
 	if fit["count"] < total:

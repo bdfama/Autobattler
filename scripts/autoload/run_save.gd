@@ -4,7 +4,7 @@ extends RefCounted
 ## Every script variable of RunState (and of the script objects it holds) is saved by reflection.
 ## Values are tagged, so types survive JSON: {"i": int}, {"n": StringName}, {"v": Vector2i},
 ## {"a": Array, "t": element type}, {"d": [[key, value]]}, {"p": PackedStringArray},
-## {"r": resource path}, {"m": paths of the two halves of a merged spell}, {"o": index in "objects"}, {"g": rng seed and state}.
+## {"r": resource path}, {"m": paths of the two halves of a merged spell}, {"e": paths of the parts of a composed encounter}, {"o": index in "objects"}, {"g": rng seed and state}.
 
 const VERSION := 3
 ## Saves of version 1 come from before all HP and damage became ten times as big.
@@ -288,6 +288,9 @@ static func _encode_object(object: Object) -> Variant:
 		return {"g": [str(object.seed), str(object.state)]}
 	if object is Resource and object.resource_path != "":
 		return {"r": object.resource_path}
+	if object is EncounterData and not object.parts.is_empty():
+		return {"e": object.parts.map(func(part: EncounterData) -> String: return part.resource_path),
+			"mobs": object.with_mobs}
 	if object is CardData and object.is_merged_spell():
 		return {"m": object.halves.map(func(half: CardData) -> String: return half.resource_path),
 			"detonate": String(object.id).ends_with("!")}
@@ -403,6 +406,13 @@ static func _decode(value: Variant) -> Variant:
 			return load(path)
 	if _is_gone(tagged):
 		return _gone
+	if tagged.get("e") is Array:
+		var parts: Array[EncounterData] = []
+		for path: Variant in tagged["e"]:
+			var part: Variant = _decode({"r": path})
+			if part is EncounterData:
+				parts.append(part)
+		return _gone if parts.is_empty() else EternalSquad.compose(parts, tagged.get("mobs") == true)
 	if _is_pair(tagged.get("m")):
 		var halves: Array = tagged["m"].map(func(path: Variant) -> CardData: return _decode({"r": path}) as CardData)
 		if not halves.has(null):

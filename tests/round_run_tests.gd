@@ -42,7 +42,7 @@ func _test_plan() -> void:
 	var bad := {}
 	for p_seed in range(1, 21):
 		_start(p_seed)
-		for world in range(1, 5):
+		for world in range(1, 3): # Eternal has its own shape: eternal_run_tests.gd.
 			var first: MapNode = state.map[0]
 			var epic: MapNode = state.map[1]
 			var boss: MapNode = state.map[2]
@@ -56,7 +56,7 @@ func _test_plan() -> void:
 			elif world > 1 and (boss.opening.trick == null or boss.opening.trick.id == epic.encounter.trick.id):
 				bad["trick"] = [p_seed, world]
 			state.start_next_act()
-	t.check(bad.is_empty(), "rounds: the plan of both worlds and Eternal: %s" % bad)
+	t.check(bad.is_empty(), "rounds: the plan of both worlds: %s" % bad)
 
 
 func _test_saves() -> void:

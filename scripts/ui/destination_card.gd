@@ -86,10 +86,15 @@ func _fit() -> void:
 	var steps: Array[Callable] = [_shrink_picture.bind(76.0)]
 	if node.type == MapNode.Type.ELITE:
 		steps.append(_to_tooltip.bind("Hunters"))
-	steps.append_array([_to_tooltip.bind("Enemies"), _to_tooltip.bind("ChestSoFar"),
-			_to_tooltip.bind("BossRule/*/Text"),
+	# Who the Elites are is what you plan for: their names stay as long as they can.
+	var elites := node.encounter != null and WorldInfo.elite_count(node.encounter) > 0
+	if not elites:
+		steps.append(_to_tooltip.bind("Enemies"))
+	steps.append_array([_to_tooltip.bind("ChestSoFar"), _to_tooltip.bind("BossRule/*/Text"),
 			_shrink_picture.bind(56.0), _shrink_picture.bind(40.0), _shrink_picture.bind(0.0),
 			_to_tooltip.bind("OpeningTrick/*/Text")])
+	if elites:
+		steps.append_array([_to_tooltip.bind("Hunters"), _to_tooltip.bind("Enemies")])
 	for step in steps:
 		# Not column.size: a Control grows to its minimum size on its own.
 		if column.get_combined_minimum_size().y <= room():
@@ -168,7 +173,7 @@ func _add_enemies_and_rule(column: VBoxContainer) -> void:
 	var encounter := node.encounter
 	if encounter == null:
 		return
-	var title := _line(encounter.display_name, 20, UiKit.INK, UiKit.heading_font())
+	var title := _line(WorldInfo.place_title(encounter), 20, UiKit.INK, UiKit.heading_font())
 	title.name = "PlaceName"
 	column.add_child(title)
 	UiKit.fit_label(title, INNER, 15)
@@ -192,6 +197,7 @@ func _add_enemies_and_rule(column: VBoxContainer) -> void:
 	enemies.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	enemies.custom_minimum_size.x = INNER
 	column.add_child(enemies)
+	_add_elite_passives(column)
 	if boss:
 		var rule := BossRulePanel.create(encounter, RunState.act, INNER)
 		if rule != null:
@@ -213,6 +219,35 @@ func _add_enemies_and_rule(column: VBoxContainer) -> void:
 		elif encounter.trick != null:
 			extra.add_child(ThreatPanel.trick(encounter.trick, RunState.act, INNER))
 	_add_hunters(column)
+
+
+## Eternal: the passives of each Elite, a line each, both rounds.
+func _add_elite_passives(column: VBoxContainer) -> void:
+	var list := VBoxContainer.new()
+	list.name = "ElitePassives"
+	list.add_theme_constant_override("separation", 0)
+	list.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for encounter: EncounterData in [node.opening, node.encounter]:
+		if encounter == null:
+			continue
+		for slot in encounter.enemies:
+			if slot == null or not slot.elite:
+				continue
+			for text in _elite_passive_lines(slot):
+				var line := _line(text, 15, UiKit.SAND)
+				line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				line.custom_minimum_size.x = INNER
+				list.add_child(line)
+	if list.get_child_count() == 0:
+		list.free()
+		return
+	column.add_child(list)
+
+
+## The one place for an Elite's passives (and the switched-off relics on it) on the map card:
+## "Name: passive, passive". Empty until the passives are on main.
+func _elite_passive_lines(_slot: EncounterSlot) -> PackedStringArray:
+	return PackedStringArray()
 
 
 ## This world's bans, and that the Ban Breaker holds them off.

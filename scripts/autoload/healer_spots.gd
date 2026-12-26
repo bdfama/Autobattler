@@ -7,7 +7,10 @@ const SURE_WORLD := 2
 
 
 static func is_healer(encounter: EncounterData) -> bool:
-	return encounter != null and String(encounter.id).begins_with(PREFIX)
+	if encounter == null:
+		return false
+	return String(encounter.id).begins_with(PREFIX) or encounter.parts.any(
+			func(part: EncounterData) -> bool: return String(part.id).begins_with(PREFIX))
 
 
 ## Narrows the Elites for a spot in this world. `spots_left`: Elite spots of the world picked after this one.

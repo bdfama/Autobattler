@@ -134,11 +134,12 @@ func _sync_threats() -> void:
 		if token == null:
 			continue
 		token.set_captured(unit == hostage)
+		var leads_trick := trick != null and unit == trick.leader
+		if leads_trick or unit.is_elite: # An Elite stays marked when its trick is gone.
+			token.set_title(trick.data.display_name if leads_trick and trick.works() else ("Elite" if unit.is_elite else ""))
 		if trick != null:
 			token.set_locked(unit == trick.jailed)
 			token.set_countdown(trick.turns_to_blast(screen.sim) if unit == trick.bomb else 0)
-			if unit == trick.leader:
-				token.set_title(trick.data.display_name if trick.works() else "")
 
 
 func _on_ban(event: Dictionary) -> void:

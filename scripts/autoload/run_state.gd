@@ -38,6 +38,10 @@ var pending_picks: Array[Dictionary] = []
 var board: Dictionary = {}
 ## Owned relics in the order they were gained; all of them are always active.
 var relics: Array[RelicData] = []
+## Eternal: relics and items switched off for good (EternalFade), and the names of the last ones.
+var relics_off: Array[RelicData] = []
+var items_off: Array[CardInstance] = []
+var last_off: PackedStringArray = PackedStringArray()
 ## Relic id -> stacks of relics that grow during the run.
 var relic_stacks: Dictionary = {}
 var bosses_beaten: int = 0
@@ -1188,7 +1192,8 @@ func has_kit(data: CardData) -> bool:
 
 ## New, or one of yours can still gain a level: a hero at its highest level is never taken again.
 func _can_grow(data: CardData) -> bool:
-	if MergedHalves.is_gone(deck, data) or ItemRules.owned(deck, data) or starter_levels.is_spent(self, data):
+	if MergedHalves.is_gone(deck, data) or ItemRules.owned(deck, data) or starter_levels.is_spent(self, data) \
+			or EternalFade.blocks_item(self, data):
 		return false
 	return level_after_acquire(data) <= max_level_of(data)
 
@@ -1374,7 +1379,7 @@ func _relic_pool() -> Array[RelicData]:
 		owned_heroes = heroes()
 	var pool: Array[RelicData] = []
 	for relic in CardDB.all_relics():
-		if not relics.has(relic) and RunOffers.relic_useful(self, relic, owned_heroes):
+		if not relics.has(relic) and not EternalFade.blocks_relic(self, relic) and RunOffers.relic_useful(self, relic, owned_heroes):
 			pool.append(relic)
 	return pool
 
