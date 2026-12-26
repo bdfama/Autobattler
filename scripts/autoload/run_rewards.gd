@@ -311,6 +311,7 @@ static func end_run(run: Node, victory: bool) -> void:
 	if run.is_eternal():
 		Leaderboard.submit(run.eternal_score(), String(run.player_class.id) if run.player_class else "", run.total_floor())
 	run.active = false
+	run.recipe_slot.clear()
 	run.shop_locked = false
 	run.shop_kept = {}
 	if run.owns_save:

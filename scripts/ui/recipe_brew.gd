@@ -1,6 +1,6 @@
 class_name RecipeBrew
 extends Control
-## The full-screen show of a full slot: the cards, NICE or PERFECT, which cards are in order, the
+## The full-screen show of a full slot: the cards, NICE or RIGHT ORDER (PERFECT is HaloWisp's), which cards are in order, the
 ## sum (half damage in the wrong order), the wheel. Runs on its own clock in _process, so it plays
 ## while the fight stands still. A click jumps to the wheel's result, the next one ends it.
 ## play(RecipeRules.pending(), RecipeBook.note_brew(), slot): pass a copy of `recipes.slot`,
@@ -287,10 +287,8 @@ func _mark_card(index: int) -> void:
 func _show_order() -> void:
 	var right: int = _plan["right"]
 	if right == RecipeRules.SIZE:
-		_word.text = "PERFECT!"
+		_word.text = "RIGHT ORDER!"
 		_word.add_theme_color_override("font_color", UiKit.GOLD)
-		_word.add_theme_font_size_override("font_size", 120)
-		Sfx.play("recipe_perfect")
 		_pop(_word, 2.0)
 	_add_sum("x%.1f" % _plan["mult"], "Mult (recipe +%d)" % roundi(CardDB.rules.recipe_mult))
 	if right < RecipeRules.SIZE:

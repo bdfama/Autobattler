@@ -218,6 +218,26 @@ func _finish_brew() -> void:
 		await t.process_frame
 
 
+## Ends the turn and plays on until it is yours again, with the next hand.
+func _pass_turn() -> void:
+	var turn: int = _screen.sim.turn
+	_screen.sim.commander.hp = _screen.sim.commander.max_hp
+	_screen.end_turn()
+	for i in 900:
+		if _screen.sim.finished or (_screen.sim.planning and _screen.sim.turn > turn and not _screen._busy()):
+			break
+		_frame(0.1)
+		await t.process_frame
+
+
+## One card per turn: every card after the first goes in on a later turn.
+func _slot_over_turns(cards: Array) -> void:
+	for i in cards.size():
+		if i > 0:
+			await _pass_turn()
+		_screen._slots.slot_card(cards[i])
+
+
 func _test_recipe_slot() -> void:
 	var data: Dictionary = _save._recipe_data.duplicate(true)
 	_save._recipe_data.clear()
@@ -262,21 +282,34 @@ func _test_recipe_slot() -> void:
 	_screen.energy = 0
 	_screen._refresh_hand()
 	var before: int = _screen.sim.team_stats().size()
-	for card: CardInstance in cards.slice(0, 3):
-		_screen._slots.slot_card(card)
-	t.check(_screen.sim.recipes.slot.size() == 3 and _screen.hand.size() == 1 and _screen.energy == 0 and before > 0, "cards go in, free")
+	t.check(_screen._slots.slot_card(cards[0]) and not _screen._slots.slot_card(cards[1])
+			and _screen.sim.recipes.slot.size() == 1 and _screen.hand.has(cards[1]), "one card per turn")
+	t.check(_screen._slot.get_node("Content/How").text == "Next card: next turn", "and the slot says so")
+	await _pass_turn()
+	t.check(not _screen._slots.take_back(0) and not _screen.hand.has(cards[0]), "a card of an earlier turn stays in")
+	await _drag_place(0, -1, _screen._slot.get_global_rect().position + Vector2(100, -80))
+	t.check(_screen.sim.recipes.slot.size() == 1 and _screen._slot.get_node("Content/How").text == "1 card per turn", "also dragged out")
+	_screen._slots.slot_card(cards[1])
+	await _pass_turn()
+	_screen._slots.slot_card(cards[2])
+	await _pass_turn()
+	_screen.energy = 0
+	_screen._refresh_hand()
+	t.check(_screen.sim.recipes.slot.size() == 3 and _screen.energy == 0 and before > 0, "cards go in over turns, free")
 	var plain: float = _screen.sim.mult.value()
 	var button: Button = _screen._slot.get_node("Brew")
 	t.check(not button.visible and not _screen._slots.brew_slot(), "no Brew button before the slot is full")
 	_screen._slots.slot_card(cards[3])
-	t.check(not _screen._brewing and button.visible and _screen.sim.recipes.slot.size() == 4, "a full slot waits for Brew")
+	button = _screen._slot.get_node("Brew")
+	t.check(not _screen._brewing and button.visible and _screen.sim.recipes.slot.size() == 4
+			and _screen._slot.get_node("Content/How").text == "Ready: brew it when you like", "a full slot waits for Brew")
 	t.check(_screen._slot.get_global_rect().encloses(button.get_global_rect()), "the button is inside the slot: %s" % [button.get_rect()])
 	await _drag_place(3, 0)
 	t.check(_screen.sim.recipes.slot[0]["card"] == cards[3] and _screen.sim.recipes.slot[1]["card"] == cards[0], "a place dragged onto another moves, the others shift")
 	await _drag_place(0, 3)
 	var outside: Vector2 = _screen._slot.get_global_rect().position + Vector2(100, -80)
 	await _drag_place(3, -1, outside)
-	t.check(_screen.sim.recipes.slot.size() == 3 and _screen.hand.has(cards[3]) and not button.visible, "dragged out of the slot it goes back to the hand")
+	t.check(_screen.sim.recipes.slot.size() == 3 and _screen.hand.has(cards[3]) and not _screen._slot.get_node("Brew").visible, "this turn's card, dragged out, goes back to the hand")
 	var view2 = _screen._hand_view.card_of(cards[3])
 	var first: Vector2 = _screen._slot.find_child("Cell_0", true, false).get_global_rect().get_center()
 	view2.gui_input.emit(t._button(view2.get_global_rect().position + Vector2(40, 30), true))
@@ -291,26 +324,67 @@ func _test_recipe_slot() -> void:
 			and not _screen.end_turn(), "Brew starts it once: perfect order")
 	await _finish_brew()
 	t.check(_screen.sim.planning, "Brew keeps your turn")
-	t.check(not _screen._brewing and _screen.sim.recipes.slot.is_empty() and _screen._slotted.is_empty() and plain >= 1.0, "the brew ends and empties the slot")
+	t.check(not _screen._brewing and _screen.sim.recipes.slot.is_empty() and plain >= 1.0, "the brew ends and empties the slot")
 	t.check(cards.all(func(c: CardInstance) -> bool: return _screen.deck.all_cards().has(c)), "the cards come back in a later hand")
 	t.check(_save.recipe_book(&"warrior").known(&"warrior_boiling_sea") or _save.recipe_book(&"mage").count() > 0, "the book has the new recipe")
 	await _close()
 	await _open({Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
 	_screen.speed = 4.0
 	_give(["mist_step", "mist_step", "mist_step", "mist_step"])
-	for card: CardInstance in _screen.hand.duplicate():
-		_screen._slots.slot_card(card)
+	await _slot_over_turns(_screen.hand.duplicate())
 	var turn: int = _screen.sim.turn
-	t.check(_screen.end_turn() and _screen._brewing and _screen.sim.planning, "End turn with a full slot brews first")
-	t.check(not _screen.end_turn(), "and not twice")
-	await _finish_brew()
-	for i in 10:
+	t.check(_screen.end_turn() and not _screen._brewing and not _screen.sim.planning
+			and _screen.sim.recipes.slot.size() == 4, "End turn doesn't brew a full slot")
+	for i in 900:
+		if _screen.sim.planning and _screen.sim.turn > turn:
+			break
+		_frame(0.1)
 		await t.process_frame
-	t.check(_screen.sim.finished or not _screen.sim.planning or _screen.sim.turn > turn, "then the turn ends")
+	_screen.sim.mult.add(t.lib.rules.recipe_perfect_mult, &"cards")
+	_screen.sim.recipes.slot.clear()
+	var best: RecipeData = t.root.get_node("RunState").recipes()[0]
+	for element: int in best.order:
+		_screen.sim.recipes._add("Card", element, 200, null)
+	_screen._refresh_hand()
+	t.check(_screen._slots.brew_slot(), "a perfect one is brewed")
+	await _finish_brew()
+	t.check(not _screen.find_children("PerfectFx*", "", false, false).is_empty(), "HaloWisp says PERFECT after the brew")
 	await _close()
+	await _test_carried()
 	await _test_burn()
 	_save._recipe_data = data
 	_save._recipe_books.clear()
+
+
+## The slot of a won fight is there again in the next one, locked in.
+func _test_carried() -> void:
+	var state: Node = t.root.get_node("RunState")
+	await _open({Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
+	_give(["fireball"])
+	var card: CardInstance = _screen.hand[0]
+	state.deck.append(card)
+	_screen._slots.slot_card(card)
+	_screen._finish._end_battle({"winner": "player", "player_hp": 100, "seconds": 1.0})
+	var kept: Array[Dictionary] = []
+	kept.assign(state.recipe_slot.duplicate(true))
+	t.check(kept.size() == 1, "a won fight keeps the slot")
+	_close()
+	_screen = await t._battle_screen(0, {Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
+	state.deck.append(card)
+	kept[0]["card"] = card
+	state.recipe_slot = kept
+	_screen._start_fight()
+	_screen.set_process(false)
+	t.check(_screen.sim.recipes.slot.size() == 1 and _screen.sim.recipes.slot[0]["card"] == card
+			and not _screen._slots.take_back(0), "it is in the slot of the next fight, locked in")
+	for i in 3:
+		_screen.sim.recipes._add("Card", CardData.Element.DARK, 200, null)
+	_screen._refresh_hand()
+	_screen._slots.brew_slot()
+	await _finish_brew()
+	t.check(_screen.deck.discard.has(card), "brewed, it goes to this fight's discard")
+	state.deck.erase(card)
+	await _close()
 
 
 ## A curse is burned in the slot from Mult x2 on and leaves the run.
@@ -331,8 +405,8 @@ func _test_burn() -> void:
 	_screen._on_card_clicked(hex)
 	t.check(view.outcome == "burn" and not view.dimmed and _screen._hint.text.begins_with("Drag it into"), "from x2 it glows")
 	t.check(_screen._slots.slot_card(hex) and _screen._slots.take_back(0) and _screen.hand.has(hex) and state.deck.has(hex), "taken back")
-	for card: CardInstance in cards:
-		_screen._slots.slot_card(card)
+	await _slot_over_turns(cards)
+	_screen._refresh_hand()
 	t.check(_screen._slots.brew_slot(), "brewed with a curse")
 	await _finish_brew()
 	t.check(not state.deck.has(hex) and not _screen.deck.all_cards().has(hex)

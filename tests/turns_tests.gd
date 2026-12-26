@@ -438,6 +438,7 @@ func _test_saved_charge() -> void:
 			for i in 2:
 				if rally_first:
 					sim.add_mana(hero, 100)
+				sim.recipes.load_slot([] as Array[Dictionary]) # A free slot: by hand only one entry a turn goes in.
 				t.check(sim.recipes.slot_skill(hero) if slotted else t.cast_skill(sim, hero), "the ready skill is used")
 				if not rally_first:
 					sim.add_mana(hero, 100)

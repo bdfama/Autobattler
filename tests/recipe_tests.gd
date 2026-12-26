@@ -16,6 +16,9 @@ func _init(p_tests) -> void:
 
 func run() -> void:
 	_test_worth_and_plan()
+	_test_one_per_turn()
+	_test_carried()
+	_test_perfect()
 	_test_brew()
 	_test_miss()
 	_test_move()
@@ -63,9 +66,22 @@ func _card(element: int, amount: int = 100, hits: int = 1) -> CardInstance:
 	return CardInstance.new(data)
 
 
+## Fills places as if they were carried over: only one card per turn goes in by hand.
 func _fill(sim: BattleSim, elements: Array) -> void:
+	var entries := sim.recipes.carried()
 	for element: int in elements:
-		sim.recipes.slot_card(_card(element))
+		entries.append(_entry(_card(element)))
+	sim.recipes.load_slot(entries)
+
+
+func _entry(card: CardInstance) -> Dictionary:
+	return {"name": card.get_display_name(), "element": int(card.data.element), "worth": 0, "art": null, "card": card}
+
+
+func _next_turn(sim: BattleSim) -> void:
+	sim.end_turn()
+	while not sim.planning and not sim.finished:
+		sim.step()
 
 
 func _lost(foes: Array[BattleUnit]) -> Array:
@@ -84,8 +100,6 @@ func _test_worth_and_plan() -> void:
 	_fill(sim, [LIGHT])
 	t.check(sim.recipes.is_full() and sim.recipes.can_change() and sim.recipes.pending().is_empty(), "four cards are no plan yet")
 	t.check(not sim.recipes.can_slot() and not sim.recipes.slot_card(_card(FIRE)), "a full slot takes nothing")
-	t.check(sim.recipes.take_back(3) != null and not sim.recipes.is_full(), "a card comes out of a full slot")
-	_fill(sim, [LIGHT])
 	t.check(not sim.nothing_left_to_do([] as Array[CardInstance]), "a full slot is something to do")
 	t.check(sim.recipes.seal() and sim.command_log[-1]["seal"] and not sim.recipes.seal(), "sealed once")
 	var plan := sim.recipes.pending()
@@ -104,6 +118,66 @@ func _test_worth_and_plan() -> void:
 	var off := _fight(_recipe())
 	var plain: BattleSim = t._spell_sim()
 	t.check(off.recipes.can_slot() and not plain.recipes.can_slot(), "off without use_recipes")
+
+
+func _test_one_per_turn() -> void:
+	var sim := _fight(_recipe())
+	var first := _card(DARK)
+	t.check(sim.recipes.slot_card(first) and sim.recipes.slot_wait() and not sim.recipes.can_slot()
+		and not sim.recipes.slot_card(_card(DARK)) and sim.recipes.slot.size() == 1, "one card per turn")
+	t.check(sim.recipes.can_take_back(0) and sim.recipes.take_back(0) == first and not sim.recipes.slot_wait()
+		and sim.recipes.slot_card(first), "taking it back frees the turn")
+	_next_turn(sim)
+	t.check(not sim.recipes.slot_wait() and not sim.recipes.can_take_back(0) and sim.recipes.take_back(0) == null
+		and sim.recipes.slot.size() == 1, "an older entry is locked in")
+	t.check(sim.recipes.slot_card(_card(LIGHT)) and sim.recipes.move(1, 0) and not sim.recipes.can_take_back(1)
+		and sim.recipes.can_take_back(0), "the next turn takes one more; reordering works, only the new one comes out")
+	sim = _fight(_recipe())
+	_fill(sim, [DARK, DARK, LIGHT])
+	sim.recipes.slot_card(_card(LIGHT))
+	t.check(sim.recipes.brew() and sim.recipes.slot_wait() and not sim.recipes.slot_card(_card(FIRE)), "a brew gives no second one")
+
+
+func _test_carried() -> void:
+	var sim := _fight(_recipe())
+	_fill(sim, [DARK, DARK, LIGHT, LIGHT])
+	_next_turn(sim)
+	t.check(sim.recipes.is_full() and sim.recipes.can_brew() and sim.recipes.pending().is_empty(), "End turn does not brew a full slot")
+	sim.recipes.seal()
+	for foe in sim.living(BattleSim.Team.ENEMY):
+		foe.hp = 0
+	t.step(sim)
+	var kept := sim.recipes.carried()
+	t.check(sim.finished and kept.size() == 4 and not sim.recipes.can_brew() and not sim.recipes.brew()
+		and sim.recipes.slot.size() == 4, "the slot survives the end of the fight")
+	kept[0]["worth"] = 1
+	var card: CardInstance = kept[0]["card"]
+	var lost := {"name": "Gone", "element": WATER, "worth": 77, "art": null, "card": null, "turn": 3}
+	var next := _fight(_recipe())
+	next.recipes.load_slot([kept[0], lost] as Array[Dictionary])
+	var loaded := next.recipes.carried()
+	t.check(loaded[0]["card"] == card and loaded[0]["worth"] == next.recipes.card_worth(card) and loaded[0]["turn"] == 0
+		and loaded[1]["worth"] == 77 and loaded[1]["turn"] == 0, "load_slot: carried over, worth of a card worked out again")
+	t.check(kept[0]["worth"] == 1 and sim.recipes.slot[0]["worth"] != 1 and lost["turn"] == 3, "copies, not the same entries")
+	t.check(not next.recipes.can_take_back(0) and next.recipes.can_slot(), "locked, and the turn is free")
+
+
+## PERFECT: the right order and a Mult of `recipe_perfect_mult` (with the recipe's own).
+func _test_perfect() -> void:
+	var rules: GameRules = t.lib.rules
+	var right := [DARK, DARK, LIGHT, LIGHT]
+	var needed := rules.recipe_perfect_mult - rules.recipe_mult
+	for row: Array in [[right, needed, true], [right, needed - 0.5, false], [[LIGHT, LIGHT, DARK, DARK], needed, false]]:
+		var sim := _fight(_recipe(0.001))
+		sim.mult.add(row[1] - sim.mult.value(), &"cards")
+		_fill(sim, row[0])
+		sim.recipes.seal()
+		var plan := sim.recipes.pending()
+		sim.take_events()
+		sim.recipes.brew()
+		var events := sim.take_events()
+		t.check(plan["perfect"] == row[2] and events[0]["perfect"] == row[2]
+			and t._events_of(events, "perfect").size() == int(row[2]), "perfect %s at Mult %s: %s" % [row[0], plan["mult"], row[2]])
 
 
 func _test_brew() -> void:
@@ -254,10 +328,14 @@ func _test_end_and_bot() -> void:
 	for foe in sim.living(BattleSim.Team.ENEMY):
 		foe.hp = 1
 	_fill(sim, [DARK, DARK, LIGHT, LIGHT])
+	sim.mult.add(BattleBot.DETONATE_FROM, &"cards")
 	BattleBot.play_skills(sim)
 	t.check(sim.finished and sim.winner == "player", "the bot brews and a brew can end the fight")
 	sim = _fight(_recipe())
 	_fill(sim, [LIGHT, DARK, LIGHT, DARK])
+	BattleBot.play_skills(sim)
+	t.check(sim.recipes.slot.size() == 4, "the bot waits for a high Mult")
+	sim.mult.add(BattleBot.DETONATE_FROM, &"cards")
 	sim.take_events()
 	BattleBot.play_skills(sim)
 	var brewed := t._events_of(sim.take_events(), "recipe") as Array
@@ -269,8 +347,7 @@ func _test_end_and_bot() -> void:
 	var dark := _card(DARK)
 	var hand: Array[CardInstance] = [fire, light, dark]
 	t.check(BattleBot.pick_slot(sim, hand) == dark, "the bot starts with the best order")
-	sim.recipes.slot_card(dark)
-	sim.recipes.slot_card(dark)
+	sim.recipes.load_slot([_entry(dark), _entry(dark)] as Array[Dictionary])
 	t.check(BattleBot.pick_slot(sim, hand) == light, "the bot keeps the recipe possible")
 	t.check(BattleBot.pick_slot(sim, [fire] as Array[CardInstance]) == fire, "else any card")
 
@@ -365,11 +442,21 @@ func _test_curses() -> void:
 	t.check(sim.take_events()[0]["burned"] == 1, "the event too")
 	sim = _fight(_recipe())
 	sim.mult.add(5.0, &"cards")
-	var cards: Array[CardInstance] = [_curse(), _card(DARK), _card(LIGHT), _card(LIGHT)]
+	_fill(sim, [DARK, LIGHT, LIGHT])
+	var kept: Array = sim.recipes.carried().map(func(e: Dictionary) -> CardInstance: return e["card"])
+	var cards: Array[CardInstance] = [_curse()]
 	var deck := FightDeck.new(t.lib.rules, cards, 4, 0, sim.rng)
 	deck.new_hand()
 	BattleBot.play_turn(sim, deck)
-	t.check(deck.all_cards().size() == 3 and not deck.all_cards().has(cards[0]), "a burned curse leaves the deck")
+	t.check(sim.recipes.slot.is_empty() and not deck.all_cards().has(cards[0]), "a burned curse leaves the deck")
+	t.check(kept.all(func(c: CardInstance) -> bool: return deck.discard.has(c) or deck.hand.has(c) or deck.draw_pile.has(c)),
+		"the brewed cards are put away")
+	sim = _fight(_recipe())
+	cards = [_card(DARK), _card(LIGHT)]
+	deck = FightDeck.new(t.lib.rules, cards, 4, 0, sim.rng)
+	deck.new_hand()
+	BattleBot.play_turn(sim, deck)
+	t.check(sim.recipes.slot.size() == 1 and deck.all_cards().size() == 1, "a slotted card is out of the deck until the brew")
 
 
 func _test_matches_and_hints() -> void:

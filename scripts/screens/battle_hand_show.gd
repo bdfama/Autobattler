@@ -155,7 +155,7 @@ func _update_hint() -> void:
 			screen._hint.text = _short_hint(hovered.instance)
 		elif hovered != null and hovered.unit != null:
 			screen._hint.text = "This skill goes off after End turn."
-		elif screen._slots._slot_open():
+		elif screen._slots._slot_changeable():
 			screen._hint.text = "Click or drag a card to play it. Right click: read it large."
 		else:
 			screen._hint.text = "Drag a card onto the field, then End turn."
@@ -218,6 +218,8 @@ func _refuse_drag(card: CardInstance, at: Vector2) -> void:
 	if screen._slot != null and screen._slot.get_global_rect().has_point(at):
 		if screen.sim.slot_refusal(card) != "":
 			_refuse(screen._hand_view.card_of(card), card.data.display_name, screen.sim.slot_refusal(card))
+		elif screen.sim.recipes.slot_wait():
+			_refuse(screen._hand_view.card_of(card), card.data.display_name, "1 card per turn in the slot")
 	elif _refusal(card) != "":
 		_refuse(screen._hand_view.card_of(card), card.data.display_name, _refusal(card))
 

@@ -2,11 +2,11 @@ class_name RecipeSlot
 extends Control
 ## The recipe slot of the fight screen (338x170): four cells, the wheel at this Mult and the
 ## known recipes that still fit; a full slot has the "Brew" button. Filled places can be dragged
-## to reorder, or out of the slot. The screen calls setup() and then refresh(open) after every
+## to reorder; only the card of this turn can be dragged out or clicked back. The screen calls setup() and then refresh(open) after every
 ## change; `takes(point)` says whether a dropped card may go in.
 
 signal clicked
-## A filled place with a card was clicked or dragged out: give it back.
+## The card of this turn was clicked or dragged out: give it back.
 signal take_requested(index: int)
 ## A filled place was dragged onto another one.
 signal move_requested(from: int, to: int)
@@ -47,6 +47,7 @@ func setup(rules: RecipeRules, book: RecipeBook) -> RecipeSlot:
 	custom_minimum_size = SIZE
 	size = SIZE
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	tooltip_text = "One card or skill per turn. It stays until you brew, also after the fight."
 	_content = Control.new()
 	_content.name = "Content"
 	_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -74,7 +75,8 @@ func _make_brew_button() -> Button:
 	button.size = BREW_AT.size
 	button.focus_mode = Control.FOCUS_NONE # Space and Enter end the turn.
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	button.tooltip_text = "Make your super skill. The order counts."
+	button.tooltip_text = "Make your super skill. The order counts.\nRight order at Mult %s or more is PERFECT." \
+			% RecipeKit.factor_text(CardDB.rules.recipe_perfect_mult)
 	# The word is a label: a text of its own would make the button higher than the room there is.
 	var word := RecipeKit.text_label("Brew", 20, UiKit.OUTLINE, UiKit.title_font())
 	word.name = "Word"
@@ -144,7 +146,7 @@ func _input(event: InputEvent) -> void:
 	var from := _held
 	var dragged := _ghost != null
 	cancel_drag()
-	var gives_back: bool = _rules.slot[from]["card"] != null
+	var gives_back := _rules.can_take_back(from)
 	if not dragged:
 		if gives_back and cell_at(point) == from:
 			take_requested.emit(from)
@@ -174,7 +176,7 @@ func refresh(open: bool) -> void:
 	_open = open
 	if not open:
 		cancel_drag()
-	_brew_button.visible = open and _rules.is_full()
+	_brew_button.visible = open and _rules.can_brew()
 	for child in _content.get_children():
 		_content.remove_child(child)
 		child.queue_free()
@@ -185,7 +187,7 @@ func refresh(open: bool) -> void:
 	var fitting := _fitting(have)
 	var best: RecipeData = fitting[0] if not have.is_empty() and not fitting.is_empty() else null
 	var right := best.right_count(have) if best != null else 0
-	var heading := RecipeKit.text_label("Recipe slot, free", 22, UiKit.GOLD, UiKit.title_font())
+	var heading := RecipeKit.text_label("Recipe", 22, UiKit.GOLD, UiKit.title_font())
 	heading.name = "Heading"
 	heading.position = Vector2(13, 7)
 	_content.add_child(heading)
@@ -199,7 +201,12 @@ func refresh(open: bool) -> void:
 	range_label.size = Vector2(SIZE.x - 173, 18)
 	range_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_content.add_child(range_label)
-	var how := RecipeKit.text_label("Drag to reorder." if _open and have.size() >= 2 else "Drag a card here.", 14, UiKit.INK if _open else UiKit.MUTED)
+	var words := "1 card per turn"
+	if have.size() == RecipeRules.SIZE:
+		words = "Ready: brew it when you like"
+	elif _rules.slot_wait():
+		words = "Next card: next turn"
+	var how := RecipeKit.text_label(words, 14, UiKit.INK if _open else UiKit.MUTED)
 	how.name = "How"
 	how.position = Vector2(13, 36)
 	_content.add_child(how)
@@ -311,14 +318,14 @@ func _add_cell(index: int, best: RecipeData, right: int, filled: int) -> void:
 		var mark := RecipeKit.icon(entry["element"], side)
 		mark.position = CELL - Vector2(side + 2, side + 2) if art != null else (CELL - Vector2(side, side)) / 2.0
 		cell.add_child(mark)
-		var back: bool = entry["card"] != null
-		var face: Dictionary = FightCards.card_face(entry["card"]) if back else skill_faces.get(entry["name"], {})
+		var face: Dictionary = FightCards.card_face(entry["card"]) if entry["card"] != null \
+				else skill_faces.get(entry["name"], {})
 		cell.gui_input.connect(func(event: InputEvent) -> void:
 			if not face.is_empty() and CardZoom.wants(event):
 				cell.accept_event()
 				CardZoom.open_face(self, face))
-		cell.tooltip_text = "%s\n%s" % [entry["name"], "Click to take it back. Drag to reorder." if back
-				else "A hero skill stays in. Drag to reorder."]
+		cell.tooltip_text = "%s\n%s" % [entry["name"], "Put in this turn: click to take it back.\nDrag to reorder."
+				if _rules.can_take_back(index) else "Stays until you brew, also after the fight.\nDrag to reorder."]
 		cell.mouse_filter = Control.MOUSE_FILTER_STOP
 		cell.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		cell.gui_input.connect(func(event: InputEvent) -> void:
