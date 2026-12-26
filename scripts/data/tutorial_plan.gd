@@ -46,12 +46,12 @@ const MERGED_PASSIVES: Array[StringName] = [&"thick_bark", &"rising_tide"]
 ## The order the draw pile is in, per node: these first, every other card after them.
 const DRAW_ORDER: Array[Array] = [
 	[&"fire_strike", &"water_strike", &"fire_strike", &"tidal_guard", &"strike",
-		&"war_cry", &"water_strike", &"tidal_surge", &"fireball", &"strike",
-		&"berserk", &"plasma_bolt", &"tidal_surge", &"strike", &"strike"],
+		&"war_cry", &"water_strike", &"tidal_surge", &"fireball", &"war_cry",
+		&"berserk", &"plasma_bolt", &"tidal_surge", &"tidal_surge", &"fireball"],
 	[&"fire_strike", &"water_strike", &"fire_strike", &"water_strike", &"strike",
 		&"war_cry", &"tidal_guard", &"fireball", &"tidal_surge", &"berserk",
-		&"tidal_wave", &"inferno", &"plasma_bolt", &"tidal_surge", &"dewdrop_mend", &"strike", &"strike", &"strike"],
+		&"tidal_wave", &"inferno", &"plasma_bolt", &"tidal_surge", &"dewdrop_mend", &"war_cry", &"tidal_surge", &"fireball"],
 	[&"fire_strike", &"water_strike", &"fire_strike", &"tidal_guard", &"strike",
 		&"war_cry", &"water_strike", &"fireball", &"tidal_surge", &"berserk",
-		&"tidal_wave", &"inferno", &"plasma_bolt", &"tidal_surge", &"dewdrop_mend", &"strike", &"strike", &"strike"],
+		&"tidal_wave", &"inferno", &"plasma_bolt", &"tidal_surge", &"dewdrop_mend", &"war_cry", &"tidal_surge", &"fireball"],
 ]

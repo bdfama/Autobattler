@@ -27,7 +27,7 @@ const LATE_CONTENT_FLOOR := 2
 		CardData.Rarity.EPIC]
 
 @export_group("Cards")
-@export var max_spell_copies: int = 3
+@export var max_spell_copies: int = 2
 @export var base_hand_size: int = 5
 ## You never hold more cards than this; extra draws stay in the deck. Perks and relics can raise it (RunHand).
 @export var max_hand_size: int = 5
