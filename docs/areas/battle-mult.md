@@ -2,7 +2,7 @@
 
 ## Mult (`TeamMult` = `sim.mult`; numbers `rules` group "Mult")
 - All damage of your side to enemies is multiplied once, in `deal_damage` / `lose_hp` (also uncredited Burn/Thorns). Not: healing, block, `NO_MULT_CAUSES` (Execute, Ember, Giant Slayer), damage by the target's max HP (`lose_hp(..., false)`).
-- Everything derived from a hit (lifesteal, reflect, relic `after_hit`/`after_dot`) gets the amounts before the Mult, so it is never multiplied twice. New damage hooks must keep that.
+- Everything derived from a hit (lifesteal, reflect, relic `after_hit`) gets the amounts before the Mult, so it is never multiplied twice. New damage hooks must keep that.
 - One running value from x1: cards add their gain. A break or a Detonate sets it back to 1 and raises `mult.combo`. `rows()` = {id, op "add"/"times", amount, count} since then. Reactions, crits and kills add nothing.
 - Card types (`CardData.combo_type`; hero skills by slot: `HeroSkill.combo_type`; fusion skills and abilities are Chain). **Chain**: `fits()` = first card, same element, `OPPOSITES` pair, an open Bridge; gains `mult_same` (first card too), `mult_opposite`, `mult_bridge` (over a Bridge). **Bridge**: never breaks, gains `mult_bridge_card` (0 when muted; the most with Halo Bridge), sets `bridged` until the next Chain card. **Detonate**: never breaks, `hit_value()` = Mult x `detonate_factor()` while it resolves, then `end_detonate()` sets the Mult back to 1. In content: buffs and shields are Bridges, the heaviest hits are Detonates.
 - Pair skills (`link_of`, `_cast_pair`, cast by You at level `_pair_level()`, no marks; `card_order.gd`): a break casts the `combos` entry of the two elements, a Bridge the `data/bridges` entry (12, help for your side; opposites have none). Event `skill` with `kind` break / bridge.
@@ -21,7 +21,7 @@
 - Mirror Moon: a caster asks `begin_mirror()` only for a skill that harms your side and ends with `end_mirror()`. In between `deal_damage`, `lose_hp`, `stun`, `add_status`, `add_mod`, `drain_mana` and `corrupt` ask `mirrors()`; something new an enemy skill can do to your side must too (or `stops_skill()`).
 - Measure the meter with `python3 tests/balance/meter.py` (~40 s).
 
-## Secret recipes (`RecipeRules` = `sim.recipes`, off until `use_recipes`; spec `docs/handoff/recipes.md`)
+## Secret recipes (`RecipeRules` = `sim.recipes`, off until `use_recipes`; data `data/recipes`)
 - The recipe is a special built up over the run (Davy, 26 Dec). `slot_card` / `slot_skill` fill 4 places, at most one entry per turn (also after a brew; `slot_wait()`). Entries hold "turn" (0 = carried over).
 - While `can_change()` (planning, no plan) `move(from, to)` always works; `take_back` only for the card of this turn (`can_take_back`), which frees the turn. Older entries are locked in.
 - A full slot waits: End turn does not brew. `can_brew()` = full, `can_change()` and no slot refusal (Closed Book). `seal()` fixes `pending()` (only rng: the wheel part); `brew()` seals first and carries it out.
@@ -34,4 +34,5 @@
 - A recipe hits through `deal_damage` with the pre-Mult amount and `_mult_override` (Mult + `recipe_mult`), element = most common of its order, `_no_marks`; then `mult.end_brew(next_mult)`, then help for your side, `charge_heroes` last.
 - Right elements in the wrong order: `recipe_wrong_order` of the damage (`plan["order"]`), effects stay. Everything else is a miss (`recipe_miss_share`, event id "").
 - No levels or upgrade pages: every recipe has one fixed strength, its `power` times `RecipeRules.STRENGTH` (2.0); every recipe heals You `YOU_HEAL` of your max HP.
+- A recipe is always a Detonate: what the four cards are worth together x the Detonate factor x the Mult (+ `recipe_mult`) x a wheel that never goes below x1 (`recipe_wheels`, by Mult), x its `power`; then the Mult and the combo start over. A `RecipeData` with `dummy` borrows the picture and effects of its `combo`.
 - A miss hits the enemy with most HP and keeps Mult and combo. Events `recipe`; source kind `recipe`. The bot brews in `BattleBot.play_skills` only from `DETONATE_FROM` Mult on or when a boss wants a Detonate; `pick_slot` chooses one card per turn, which goes to the discard after the brew.
