@@ -7,7 +7,7 @@
 
 [sub_resource type="Resource" id="E0"]
 script = ExtResource("x0")
-amount = 25
+amount = 32
 hits = 1
 per_level = 11
 target = 0

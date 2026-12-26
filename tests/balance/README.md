@@ -179,3 +179,8 @@ Davy lets several AI models test the balance. They get one spreadsheet and `docs
   spells 13 -> 17; mean 31 -> 43. Change: `enemy_attack_per_act` and `enemy_hp_per_act` of the Warrior. Attack moves the result far more than HP.
   The bot plays drawn cards and energy at once and guards You with one-target cards, Weak, Blind and Stun. Best turn of 38 decks (100 tries each): at most 32k,
   but for one Voltstrider deck with 57k (Comet in a turn of 12 cards). To do: measure again with the fight fixes and the healing recipes.
+- 2026-12-26, end of round 4: 23 more cards, relics and recipes, healing recipes, fight fixes, buy back once (96 runs, seeds from 145000, good bot, before -> after): water 71 -> 68%,
+  earth 59 -> 67, fire 29 -> 32, burn 39 -> 51, dark 56 -> 54, light 43 -> 41, lightning 59 -> 67, duo 43 -> 51, mixed 31 -> 38, heroes 47 -> 48, gold 34 -> 33, merge 46 -> 55,
+  spells 22 -> 14; mean 45 -> 48. Change: about 25% more damage on Fireball, Plasma Bolt, Magma Eruption, Cinder Slash and Ember Mortar; enemy HP in world 2 0.86 -> 0.80.
+  The style `fire` picks only Common and Uncommon cards, which have no protection for David. Best turn of the Fire decks stays at 32k.
+  Tried without effect: Scorch Mark Shield 21 -> 30; enemy attack 5% lower. To do: measure again with the boss passives and new Legendaries.

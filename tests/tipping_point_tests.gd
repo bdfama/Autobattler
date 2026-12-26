@@ -98,7 +98,7 @@ func _test_burn() -> void:
 
 func _test_card() -> void:
 	var text := _card().data.effects[0].describe(0)
-	t.check(text.begins_with("Double the highest number") and text.ends_with("Burn stops at 50"), text)
+	t.check(text.begins_with("Double the highest number") and text.contains("Burn (max 50)"), text)
 
 
 func _next_turn(sim: BattleSim) -> Array[Dictionary]:

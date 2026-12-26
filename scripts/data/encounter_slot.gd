@@ -6,3 +6,6 @@ extends Resource
 @export var unit: UnitData
 @export_range(1, 4) var level: int = 1
 @export var cell: Vector2i = Vector2i(3, 3)
+## An Elite: the enemy that leads an Epic, also when it stands beside another Elite or a boss (Eternal).
+## Only set on composed encounters (EncounterData.parts); elsewhere the first enemy of an Epic is it.
+@export var elite: bool = false

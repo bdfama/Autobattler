@@ -182,9 +182,12 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 					screen._tokens[event["unit"]].pop_note(BoardLayout.spot_name(spot), BoardCell.PAD_COLORS[spot])
 			"boss_rule":
 				if screen._tokens.has(event["unit"]):
-					screen._tokens[event["unit"]].pop_note(BossRulePanel.note_of(event), UiKit.GOLD)
+					screen._tokens[event["unit"]].pop_note(BossRulePanel.note_of(event),
+						TippingPreview.HELPS if event["step"] == &"grow" else UiKit.GOLD)
 					if with_shots:
 						screen._boss_fx.rule(event)
+			"tipping_point":
+				TippingPreview.play(screen, event)
 			"ultimate":
 				screen._write("[color=#ffd36b]You unleash [b]%s[/b]![/color]" % event["name"])
 			"undying":

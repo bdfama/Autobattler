@@ -26,6 +26,11 @@ enum Kind { NORMAL, ELITE, BOSS }
 @export var gold_min: int = 15
 @export var gold_max: int = 25
 
+## Composed in code for Eternal (EternalSquad): the encounters it was made of, a boss first; empty = a data file.
+var parts: Array[EncounterData] = []
+## Composed: the company of the Elites came along.
+var with_mobs: bool = false
+
 
 ## The element most enemies have. Shown on the map.
 func main_element() -> CardData.Element:

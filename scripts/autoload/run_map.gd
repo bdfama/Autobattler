@@ -35,19 +35,27 @@ static func generate_map(run: Node) -> void:
 			node.type = MapNode.Type.BOSS
 		elif f == run.rules.map_floors - 2:
 			node.type = MapNode.Type.ELITE
+		if run.is_eternal():
+			node.type = EternalPattern.node_type(run.rules, EternalPattern.block(run), f)
 		if f < run.rules.map_floors - 1:
 			node.next.append(f + 1)
 		run.map.append(node)
 	for node in run.map:
-		node.encounter = pick_encounter(run, node.type, run.floor_offset + node.floor_index + 1)
+		if run.is_eternal():
+			EternalPattern.fill(run, node)
+		else:
+			node.encounter = pick_encounter(run, node.type, run.floor_offset + node.floor_index + 1)
 	place_boss(run)
 	for node in run.map:
 		add_opening(run, node, run.rng)
 
 
 ## Round 1 of a node's fight: none at place 1; normal enemies (hunters too) before the Epic and
-## before the boss of world 1; an Epic with another trick before later bosses.
+## before the boss of world 1; an Epic with another trick before later bosses. Eternal: EternalPattern.
 static func add_opening(run: Node, node: MapNode, dice: RandomNumberGenerator) -> void:
+	if run.is_eternal():
+		EternalPattern.add_opening(run, node, dice)
+		return
 	var floor_no: int = run.floor_offset + node.floor_index + 1
 	if node.type == MapNode.Type.ELITE or (node.type == MapNode.Type.BOSS and run.act == 1):
 		node.opening = pick_encounter(run, MapNode.Type.FIGHT, floor_no, dice, true)
@@ -60,11 +68,14 @@ static func add_opening(run: Node, node: MapNode, dice: RandomNumberGenerator) -
 
 
 ## Openings for the unfought nodes of a save from before they existed, from the seed (not `rng`).
-## `fighting`: the fight of the current node is still to be played.
+## `fighting`: the fight of the current node is still to be played. Unfought Eternal nodes of the
+## old shape get the pattern.
 static func ensure_openings(run: Node, fighting: bool) -> void:
 	if run.pending_next_act:
 		return
 	var from: int = run.current_node if fighting else run.current_node + 1
+	if run.is_eternal():
+		EternalPattern.convert_old(run, from)
 	for node in run.map:
 		if node.index >= from and node.opening == null:
 			var dice := RandomNumberGenerator.new()
@@ -133,10 +144,10 @@ static func boss_encounter(run: Node) -> EncounterData:
 ## A normal or elite fight does not come back in a run while an unused fitting one is left. A normal
 ## fight fits its place in the world (EncounterData.fight), comes from the latest world there is one
 ## for, and differs in main element from the other one when possible. An Epic brings a trick not met
-## yet while there is one. An `opening` (round 1) skips the gentle and element limits of a normal
+## yet while there is one. No Elite shares its lead unit or trick with one in `beside`. An `opening` (round 1) skips the gentle and element limits of a normal
 ## fight and, when possible, brings another trick than `other_trick`. `dice` null = run.rng.
 static func pick_encounter(run: Node, type: MapNode.Type, floor_no: int, dice: RandomNumberGenerator = null,
-		opening: bool = false, other_trick: TrickData = null) -> EncounterData:
+		opening: bool = false, other_trick: TrickData = null, beside: Array[EncounterData] = []) -> EncounterData:
 	if dice == null:
 		dice = run.rng
 	var kind := EncounterData.Kind.NORMAL
@@ -155,6 +166,8 @@ static func pick_encounter(run: Node, type: MapNode.Type, floor_no: int, dice: R
 		if run.act == 1 and not opening:
 			narrow(options, func(e: EncounterData) -> bool: return e.fight <= 1)
 	elif kind == EncounterData.Kind.ELITE:
+		if not beside.is_empty():
+			narrow(options, leads_unlike.bind(beside))
 		HealerSpots.narrow(run, options, 0 if opening else 1, dice)
 		if other_trick != null:
 			narrow(options, func(e: EncounterData) -> bool: return e.trick != null and e.trick.id != other_trick.id)
@@ -175,6 +188,15 @@ static func pick_encounter(run: Node, type: MapNode.Type, floor_no: int, dice: R
 	if picked.trick != null and not run.used_tricks.has(picked.trick.id):
 		run.used_tricks.append(picked.trick.id)
 	return picked
+
+
+## An Elite whose lead unit and trick none of `others` has.
+static func leads_unlike(elite: EncounterData, others: Array[EncounterData]) -> bool:
+	for other in others:
+		if elite.enemies[0].unit == other.enemies[0].unit \
+				or (elite.trick != null and other.trick != null and elite.trick.id == other.trick.id):
+			return false
+	return true
 
 
 ## Keeps the options that pass, unless none does.
@@ -281,7 +303,8 @@ static func swap_boss(run: Node) -> bool:
 		run.boss_ids[run.act - 1] = new_id
 	for node in run.map:
 		if node.type == MapNode.Type.BOSS:
-			node.encounter = CardDB.final_boss_encounter(new_id)
+			var boss := CardDB.final_boss_encounter(new_id)
+			node.encounter = EternalPattern.with_boss(node.encounter, boss) if run.is_eternal() else boss
 	roll_bans(run)
 	run.changed.emit()
 	return true
@@ -432,7 +455,10 @@ static func is_line(run: Node) -> bool:
 		var next: Array[int] = []
 		if i < run.map.size() - 1:
 			next.append(i + 1)
-		if run.map[i].floor_index != i or run.map[i].type != type or run.map[i].next != next:
+		# An Eternal map of an old save keeps the types of the nodes already fought.
+		var fits: bool = run.map[i].type == type \
+				or (run.is_eternal() and run.map[i].type == EternalPattern.node_type(run.rules, EternalPattern.block(run), i))
+		if run.map[i].floor_index != i or not fits or run.map[i].next != next:
 			return false
 	return true
 

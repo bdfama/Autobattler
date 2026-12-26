@@ -17,5 +17,5 @@ func has_target() -> bool:
 
 
 func describe(_level: int) -> String:
-	return "Double the highest number on the field: Burn, Thorns, Regen, Shield or Strength, on whoever has it." \
-		+ " Even if it is theirs. Burn stops at %d" % BattleUnit.BURN_DOUBLE_CAP
+	return "Double the highest number on the field: Burn (max %d), Thorns, Regen, Shield or Strength." % BattleUnit.BURN_DOUBLE_CAP \
+		+ " Even if it is theirs"

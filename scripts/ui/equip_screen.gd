@@ -160,10 +160,10 @@ func _build_actions() -> void:
 
 ## Who you fight, and the rule of a boss. `opening`: round 1 of a fight in two rounds.
 func show_foes(encounter: EncounterData, act: int, opening: EncounterData = null) -> void:
-	_foes.text = "%s: %s" % [encounter.display_name, encounter.describe()]
+	_foes.text = "%s: %s" % [WorldInfo.place_title(encounter), WorldInfo.enemies_text(encounter)]
 	_foes.tooltip_text = ""
 	if opening != null:
-		_foes.text = "Round 1: %s · Round 2: %s" % [opening.display_name, encounter.display_name]
+		_foes.text = "Round 1: %s · Round 2: %s" % [WorldInfo.place_title(opening), WorldInfo.place_title(encounter)]
 		_foes.tooltip_text = RoundPeek.both(opening, encounter)
 		_foes.mouse_filter = Control.MOUSE_FILTER_PASS
 	UiKit.fit_label(_foes, _foes.size.x, 11)

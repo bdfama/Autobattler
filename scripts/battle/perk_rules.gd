@@ -149,7 +149,7 @@ func after_attack(sim: BattleSim, unit: BattleUnit, foe: BattleUnit, strength: i
 		sim.drain_mana(foe, stolen)
 		sim.add_mana(unit, stolen)
 	if _has(unit, &"giant_slayer") and foe.is_alive() and not sim.finished \
-			and (foe.is_boss or sim._encounter_kind == EncounterData.Kind.ELITE):
+			and (foe.is_boss or foe.is_elite or sim._encounter_kind == EncounterData.Kind.ELITE):
 		_fire(sim, unit, &"giant_slayer")
 		var previous := sim._source
 		sim._source = _source(unit, &"giant_slayer")

@@ -4,8 +4,10 @@ extends BossAct
 ## the boss rule (`kind` = the step of the "boss_rule" event).
 
 const LENGTHS: Dictionary[StringName, float] = {&"first_champion": 0.34, &"worldeater": 0.5, &"hollow_queen": 0.45,
-	&"moth_empress": 0.2, &"bite": 0.68, &"choke": 0.65, &"hand_open": 0.65, &"hand_close": 0.65, &"strike": 0.5, &"dizzy": 0.68}
+	&"moth_empress": 0.2, &"bite": 0.68, &"choke": 0.65, &"hand_open": 0.65, &"hand_close": 0.65, &"strike": 0.5, &"dizzy": 0.68,
+	&"grow": 0.6}
 const RED := Color("ff3b3b")
+const GREEN := Color("6fe08a")
 
 var kind: StringName
 var at: Vector2 ## Middle of the target (basic) or the boss (rule).
@@ -106,6 +108,13 @@ func draw(layer: StringName, c: CanvasItem) -> void:
 						BossFx.block(c, at + way * u * 96.0, side * 0.45, Color(1, 1, 1))
 			elif layer == &"glow":
 				BossFx.glow(c, at, 150.0, Color(RED, 0.8 * left))
+		&"grow":
+			if layer == &"glow":
+				var pulse := sin(part(0.0, end) * PI)
+				BossFx.glow(c, at, 50.0 + 50.0 * pulse, Color(GREEN, 0.7 * pulse))
+				for i in 8:
+					var spot := at + Vector2((i - 3.5) * 14.0, 30.0 - 80.0 * part(0.0, end) - 18.0 * BossFx.pick(i, 1))
+					BossFx.block(c, spot, 6.0, Color(GREEN.lightened(0.3), left))
 		&"dizzy":
 			if layer == &"glow":
 				for i in 24:

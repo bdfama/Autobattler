@@ -142,13 +142,16 @@ func ensure_summons(sim: BattleSim) -> FusionRules:
 	return sim.fusion_rules
 
 
-## The leader of an Epic, or in an Epic without one by name its toughest enemies.
+## An Elite, the leader of an Epic, or in an Epic without either its toughest enemies.
 func _is_big(sim: BattleSim, unit: BattleUnit) -> bool:
+	if unit.is_elite:
+		return true
 	if sim._encounter_kind == EncounterData.Kind.NORMAL:
 		return false
 	if unit == sim.leader:
 		return true
-	if sim._encounter_kind != EncounterData.Kind.ELITE or sim.trick_rules != null or sim.gold_rules._champion != null:
+	if sim._encounter_kind != EncounterData.Kind.ELITE or sim.trick_rules != null or sim.gold_rules._champion != null \
+			or sim.units.any(func(u: BattleUnit) -> bool: return u.is_elite):
 		return false
 	return not sim.units.any(func(u: BattleUnit) -> bool:
 		return u.team == BattleSim.Team.ENEMY and not u.summoned and u.data.max_hp > unit.data.max_hp)

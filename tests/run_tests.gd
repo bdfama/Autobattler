@@ -228,8 +228,11 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/tipping_point_tests.gd").new(self).run() # tipping_point: Tipping Point, the growing Moth Empress
 	if _mine(): preload("res://tests/legend_tests.gd").new(self).run() # legends: Stolen Hour, Déjà Vu, Prism Night, Army of the Fallen, Reckoning, Shared Fate
 	if _mine(): preload("res://tests/passive_tests.gd").new(self).run() # passives: passives of enemies
+	if _mine(): await load("res://tests/tipping_ui_tests.gd").new(self).run() # tipping_point_ui: the preview, her gains
 	if _mine(): preload("res://tests/round_tests.gd").new(self).run() # rounds
 	if _mine(): preload("res://tests/round_run_tests.gd").new(self).run() # round_run
+	if _mine(): load("res://tests/eternal_run_tests.gd").new(self).run() # eternal_run
+	if _mine(): preload("res://tests/eternal_fight_tests.gd").new(self).run() # eternal_fight
 	if _mine(): preload("res://tests/content_json_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/fx_list_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/recipe_run_tests.gd").new(self).run()
@@ -680,8 +683,8 @@ func _test_notes() -> void:
 
 
 func _test_descriptions() -> void:
-	check(card("fireball").build_description(1) == "Deal 20 damage to enemies in the circle.", "fireball text: " + card("fireball").build_description(1))
-	check(card("fireball").build_description(2) == "Deal 29 damage to enemies in the circle. Bonus: marks react +6 damage.", "fireball Lv2 text")
+	check(card("fireball").build_description(1) == "Deal 25 damage to enemies in the circle.", "fireball text: " + card("fireball").build_description(1))
+	check(card("fireball").build_description(2) == "Deal 34 damage to enemies in the circle. Bonus: marks react +6 damage.", "fireball Lv2 text")
 	check(_plain_gear(4, 0).build_description(2) == "+8 attack", "passive skill Lv2 text")
 	check(card("healing_potion").build_description(1).contains("DAVID heals 10"), "potion says who it heals")
 
@@ -1318,7 +1321,7 @@ func _test_spells_and_relics() -> void:
 	for u in sim.units:
 		_clear_defenses(u)
 	sim.play_spell(fireball, null, Vector2(slime.cell))
-	check(slime.hp == slime.max_hp - 20, "fireball hits a slime for 20")
+	check(slime.hp == slime.max_hp - 25, "fireball hits a slime for 25")
 	var relics: Array[RelicData] = [lib.relics[&"phoenix_feather"]]
 	var fire_sim := _sim([], "golem_pair", 1, relics)
 	fire_sim.start()
@@ -1331,7 +1334,7 @@ func _test_spells_and_relics() -> void:
 	var lost := 0
 	for u in fire_sim.units:
 		lost += u.max_hp - u.hp
-	check(lost == 20, "phoenix feather adds no damage: %d" % lost)
+	check(lost == 25, "phoenix feather adds no damage: %d" % lost)
 	check(fire_sim.units.any(func(u: BattleUnit) -> bool: return u.get_status(BattleUnit.Status.BURN) == 2), "phoenix feather gives Burn")
 	var guard_relic: Array[RelicData] = [lib.relics[&"bulwark_banner"]]
 	var banner := _sim([_hero("tide_guardian", Vector2i(3, 5))], "slimes", 1, guard_relic)
