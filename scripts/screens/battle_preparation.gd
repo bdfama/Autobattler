@@ -293,6 +293,8 @@ func _show_prep_board() -> void:
 				token.set_weak_to(Matchup.weak_to(look, unit))
 				if look.trick_rules != null and look.trick_rules.leader == unit:
 					token.set_title(look.trick_rules.data.display_name)
+				elif unit.is_elite:
+					token.set_title("Elite")
 		token.clicked.connect(screen._look._show_waiting_enemy.bind(token))
 	screen._matchup.reset()
 

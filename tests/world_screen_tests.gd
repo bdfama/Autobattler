@@ -20,6 +20,8 @@ func run() -> void:
 	bus.screen_requested.connect(heard)
 	await _test_cards()
 	await _test_run_bar()
+	await _test_eternal_elites()
+	await _test_switched_off()
 	await _test_heal()
 	await _test_merge_room()
 	bus.screen_requested.disconnect(heard)
@@ -122,6 +124,64 @@ func _test_run_bar() -> void:
 	await t.process_frame
 	t.check(line != null and line.get_global_rect().end.y <= 100.0, "the unlock line stays above the cards: %s" % [line.get_global_rect()])
 	await _close(screen)
+
+
+## A map of an Eternal block, `done` fights of it won.
+func _eternal(block: int, done: int) -> void:
+	_start()
+	state.act = state.rules.worlds_per_run + block
+	state.floor_offset = (state.act - 1) * state.rules.map_floors
+	state._generate_map()
+	for i in done:
+		state.current_node = i
+		state.visited.append(i)
+
+
+func _test_eternal_elites() -> void:
+	for block: int in [1, 2]:
+		_eternal(block, block)
+		var screen := await _open()
+		for _i in 2:
+			await t.process_frame
+		for i in 3:
+			var card: DestinationCard = screen.get_node("Card_%d" % i)
+			var column: Control = card.get_node("Column")
+			t.check(column.get_combined_minimum_size().y <= card.room(), "Eternal %d card %d: the text fits (%s)" % [block, i, column.get_combined_minimum_size()])
+			var node: MapNode = state.map[i]
+			var lines := card.find_child("Enemies", true, false) as Label
+			if WorldInfo.elite_count(node.encounter) > 0:
+				t.check(lines.visible and "Elite" in lines.text, "Eternal %d card %d names its Elites: %s" % [block, i, lines.text])
+			if node.opening != null:
+				t.check("Round 1: " in lines.text and "Round 2: " in lines.text, "Eternal %d card %d: both rounds" % [block, i])
+		var two: EncounterData = state.map[2].encounter if block > 1 else state.map[2].opening
+		t.check(WorldInfo.enemies_text(two).contains("2 Elites: "), "two Elites are named as Elites: %s" % WorldInfo.enemies_text(two))
+		t.check((screen.find_child("EternalFight", true, false) as Label).text == "Eternal fight %d" % (3 * block - 3 + block + 1), "the Eternal fight number")
+		await _close(screen)
+
+
+func _test_switched_off() -> void:
+	_eternal(1, 0)
+	var screen := await _open()
+	t.check(screen.find_child("EternalOff", true, false) == null, "nothing to warn about early")
+	await _close(screen)
+	_eternal(3, 2)
+	screen = await _open()
+	t.check(_text(screen.get_node("EternalOff"), "Text") == "From fight 11 relics switch off", "a warning before relics go")
+	await _close(screen)
+	_eternal(4, 1)
+	var relics: Array = t.lib.relics.values()
+	state.relics.assign([relics[0]])
+	state.relics_off.assign([relics[1]])
+	state.last_off = PackedStringArray([relics[1].display_name])
+	screen = await _open()
+	await t.process_frame
+	t.check(_text(screen.get_node("EternalOff"), "Text") == "Switched off for good: %s" % relics[1].display_name, "the map says what went off")
+	var off := screen.find_child("Relic_%s" % relics[1].id, true, false) as Button
+	t.check(off != null and off.tooltip_text.contains("Switched off for good") and off.modulate != Color.WHITE, "the relic bar greys it")
+	t.check((screen.find_child("Relic_%s" % relics[0].id, true, false) as Button).modulate == Color.WHITE, "a working relic is not greyed")
+	await _close(screen)
+	state.relics_off.clear()
+	state.last_off = PackedStringArray()
 
 
 func _test_heal() -> void:

@@ -54,12 +54,17 @@ func _build(first: EncounterData, next: EncounterData) -> void:
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_child(column)
-	_first = UiKit.label("Round 1: %s" % first.display_name, 15, UiKit.INK)
+	_first = UiKit.label("Round 1: %s" % _who(first), 15, UiKit.INK)
 	_first.name = "First"
 	column.add_child(_first)
-	var title := UiKit.heading("Round 2: %s" % next.display_name, 16, UiKit.GOLD)
+	var title := UiKit.heading("Round 2: %s" % _who(next), 16, UiKit.GOLD)
 	title.name = "Next"
 	column.add_child(title)
+	for i in 2:
+		if WorldInfo.elite_count([first, next][i]) > 0:
+			var line: Label = [_first, title][i]
+			line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			line.custom_minimum_size.x = WIDTH - 130.0
 	var faces := HBoxContainer.new()
 	faces.name = "Faces"
 	faces.add_theme_constant_override("separation", 8)
@@ -71,6 +76,11 @@ func _build(first: EncounterData, next: EncounterData) -> void:
 			counts[slot.unit] = counts.get(slot.unit, 0) + 1
 	for unit: UnitData in counts:
 		faces.add_child(_face(unit, counts[unit]))
+
+
+## A round by its name; with Elites by who they are.
+func _who(encounter: EncounterData) -> String:
+	return encounter.display_name if WorldInfo.elite_count(encounter) == 0 else WorldInfo.enemies_text(encounter)
 
 
 func _face(unit: UnitData, count: int) -> Control:

@@ -177,6 +177,7 @@ func _test_relics_off() -> void:
 	for owned: int in table:
 		_start(11)
 		state.relics.clear()
+		state.deck.assign(state.deck.filter(func(c: CardInstance) -> bool: return not c.data.is_gear())) # Items go off from 21.
 		state.add_relic(db.library.relics[&"spare_belt"])
 		for relic: RelicData in db.all_relics():
 			if state.relics.size() < owned:

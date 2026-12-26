@@ -36,6 +36,7 @@ func _ready() -> void:
 	_update_team()
 	var countdown_y := 56.0
 	_add_countdown(countdown_y)
+	_add_eternal_notice(bar)
 	_add_unlocks()
 	_base_children = get_child_count()
 	RunState.changed.connect(_update_team)
@@ -156,10 +157,18 @@ func _add_countdown(y: float) -> void:
 	var eternal := RunState.is_eternal()
 	row.visible = eternal or RunState.places_to_hero_pick() > 0
 	row.alignment = BoxContainer.ALIGNMENT_END
-	row.position = Vector2(944, y)
-	row.size = Vector2(320, 30)
+	row.position = Vector2(744 if eternal else 944, y)
+	row.size = Vector2(520 if eternal else 320, 30)
+	row.add_theme_constant_override("separation", 8)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(row)
+	if eternal:
+		var number := PanelContainer.new()
+		number.add_theme_stylebox_override("panel", PixelFrame.create(UiKit.INSET, UiKit.TRIM, 2))
+		row.add_child(number)
+		var said := UiKit.label("Eternal fight %d" % EternalFade.next_fight(RunState), 15, UiKit.INK)
+		said.name = "EternalFight"
+		number.add_child(said)
 	var plate := PanelContainer.new()
 	plate.add_theme_stylebox_override("panel", PixelFrame.create(UiKit.INSET, UiKit.TRIM, 2))
 	row.add_child(plate)
@@ -171,6 +180,40 @@ func _add_countdown(y: float) -> void:
 		plate.tooltip_text = ChoiceKit.sentence({"id": &"slot" if RunState.places_heroes() else &"spells"})
 		var what := ChoiceKit.slot_words() if RunState.places_heroes() else "Extra spell + merge room"
 		line = UiKit.stat("hero" if RunState.places_heroes() else "skill", what + " after the boss", 15, UiKit.GOLD)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate.add_child(line)
+
+
+## Eternal: what the last win switched off for good, or a warning just before the first relic
+## goes. It takes the room left of the world bar, which only has this world.
+func _add_eternal_notice(bar: WorldBar) -> void:
+	if not RunState.is_eternal():
+		return
+	var fight := EternalFade.next_fight(RunState)
+	var text := ""
+	if not RunState.last_off.is_empty():
+		text = "%s: %s" % [RelicBar.OFF_WORDS, ", ".join(RunState.last_off)]
+	elif RunState.relics_off.is_empty() and (fight == EternalFade.RELICS_AFTER - 1 or fight == EternalFade.RELICS_AFTER):
+		text = "From fight %d relics switch off" % (EternalFade.RELICS_AFTER + 1)
+	if text == "":
+		return
+	var block := bar.get_child(0) as Control
+	bar.position.x = 1280.0 - 16.0 - block.position.x - block.size.x
+	var plate := PanelContainer.new()
+	plate.name = "EternalOff"
+	plate.add_theme_stylebox_override("panel", PixelFrame.create(UiKit.INSET, UiKit.GOLD, 2))
+	plate.position = BAR_AT
+	plate.size = Vector2(408, WorldBar.HEIGHT)
+	plate.tooltip_text = text
+	add_child(plate)
+	var line := UiKit.label(text, 17, UiKit.GOLD)
+	line.name = "Text"
+	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	line.custom_minimum_size.x = 384
+	line.max_lines_visible = 5
+	line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	plate.add_child(line)
 
