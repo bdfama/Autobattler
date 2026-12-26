@@ -10,7 +10,7 @@ extends RefCounted
 static func cast_all(sim: BattleSim, unit: BattleUnit, echo: Dictionary = {}, aim: Vector2 = BattleSim.NO_AIM) -> void:
 	if sim.perk_rules != null:
 		sim.perk_rules.on_cast_start(unit)
-	sim.blows.open()
+	sim.blows.open(sim if unit.team == BattleSim.Team.PLAYER else null)
 	var outer_skill := sim.begin_skill()
 	var twin := sim.fusion_rules != null and sim.fusion_rules.twin_active(unit)
 	var cast_index := -1
@@ -100,7 +100,7 @@ static func cast_all(sim: BattleSim, unit: BattleUnit, echo: Dictionary = {}, ai
 		sim._mult_override = -1.0
 		sim.surges.check()
 		sim._mult_override = factor
-	sim.blows.close()
+	sim.blows.close(sim)
 	sim._check_end(false) # A next round waits until the cast is done.
 
 

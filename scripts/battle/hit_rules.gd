@@ -109,6 +109,8 @@ static func deal_damage(sim: BattleSim, source: BattleUnit, target: BattleUnit, 
 	var hp_loss := total - blocked - shielded
 	var hp_before := target.hp
 	sim._drop_hp(target, hp_loss)
+	if basic_attack:
+		sim.blows.note_turn(sim, source, target, hp_loss)
 	target.stats["blocked"] += blocked + shielded
 	var removed := hp_before - target.hp
 	var base_blocked := mini(blocked, unmultiplied)
@@ -248,6 +250,8 @@ static func lose_hp(sim: BattleSim, target: BattleUnit, amount: int, cause: Stri
 		amount = 0
 	var hp_before := target.hp
 	sim._drop_hp(target, amount)
+	if cause == "Burn":
+		sim.blows.note_turn(sim, source, target, amount)
 	var removed := hp_before - target.hp
 	var base_removed := mini(removed, unmultiplied)
 	if sim.fusion_rules != null:

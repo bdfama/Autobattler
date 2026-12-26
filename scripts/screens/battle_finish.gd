@@ -132,11 +132,16 @@ func _advance_outro(delta: float) -> void:
 	screen._outro_time += delta
 	screen._fusion.advance(delta * screen.pace())
 	var playing := screen._fx_hold or screen._number_left > 0.0 or screen._fx.get_child_count() > 0 or is_instance_valid(screen._recipe_fx) \
-		or screen._fusion.playing() or screen._boss_fx.playing() or screen._ultimate.playing()
+		or screen._fusion.playing() or screen._boss_fx.playing() or screen._ultimate.playing() or wisp_speaks()
 	screen._outro_quiet = 0.0 if playing else screen._outro_quiet + delta
 	var least := maxf(screen.OUTRO_MIN, DEATH_SOUND) if screen._you_figure.dead else screen.OUTRO_MIN
 	if (screen._outro_quiet >= screen.OUTRO_HOLD and screen._outro_time >= least) or screen._outro_time >= screen.OUTRO_MAX:
 		skip_outro()
+
+
+## HaloWisp still says something about the last blow (PERFECT or a cheer).
+func wisp_speaks() -> bool:
+	return not (screen.find_children("PerfectFx*", "", false, false) + screen.find_children("CheerFx*", "", false, false)).is_empty()
 
 
 ## Ends the wait after a fight and shows the Victory screen.
