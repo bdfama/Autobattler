@@ -1341,6 +1341,9 @@ func _test_fight_stats() -> void:
 			for event in events:
 				if event["type"] == "trick" and event["step"] == &"bomb":
 					left[event["target"]] = event["hp"]
+				if event["type"] == "called":
+					for called: String in event["units"]:
+						left[called] = sim.find_unit(called).max_hp
 				if event["type"] in ["damage", "lose_hp", "heal"]:
 					var target: String = event["target"]
 					if not target.begins_with("enemy"):
