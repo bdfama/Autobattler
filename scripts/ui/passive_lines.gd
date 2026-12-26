@@ -79,6 +79,16 @@ static func names(list: Array[Dictionary]) -> String:
 	return ", ".join(PackedStringArray(list.map(func(row: Dictionary) -> String: return row["name"])))
 
 
+## The first `limit` names and "+n" for the rest; all of them with a limit of 0. What a win switched off
+## goes first, so it stays in sight.
+static func short_names(list: Array[Dictionary], limit: int) -> String:
+	if limit <= 0 or list.size() <= limit:
+		return names(list)
+	var order := list.filter(func(row: Dictionary) -> bool: return row["id"] == &"breaker")
+	order.append_array(list.filter(func(row: Dictionary) -> bool: return row["id"] != &"breaker"))
+	return "%s, +%d" % [names(order.slice(0, limit)), list.size() - limit]
+
+
 ## "Name: text" per passive.
 static func texts(list: Array[Dictionary]) -> String:
 	return "\n".join(PackedStringArray(list.map(func(row: Dictionary) -> String: return "%s: %s" % [row["name"], row["text"]])))

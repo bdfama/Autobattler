@@ -601,6 +601,9 @@ func go():
 				var levels = load("res://scripts/autoload/run_levels.gd")
 				for h in run.heroes(): # Everyone at the top, the choices of each level made.
 					while h.level < levels.card_cap(run, h): levels.level_hero(run, h); level_ups()
+				if OS.has_environment("RELICS"): # That many, the last ones out or random ones in.
+					while run.relics.size() > int(OS.get_environment("RELICS")): run.relics.pop_back()
+					for r in run.random_relics(int(OS.get_environment("RELICS")) - run.relics.size()): run.add_relic(r)
 				print("FULL heroes %d relics %d items %d" % [run.heroes().size(), run.relics.size(), run.bag().size() + run.heroes().reduce(func(a, h): return a + h.items.size(), 0)])
 			var opts: Array = run.available_nodes()
 			var hurt := 0.0

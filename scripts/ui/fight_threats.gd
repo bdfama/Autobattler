@@ -18,8 +18,37 @@ const OFF_INK := Color("9aa7a8")
 var top: float = 56.0:
 	set(value):
 		top = value
-		_place()
+		place()
+## How many passive names a list shows before "+n"; 0 = all of them.
+var passive_limit: int = 0:
+	set(value):
+		if value == passive_limit:
+			return
+		passive_limit = value
+		_rebuild()
+## While preparing: the bans and tricks keep only their title, the text stays in the tooltip.
+var titles_only: bool = false:
+	set(value):
+		if value == titles_only:
+			return
+		titles_only = value
+		_rebuild()
+## With titles only: they stand side by side.
+var titles_in_row: bool = false:
+	set(value):
+		if value == titles_in_row:
+			return
+		titles_in_row = value
+		_rebuild()
+## Right edge in the fight; further left when hero tiles would lie under it.
+var fight_right: float = FIGHT_RIGHT:
+	set(value):
+		if value != fight_right:
+			fight_right = value
+			place()
 var _fighting: bool = false
+var _look: BattleSim
+var _later: BattleSim
 ## The rows as last shown, so chips are only built again when something changed.
 var _shown: Array[Dictionary] = []
 
@@ -34,23 +63,70 @@ func _init() -> void:
 ## The rules of the fight that is coming. `look` has not started; `later` looks at round 2.
 func show_plan(look: BattleSim, later: BattleSim = null) -> void:
 	_fighting = false
+	_look = look
+	_later = later
 	_clear()
 	for from: BattleSim in ([look] if later == null else [look, later]):
 		for row in rows_of(from):
 			var panel := ThreatPanel.trick(from.trick_rules.data, RunState.act, PLAN_WIDTH) if row["trick"] \
 				else ThreatPanel.ban(row, PLAN_WIDTH)
 			panel.name = "Threat_%s" % row["id"]
+			(panel.find_child("Text", true, false) as Control).visible = not titles_only
 			if row["off"]:
 				var note := UiKit.label(row["note"], FONT, UiKit.BETTER)
 				note.name = "Note"
 				note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 				panel.get_child(0).add_child(note)
 			add_child(panel)
-		for row in passive_rows(from):
-			var panel := ThreatPanel.passives(row["name"], row["note"], row["text"], PLAN_WIDTH)
-			panel.name = "Threat_%s" % row["id"]
-			add_child(panel)
-	_place()
+	if titles_in_row and get_child_count() > 1:
+		_stand_in_row()
+	_add_elite_passives(look, later)
+	place()
+
+
+func _stand_in_row() -> void:
+	var row := HBoxContainer.new()
+	row.name = "Titles"
+	row.add_theme_constant_override("separation", 4)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var panels := get_children()
+	for panel: Control in panels:
+		remove_child(panel)
+		panel.custom_minimum_size.x = floorf((PLAN_WIDTH - 4.0 * (panels.size() - 1)) / panels.size())
+		row.add_child(panel)
+	add_child(row)
+
+
+## One panel for the passives of every Elite, a line each; their texts are in the tooltip.
+func _add_elite_passives(look: BattleSim, later: BattleSim) -> void:
+	var lines := PackedStringArray()
+	var texts := PackedStringArray()
+	var rows := passive_rows(look)
+	if later != null:
+		# What a win switched off belongs to the first Elite of the whole fight only.
+		var first_had_elite := look.units.any(func(u: BattleUnit) -> bool: return u.is_elite)
+		for row in passive_rows(later, not first_had_elite):
+			row["name"] = "%s (Round 2)" % row["name"]
+			rows.append(row)
+	for row in rows:
+		lines.append("%s: %s" % [row["name"], PassiveLines.short_names(row["list"], passive_limit)])
+		texts.append("%s\n%s" % [row["name"], row["text"]])
+	if lines.is_empty():
+		return
+	var panel := ThreatPanel.passives("Elite passives", "\n".join(lines), "\n".join(texts), PLAN_WIDTH)
+	panel.name = "Threat_passives"
+	add_child(panel)
+
+
+func _rebuild() -> void:
+	if _fighting:
+		var rows := _shown
+		_clear()
+		for row in rows:
+			add_child(_passive_chip(row) if row.has("passive") else _chip(row))
+		place()
+	elif _look != null:
+		show_plan(_look, _later)
 
 
 ## The state now; call it as often as you like.
@@ -64,7 +140,7 @@ func show_fight(sim: BattleSim) -> void:
 	_clear()
 	for row in rows:
 		add_child(_passive_chip(row) if row.has("passive") else _chip(row))
-	_place()
+	place()
 
 
 ## {"id", "name", "text", "note", "off", "trick"} of everything that works against you in this fight.
@@ -87,19 +163,22 @@ static func rows_of(sim: BattleSim) -> Array[Dictionary]:
 
 
 ## An Elite's passives, a row per living enemy that has any; a boss's stand on its own panel.
-static func passive_rows(sim: BattleSim) -> Array[Dictionary]:
+static func passive_rows(sim: BattleSim, breaks: bool = true) -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
 	for unit in sim.living(BattleSim.Team.ENEMY):
-		var found := UnitPassives.rows(unit) + PassiveLines.off_rows_of(sim, unit)
+		var found := UnitPassives.rows(unit)
+		if breaks:
+			found.append_array(PassiveLines.off_rows_of(sim, unit))
 		if unit.is_boss or found.is_empty():
 			continue
 		rows.append({"id": "passives_%s" % unit.id, "name": unit.display_name, "note": PassiveLines.names(found),
-			"text": PassiveLines.texts(found), "passive": true})
+			"text": PassiveLines.texts(found), "list": found, "passive": true})
 	return rows
 
 
 func _passive_chip(row: Dictionary) -> PanelContainer:
-	var panel := ThreatPanel.passives(row["name"], row["note"], row["text"], LINE_WIDTH)
+	var panel := ThreatPanel.passives(row["name"],
+		PassiveLines.short_names(row["list"], passive_limit), row["text"], LINE_WIDTH)
 	panel.name = "Threat_%s" % row["id"]
 	panel.size_flags_horizontal = Control.SIZE_SHRINK_END
 	return panel
@@ -174,7 +253,8 @@ func _clear() -> void:
 		child.queue_free()
 
 
-func _place() -> void:
+## Sizes and places the column again.
+func place() -> void:
 	size = Vector2.ZERO
 	size = get_combined_minimum_size()
-	position = Vector2((FIGHT_RIGHT if _fighting else PLAN_RIGHT) - size.x, top)
+	position = Vector2((fight_right if _fighting else PLAN_RIGHT) - size.x, top)
