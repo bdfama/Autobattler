@@ -33,9 +33,6 @@ func _show_cards() -> void:
 			"toll": _toll_of(card)}
 		if cost != card.get_cost():
 			item["info"]["cost"] = str(cost)
-		if fighting and screen._slots._burnable(card):
-			item["dimmed"] = false
-			item["outcome"] = "burn"
 		if fighting and data.is_castable() and refusal == "":
 			_add_outlook(item, screen.sim.outlook(card, screen._aimed_at() if screen._aim.card == card else BattleSim.NO_AIM))
 		items.append(item)
@@ -222,7 +219,9 @@ func _refuse_drag(card: CardInstance, at: Vector2) -> void:
 	if screen.phase != BattleScreen.Phase.FIGHT or not screen.sim.planning or screen._busy():
 		return
 	if screen._slot != null and screen._slot.get_global_rect().has_point(at):
-		if screen.sim.slot_refusal(card) != "":
+		if card.data.kind == CardData.Kind.CURSE:
+			_refuse(screen._hand_view.card_of(card), card.data.display_name, "a curse can't go in the recipe slot")
+		elif screen.sim.slot_refusal(card) != "":
 			_refuse(screen._hand_view.card_of(card), card.data.display_name, screen.sim.slot_refusal(card))
 		elif screen.sim.recipes.slot_wait():
 			_refuse(screen._hand_view.card_of(card), card.data.display_name, "1 card per turn in the slot")

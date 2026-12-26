@@ -7,7 +7,7 @@
 - Everything there is drawn from the clock `BattleScreen._process` advances (times fight speed): no tweens or particle nodes, at most `MAX_PARTS`, its own rng. Skipped fights (`with_shots` off) show nothing.
 - Pictures `art/fx/boss/` (sizes are read from the textures). Tests: `tests/boss_fx_tests.gd`.
 - Extra boss skills (event `boss_skill`, rules `BossSkills`): `BossFx.skill` plays a `BossExtraAct` (`boss_<boss>_extra.gd`, impact 1.0 s + 0.5 s) with the signature's dressing and hold; `log_line` / `note_of` give the words. Seen ids go to `SaveManager` when performed; `EnemyInfo` and `BossRulePanel.show_next` show "?" until then.
-- Sealed element: `MultView.show_sealed`; `RecipeBookView` crosses out `sim.recipes.eaten` (read from its host's `sim`). Tests: `tests/boss_fx_tests.gd`.
+- Sealed element: `MultView.show_sealed`, a padlock on its hand cards (`HandCard.padlocked`, from the refusal "<Element> is sealed"); Devour's panel says "Bite at the end of this turn / next turn / in N turns"; `RecipeBookView` crosses out `sim.recipes.eaten` (read from its host's `sim`). Tests: `tests/boss_fx_tests.gd`.
 - List of all fight effects (`data/effects.json`, `FxList`): `status` dummy / final, `look` now (none / ugly / plain / good), `made` with, `priority` 1-4,
   `cost` in PixelLab generations, `need`. Real art done: set `status` final, `made` pixellab, `look` good, `cost` 0 and run
   `scripts/dev/fx_list_cli.gd`. Effects that no content names (`other/`, `zone/`) are added by hand. A merge conflict in

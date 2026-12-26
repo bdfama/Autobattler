@@ -3,8 +3,9 @@ extends RefCounted
 ## Hand, draw pile and energy of one fight. Pure rules without a screen: the battle screen and
 ## the balance bot use the same ones.
 ## The hand stays. During the planning cards are played with pay() or put in the recipe slot with
-## take(), for free. end_turn() only throws away the curses (they struck when drawn), new_hand() at
-## the next turn start draws `hand_size` more, up to `hand_limit`.
+## take(), for free. new_hand() at the next turn start draws `hand_size` more, up to `hand_limit`.
+## A curse with effects strikes when drawn: the caller calls sim.trigger_curse() and then put_curse_away().
+## One without (Dead Weight) stays and takes a place, at most `rules.max_idle_curses` of them.
 
 var rules: GameRules
 var rng: RandomNumberGenerator
@@ -88,9 +89,9 @@ func refusal(card: CardInstance) -> String:
 	return _sim().card_refusal(card) if _sim() != null else ""
 
 
-## The turn ends: curses go to the discard, the other cards stay, energy is gone.
+## The turn ends: the cards stay, energy is gone.
 func end_turn() -> void:
-	_discard_curses()
+	_end_loose()
 	energy = 0
 	_ended = true
 
@@ -98,7 +99,7 @@ func end_turn() -> void:
 ## The draw of a new turn.
 func new_hand() -> void:
 	if not _ended:
-		_discard_curses()
+		_end_loose()
 		energy = 0
 	_deal()
 
@@ -154,6 +155,21 @@ func put_away(card: CardInstance) -> void:
 	played.append(card)
 
 
+## A curse that has struck leaves the hand for the discard; call it after sim.trigger_curse() for every
+## drawn curse. A curse without effects stays, so does anything that is no curse.
+func put_curse_away(card: CardInstance) -> void:
+	if card.data.kind != CardData.Kind.CURSE or _is_idle_curse(card) or not hand.has(card):
+		return
+	hand.erase(card)
+	discard.append(card)
+	played.append(card) # Not drawn again this turn.
+
+
+## A curse that does nothing but take a place.
+func _is_idle_curse(card: CardInstance) -> bool:
+	return card.data.kind == CardData.Kind.CURSE and card.data.effects.all(func(e: Effect) -> bool: return e == null)
+
+
 ## The sim asked for a played card back in the hand (event "return_card"): that card, or any CARD of
 ## that hero. Returns it, or null when there is none or the hand is full.
 func return_card(event: Dictionary) -> CardInstance:
@@ -192,11 +208,14 @@ func add_energy(amount: int) -> void:
 	energy = clampi(energy + amount, 0, rules.max_energy)
 
 
-## Extra cards on top of this hand; returns what was drawn.
+## Extra cards on top of this hand; returns what was drawn. An idle curse over the maximum goes to the
+## discard and another card is drawn for it.
 func draw(count: int) -> Array[CardInstance]:
 	var drawn: Array[CardInstance] = []
+	var skipped: Array[CardInstance] = [] # Aside until the draw is done, so it can't come round again.
+	var idle := hand.filter(_is_idle_curse).size()
 	reshuffled = false
-	for i in count:
+	while drawn.size() < count and held() < hand_limit:
 		if pile.is_empty():
 			var back := discard.filter(func(c: CardInstance) -> bool: return not played.has(c))
 			if not back.is_empty():
@@ -204,11 +223,17 @@ func draw(count: int) -> Array[CardInstance]:
 				discard.assign(discard.filter(func(c: CardInstance) -> bool: return played.has(c)))
 				_shuffle(pile)
 				reshuffled = true
-		if pile.is_empty() or held() >= hand_limit:
+		if pile.is_empty():
 			break
 		var card: CardInstance = pile.pop_back()
+		if _is_idle_curse(card):
+			if idle >= rules.max_idle_curses:
+				skipped.append(card)
+				continue
+			idle += 1
 		hand.append(card)
 		drawn.append(card)
+	discard.append_array(skipped)
 	return drawn
 
 
@@ -354,16 +379,12 @@ func add_bridges(event: Dictionary) -> void:
 		hand.append(card)
 
 
-## The turn is over for what only lasted it: curses, loose Bridges and the costs of ADHD HaloWisp.
-func _discard_curses() -> void:
+## The turn is over for what only lasted it: loose Bridges and the costs of ADHD HaloWisp.
+func _end_loose() -> void:
 	for card in loose:
 		hand.erase(card)
 	if _sim() != null:
 		_sim().wisp_cards.costs.clear()
-	for card in hand.duplicate():
-		if not kept.has(card) and not card.data.is_castable():
-			hand.erase(card)
-			discard.append(card)
 
 
 func _shuffle(cards: Array[CardInstance]) -> void:

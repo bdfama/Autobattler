@@ -7,7 +7,7 @@ script = ExtResource("1_skill")
 id = &"seal_element"
 boss = &"hollow_queen"
 display_name = "Silent Bell"
-text = "The element you played most this fight adds no Mult for {turns}."
+text = "The element you played most this fight is sealed for {turns}: its cards can't be played and it adds no Mult."
 values = {
 "turns": 1
 }

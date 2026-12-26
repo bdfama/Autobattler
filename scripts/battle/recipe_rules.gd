@@ -6,8 +6,8 @@ extends RefCounted
 ## brew() carries it out; a right order at `rules.recipe_perfect_mult` is PERFECT. Four elements of a recipe (RecipeData,
 ## any order) make its super skill, always a Detonate; in the wrong order it does half the damage.
 ## Anything else is a miss, a small hit. The only rng is the
-## wheel, rolled once in seal(). A curse can go in while the Mult is high (can_burn) and is burned by
-## the brew. Off until BattleSim.use_recipes().
+## wheel, rolled once in seal(). A curse never goes in.
+## Off until BattleSim.use_recipes().
 
 const SIZE := 4
 ## Every recipe has one fixed strength, times its own `power`.
@@ -158,21 +158,9 @@ func carried() -> Array[Dictionary]:
 	return result
 
 
-## A curse can be burned in the slot from `rules.recipe_burn_mult` on.
-func can_burn(card: CardInstance) -> bool:
-	return card != null and card.data.kind == CardData.Kind.CURSE \
-			and _sim().mult.value() >= _sim().rules.recipe_burn_mult - BattleSim.AIM_EPSILON
-
-
-## Curses in the slot; brew() burns them and the caller removes them from the run.
-func burned() -> int:
-	return slot.filter(func(entry: Dictionary) -> bool:
-		return entry["card"] != null and entry["card"].data.kind == CardData.Kind.CURSE).size()
-
-
 ## Puts a card in the slot; the caller takes it out of the hand.
 func slot_card(card: CardInstance) -> bool:
-	if not can_slot() or card == null or _sim().slot_refusal(card) != "" or not (card.data.is_castable() or can_burn(card)):
+	if not can_slot() or card == null or _sim().slot_refusal(card) != "" or not card.data.is_castable():
 		return false
 	_sim().command_log.append({"tick": _sim().tick, "turn": _sim().turn, "slot": String(card.data.id), "level": card.level})
 	_add(card.get_display_name(), int(card.data.element), card_worth(card), card.data.art, card)
@@ -243,11 +231,9 @@ func _skill_art(unit: BattleUnit, id: StringName) -> Texture2D:
 	return null
 
 
-## What a card is worth in the slot: the damage it does to one target, before the Mult. A curse
-## has the flat worth, its damage is aimed at you.
+## What a card is worth in the slot: the damage it does to one target, before the Mult.
 func card_worth(card: CardInstance) -> int:
-	var damage := 0 if card.data.kind == CardData.Kind.CURSE else _damage_of(card.data.effects, card.effect_level())
-	return _or_default(damage, card.effect_level())
+	return _or_default(_damage_of(card.data.effects, card.effect_level()), card.effect_level())
 
 
 ## The same for the next skill of `unit`.
@@ -266,7 +252,7 @@ func skill_worth(unit: BattleUnit) -> int:
 ## The plan of a sealed slot; empty before seal() and after the fight.
 ## {"recipe": RecipeData or null, "elements", "worth", "right" (cards in order, from the first),
 ## "order" (1, or the share left in the wrong order), "mult", "wheel", "part", "factor",
-## "damage" (one target, before Block), "burned" (curses in the slot), "respun", "perfect"}.
+## "damage" (one target, before Block), "respun", "perfect"}.
 func pending() -> Dictionary:
 	return {} if _sim().finished else _plan.duplicate()
 
@@ -330,7 +316,7 @@ func brew() -> bool:
 	var targets := _targets(sim, recipe)
 	var id: StringName = recipe.id if recipe != null else MISS
 	sim._emit("recipe", {"id": recipe.id if recipe != null else &"",
-		"right": plan["right"], "damage": plan["damage"], "burned": plan["burned"], "perfect": plan["perfect"],
+		"right": plan["right"], "damage": plan["damage"], "perfect": plan["perfect"],
 		"targets": targets.map(func(u: BattleUnit) -> String: return u.id), "elements": plan["elements"]})
 	sim.gold_rules.on_brew(plan, brewed)
 	var you := sim.commander
@@ -411,7 +397,7 @@ func _make_plan() -> Dictionary:
 		for entry in slot:
 			real.append(entry["element"])
 	var plan := {"recipe": recipe, "elements": real, "worth": worth, "right": 0, "order": 1.0, "mult": sim.mult.value(),
-		"wheel": PackedFloat32Array(), "part": -1, "factor": 1.0, "burned": burned(),
+		"wheel": PackedFloat32Array(), "part": -1, "factor": 1.0,
 		"respun": false, "perfect": false, "base": roundi(worth * sim.rules.recipe_miss_share)}
 	if recipe != null:
 		plan["right"] = recipe.right_count(found)

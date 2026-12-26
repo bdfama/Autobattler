@@ -53,14 +53,57 @@ func run() -> void:
 	var curse := CardInstance.new(hex)
 	deck = FightDeck.new(rules, [curse] as Array[CardInstance], 5, 3, rng)
 	deck.end_turn()
-	t.check(deck.hand.is_empty() and deck.discard == [curse], "a curse struck when drawn and is thrown away")
+	t.check(deck.hand == [curse] and deck.discard.is_empty() and deck.held() == 1, "a curse stays in the hand and takes a place")
+	deck.new_hand()
+	t.check(deck.hand == [curse] and deck.last_drawn.is_empty(), "and is not drawn again")
+	deck.put_curse_away(curse)
+	t.check(deck.hand == [curse], "a curse without effects stays")
+	deck.take(curse)
 	var bond := CardInstance.new(cards[0].data)
 	deck.kept.append(bond)
 	deck.hand.append(bond)
 	deck.end_turn()
 	deck.new_hand()
-	t.check(deck.hand.has(bond) and deck.held() == 1 and not deck.discard.has(bond), "a bond card stays and takes no place")
+	t.check(deck.hand.has(bond) and deck.held() == 0 and not deck.discard.has(bond), "a bond card stays and takes no place")
 	_test_merge(rules, rng)
+	_test_curses(rules, cards, rng)
+
+
+## Striking curses leave; at most 3 idle ones are held, the rest is discarded for another card.
+func _test_curses(rules: GameRules, cards: Array[CardInstance], rng: RandomNumberGenerator) -> void:
+	var striking := CardData.new()
+	striking.kind = CardData.Kind.CURSE
+	striking.effects.append(Effect.new())
+	var hex := CardInstance.new(striking)
+	var deck := FightDeck.new(rules, [hex] as Array[CardInstance], 5, 3, rng)
+	deck.put_curse_away(hex)
+	t.check(deck.hand.is_empty() and deck.discard == [hex], "a struck curse goes to the discard")
+	t.check(deck.draw(1).is_empty(), "and is not drawn again this turn")
+	deck.end_turn()
+	deck.new_hand()
+	t.check(deck.hand == [hex], "the next turn it is")
+
+	var dead := CardData.new()
+	dead.kind = CardData.Kind.CURSE
+	var weights: Array[CardInstance] = []
+	for i in 8:
+		weights.append(CardInstance.new(dead))
+	deck = FightDeck.new(rules, weights, 5, 3, rng)
+	t.check(deck.hand.size() == 3 and deck.discard.size() == 5 and deck.pile.is_empty(), "only Dead Weight left: 3 held, no endless draw")
+	deck.end_turn()
+	deck.new_hand()
+	t.check(deck.hand.size() == 3 and deck.draw(4).is_empty() and deck.all_cards().size() == 8, "a new hand and extra draws keep to 3")
+
+	var mixed: Array[CardInstance] = weights.duplicate()
+	mixed.append_array(cards.slice(0, 4))
+	deck = FightDeck.new(rules, mixed, 5, 3, rng)
+	var idle := func() -> int: return deck.hand.filter(func(c: CardInstance) -> bool: return c.data == dead).size()
+	t.check(deck.hand.size() == 5 and idle.call() <= 3 and deck.all_cards().size() == 12, "another card is drawn instead")
+	var data := CardData.new()
+	data.kind = CardData.Kind.SPELL
+	deck.set_granted([CardInstance.new(data)] as Array[CardInstance])
+	deck.draw(5)
+	t.check(idle.call() <= 3, "granted cards and draws keep to 3")
 
 
 ## A card played this turn comes back from the next turn on, so no turn goes on forever.

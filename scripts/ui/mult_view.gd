@@ -226,7 +226,7 @@ func show_sealed(element: int) -> void:
 	_seal.name = "Sealed"
 	_seal.position = Vector2(0, 98)
 	_seal.mouse_filter = Control.MOUSE_FILTER_PASS
-	_seal.tooltip_text = "%s is sealed: its cards add no Mult." % CardData.element_name(element as CardData.Element)
+	_seal.tooltip_text = "%s is sealed: its cards can't be played and add no Mult." % CardData.element_name(element as CardData.Element)
 	_seal.add_theme_constant_override("separation", 6)
 	var icon := element_icon(element, 34)
 	icon.modulate = Color(0.55, 0.55, 0.6)

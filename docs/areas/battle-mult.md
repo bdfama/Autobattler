@@ -28,8 +28,8 @@
 - The end of a fight drops only the plan. `carried()` copies the slot, `load_slot(entries)` puts it back before `start()` and recomputes the worth of cards. A card in the slot is not in the fight deck.
 - PERFECT (`plan["perfect"]`, also on the `recipe` event): right order and `plan["mult"]` >= `recipe_perfect_mult`; `brew()` emits `perfect` once (`BlowLimit.say_perfect`), else the blow limit decides as for any card.
 - `nothing_left_to_do`: only a full slot that can be brewed (or a sealed one) is something to do.
-- A card or skill without damage (and every curse) is worth `recipe_card_worth` + `recipe_card_worth_per_level` per level above 1. Recipe hits times `recipe_act_power` of the act (last value later), a miss not.
-- Curses go in only while `can_burn` (Mult >= `recipe_burn_mult`); plan and `recipe` event carry `burned`, the caller removes those cards from the run (`RunState.remove_card`) instead of `put_away`. Unbrewed ones stay in the slot.
+- A card or skill without damage is worth `recipe_card_worth` + `recipe_card_worth_per_level` per level above 1. Recipe hits times `recipe_act_power` of the act (last value later), a miss not.
+- No curse goes in the slot; removing one is for the shop.
 - `RecipeData.matches(elements)` per card: 2 right place, 1 in the recipe, 0 not. `RecipeBook.note_brew(elements)` hints only when the first three are right and the last is wrong (`near`, `new_hint`).
 - A recipe hits through `deal_damage` with the pre-Mult amount and `_mult_override` (Mult + `recipe_mult`), element = most common of its order, `_no_marks`; then `mult.end_brew(next_mult)`, then help for your side, `charge_heroes` last.
 - Right elements in the wrong order: `recipe_wrong_order` of the damage (`plan["order"]`), effects stay. Everything else is a miss (`recipe_miss_share`, event id "").

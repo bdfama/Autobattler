@@ -231,7 +231,7 @@ static func trigger_curse(sim: BattleSim, card: CardInstance) -> void:
 	sim.command_log.append({"tick": sim.tick, "turn": sim.turn, "curse": true, "card": String(card.data.id), "level": card.level})
 	sim._emit("curse", {"name": card.get_display_name(), "card_id": String(card.data.id)})
 	var previous_source := sim._source
-	sim._source = {}
+	sim._source = FightSources.source(&"curse", card.data.id, card.get_display_name(), sim.commander)
 	sim._current_element = CardData.Element.NEUTRAL
 	sim._caster = sim.commander
 	for effect in card.data.effects:

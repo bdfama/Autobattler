@@ -4,7 +4,8 @@ extends RefCounted
 ## there depends on its Kind (act()): a boss and a ranged enemy strike from where they stand, a flyer flies over
 ## first, a walker runs and strikes within REACH of BattleSim.PLAYER_CELL. Harmful skills reach You as well (a
 ## walker's only from within REACH) and both do more damage (rules.mark_damage). Taunts and totems draw a
-## marked enemy away again; Come at Me wins over them. No rng.
+## marked enemy away again; Come at Me wins over them. A walker or flyer in melee with a hero is held there
+## (held_by()): it fights that hero and is not marked. No rng.
 ## Of several random hits only every VOLLEY_STEP-th one (1st, 4th, ...) goes to You.
 
 enum Kind { BOSS, RANGED, FLYER, WALKER }
@@ -49,7 +50,7 @@ func draw() -> void:
 func _may_be_marked(unit: BattleUnit) -> bool:
 	var sim: BattleSim = _sim.get_ref()
 	if unit.summoned or unit.flags.has(TrickRules.BOMB) or unit.flags.has("wake") \
-			or unit.flags.has(CallRules.CALLED) or unit.stun_ticks >= sim.turn_ticks():
+			or unit.flags.has(CallRules.CALLED) or unit.stun_ticks >= sim.turn_ticks() or _melee_hero(unit) != null:
 		return false
 	return not unit.is_boss or sim.round_turn(sim.turn) % 2 == 0
 
@@ -166,10 +167,40 @@ func goes_for_you(unit: BattleUnit) -> bool:
 		return false
 	if sim.skill_rules.draws(unit):
 		return true
+	return not _drawn_away(sim, unit) and _melee_hero(unit) == null
+
+
+## The hero that keeps a marked enemy, or one that hunts You, in melee; null when nothing holds it. Taunts, totems
+## and Come at Me go first.
+func held_by(unit: BattleUnit) -> BattleUnit:
+	var sim: BattleSim = _sim.get_ref()
+	if not (unit in marked or _hunts_you(unit)) or sim.skill_rules.draws(unit) or _drawn_away(sim, unit):
+		return null
+	return _melee_hero(unit)
+
+
+static func _drawn_away(sim: BattleSim, unit: BattleUnit) -> bool:
 	if sim.is_hunter(unit):
-		return sim._drawn_to(unit) == null
-	return (sim.fusion_rules == null or sim.fusion_rules.taunter(sim, unit) == null) \
-		and (sim.totem_rules == null or sim.totem_rules.nearest_taunt(sim, unit) == null)
+		return sim._drawn_to(unit) != null
+	return (sim.fusion_rules != null and sim.fusion_rules.taunter(sim, unit) != null) \
+		or (sim.totem_rules != null and sim.totem_rules.nearest_taunt(sim, unit) != null)
+
+
+## The hero next to a walker or flyer that it has as target (first choice) or that has it as target.
+func _melee_hero(unit: BattleUnit) -> BattleUnit:
+	var sim: BattleSim = _sim.get_ref()
+	if unit.team != BattleSim.Team.ENEMY or not unit.is_alive() or unit.flags.has("wake") \
+			or not kind_of(unit) in [Kind.WALKER, Kind.FLYER]:
+		return null
+	var found: BattleUnit = null
+	for hero in sim.living(BattleSim.Team.PLAYER):
+		if hero.is_totem() or hero.summoned or hero.flags.has("wake") or BattleSim.cells_apart(unit.cell, hero.cell) > 1:
+			continue
+		if hero == unit.target:
+			return hero
+		if hero.target == unit and found == null:
+			found = hero
+	return found
 
 
 ## Around the hits of one effect with several random hits, so they are counted together.

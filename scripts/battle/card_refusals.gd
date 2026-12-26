@@ -8,6 +8,9 @@ extends RefCounted
 static func card_refusal(sim: BattleSim, card: CardInstance) -> String:
 	if sim.trick_rules != null and sim.trick_rules.frozen.has(card):
 		return "Frozen this turn"
+	var sealed := sim.mult.sealed_element
+	if sealed != CardData.Element.NEUTRAL and _is_of(card.data, sealed) and not is_own_skill(sim, card):
+		return "%s is sealed" % CardData.element_name(sealed as CardData.Element)
 	var wisp := sim.wisp_cards.refusal(sim, card)
 	if wisp != "":
 		return wisp
@@ -16,6 +19,13 @@ static func card_refusal(sim: BattleSim, card: CardInstance) -> String:
 		if refusal != "":
 			return refusal
 	return sim.ban_rules.card_refusal(sim, card) if sim.ban_rules != null else ""
+
+
+## Of a merged spell both halves must be of `element`.
+static func _is_of(data: CardData, element: int) -> bool:
+	if data.is_merged_spell():
+		return data.halves.all(func(half: CardData) -> bool: return int(half.element) == element)
+	return int(data.element) == element
 
 
 ## The skill card of a hero.

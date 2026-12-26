@@ -681,7 +681,7 @@ func _has_play() -> bool:
 		or sim.player_skill_cards().any(func(row: Dictionary) -> bool: return can_use_player_skill(row["index"]))
 
 
-## Everyone fights for one turn. The hand stays; only its curses are thrown away. A full recipe
+## Everyone fights for one turn. The hand stays; only loose cards are thrown away. A full recipe
 ## slot waits for Brew.
 func end_turn() -> bool:
 	if phase != Phase.FIGHT or _busy() or not sim.planning or sim.finished:
@@ -689,7 +689,7 @@ func end_turn() -> bool:
 	_aim.cancel()
 	_look.close_enemy()
 	_slots._drop_slot_drag()
-	_hand_view.toss(deck.hand.filter(func(c: CardInstance) -> bool: return deck.loose.has(c) or (not deck.kept.has(c) and not c.data.is_castable())))
+	_hand_view.toss(deck.hand.filter(deck.loose.has))
 	deck.end_turn()
 	sim.end_turn()
 	_accumulator = 0.0
@@ -779,8 +779,7 @@ func play_player_skill(index: int) -> bool:
 		return _open_choice(index)
 	if _aim.card == card:
 		return _aim.play()
-	_aim.start(card, false)
-	return _aim.card == card
+	return _aim.start(card, false)
 
 
 ## Why your own skill is not ready yet.

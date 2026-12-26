@@ -18,7 +18,7 @@
 ## Boss skills (`BossSkills` = `sim.boss_skills`, null without a boss with skills; data `data/boss_skills/`, spec `docs/boss-skills.md`)
 - 1/2/3 extra skills by form, one per odd turn (form 1 from turn 3), 1 s into the fighting, fixed rotation, no rng; a boss that cannot act loses it. `next()` is announced while planning. Each skill is a function `_<id>`; numbers in its `values`.
 - Damage is `power`% of `boss.attack` through `deal_damage`; `casting` keeps `BossRules.damage_factor` from applying the form's attack factor twice. Events `boss_skill` (before its effects) and `boss_skill_end`.
-- They touch the player's tools: `TeamMult.shatter()` / `sealed_element`, `RecipeRules.known` (set by the screen) / `eaten` (back on the worldeater's choke, `recipes_back`).
+- They touch the player's tools: `TeamMult.shatter()` / `sealed_element` (also refuses cards of that element, `card_refusal` "<Element> is sealed": merged spells only when both halves are; own skills, hero SKILLs and the recipe slot stay), `RecipeRules.known` (set by the screen) / `eaten` (back on the worldeater's choke, `recipes_back`).
 - Balance (2026-12-24, 2 x 48 runs): the fights before the final boss barely change the win rate; the final boss is where skill damage costs runs.
 
 ## Enemy plans
@@ -26,8 +26,9 @@
 - Enemy heals and Shield: `grows` on `HealEffect` / `ShieldEffect` makes the amount of an enemy x `max_hp / data.max_hp` of the caster (`HealRules.growth`), shown so by `ability_text`, which also words both sides for the player (`OWN_WORDS`, order matters).
 
 ## Marks (`MarkRules` = `sim.marks`, `use_marks(count)` before `start()`, null when unused; David only)
-- Drawn when a turn starts to be planned, before `EnemyPlans.draw_targets`, no rng. Order: boss (even turns only), ranged (`attack_range` >= 3), flyers (`UnitData.flies`), walkers on their way (marked the turn before, within reach, or `Hunt.PLAYER`), other melee, tanks (`SENTINEL`) last; within one, `Hunt.PLAYER` first, then who was marked least. The same enemy may be marked turn after turn. Never summons, bombs, `wake` or enemies stunned for the whole turn.
-- `goes_for_you(unit)`: marked and not drawn away by a taunt or totem (Come at Me wins: everyone strikes from where it stands). How it gets there (`kind_of`, `act()`):
+- Drawn when a turn starts to be planned, before `EnemyPlans.draw_targets`, no rng. Order: boss (even turns only), ranged (`attack_range` >= 3), flyers (`UnitData.flies`), walkers on their way (marked the turn before, within reach, or `Hunt.PLAYER`), other melee, tanks (`SENTINEL`) last; within one, `Hunt.PLAYER` first, then who was marked least. The same enemy may be marked turn after turn. Never summons, bombs, `wake`, enemies stunned for the whole turn or ones held in melee.
+- Held in melee (`held_by()`): a walker or flyer (marked, or `Hunt.PLAYER`) 1 cell from a hero (no totem, summon or `wake`) that targets it or that it targets fights that hero and no longer goes for You; taunts, totems and Come at Me go first. Bosses and ranged enemies are never held.
+- `goes_for_you(unit)`: marked, not held in melee and not drawn away by a taunt or totem (Come at Me wins: everyone strikes from where it stands). How it gets there (`kind_of`, `act()`):
   - boss and ranged strike You from where they stand;
   - a flyer jumps (event `jump`, target = commander) to the free cell nearest `PLAYER_CELL` and strikes from there;
   - a walker runs over the floor (a step costs `RUN` = a third of a normal one) and strikes You only within `REACH` = 2 cells of `PLAYER_CELL`. With its way closed it attacks a hero in reach, never You from afar. `is_running(unit)` = not there yet.

@@ -1,7 +1,8 @@
 class_name SpellAim
 extends Node
 ## Casting a card or skill by hand: drag it onto the field, or click it (which only picks it up)
-## and then click the field, or click it again. Aimed cards show their circle; cards and skills that hit or help one unit wait for a
+## and then click the field, or click it again. A click or key on a card or own skill that goes on
+## one unit and has only one to pick casts it at once (Sexy HaloWisp can't be undone, so it waits). Aimed cards show their circle; cards and skills that hit or help one unit wait for a
 ## click on it (BattleSim.card_picks / skill_picks). A unit under the pointer always gets hit: units
 ## the card can't go on are looked through, and an area moves onto it when it would miss.
 ## A skill card with a shape (`skill`, the hero whose skill it is) is aimed the same way.
@@ -75,16 +76,25 @@ func active() -> bool:
 	return card != null or skill != null
 
 
-func start(p_card: CardInstance, drag: bool) -> void:
+## True if the card is now held, or was cast at once on its only target.
+func start(p_card: CardInstance, drag: bool) -> bool:
 	cancel()
 	if not can_play.call(p_card):
-		return
+		return false
 	card = p_card
+	if not drag and not _aimed() and not _charms():
+		var picks := _picks()
+		if picks.size() == 1:
+			card = null
+			_press_at = Vector2.INF
+			cast_requested.emit(p_card, picks[0], BattleSim.NO_AIM)
+			return true
 	_dragging = drag
 	_picked_at = _press_at
 	_press_at = Vector2.INF
 	var view := _hand.card_of(card)
 	_begin(view)
+	return true
 
 
 ## A press on the skill card of `unit` (at `press_at`) or its number key: picks it up. On the held

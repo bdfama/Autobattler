@@ -7,7 +7,11 @@ extends RefCounted
 const WorldEndFx := preload("res://scripts/ui/fx/world_end_fx.gd")
 const SurgeFx := preload("res://scripts/ui/fx/surge_fx.gd")
 
+## Seconds a struck curse is still shown: long enough to slide in first.
+const CURSE_SHOWN := 0.9
+
 var screen: BattleScreen
+var _fallen: FallenShow ## Made when the first hero falls.
 
 
 func _init(owner_screen: BattleScreen) -> void:
@@ -29,11 +33,37 @@ func _flash_relic(event: Dictionary) -> void:
 	tween.parallel().tween_property(icon, "modulate", Color.WHITE, 0.25)
 
 
+## A fallen hero (its event says by what): the line over the place and the chip. Returns the words for the log.
+func _show_fallen(event: Dictionary) -> String:
+	if not event.has("cause"):
+		return ""
+	if not is_instance_valid(_fallen):
+		_fallen = FallenShow.new()
+		screen.add_child(_fallen)
+		_fallen.setup(screen)
+	_fallen.add(event)
+	return ". " + FallenShow.line_of(event)
+
+
 func _trigger_if_curse(card: CardInstance) -> void:
 	if card.data.kind != CardData.Kind.CURSE or screen.sim == null or screen.sim.finished:
 		return
 	screen.sim.trigger_curse(card)
 	_apply_events(screen.sim.take_events())
+	screen._after(CURSE_SHOWN, _put_curse_away.bind(card))
+
+
+## The curse has been seen: it drops out of the hand and goes to the discard (Dead Weight stays).
+func _put_curse_away(card: CardInstance) -> void:
+	if not screen.hand.has(card):
+		return
+	var view := screen._hand_view.card_of(card)
+	screen.deck.put_curse_away(card)
+	if screen.hand.has(card):
+		return
+	if view != null:
+		screen._hand_view.toss([view.instance]) # Equal ones share a view; the rest come back at once.
+	screen._refresh_hand()
 
 
 ## With `with_shots` ranged attacks fire a projectile and what they do shows when it lands.
@@ -212,7 +242,7 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 					if fallen != null and fallen.summoned: # Its cell is free for the next one.
 						token.mouse_filter = Control.MOUSE_FILTER_IGNORE
 				screen._refresh_hand()
-				screen._write("[color=#ff6b6b]%s is defeated[/color]" % screen._name_of(event["unit"]))
+				screen._write("[color=#ff6b6b]%s is defeated%s[/color]" % [screen._name_of(event["unit"]), _show_fallen(event)])
 			"spell":
 				screen._write("You cast [b]%s[/b]" % event["name"])
 			"mark":
@@ -398,7 +428,9 @@ func _wait_for_shot(event: Dictionary, shot: Dictionary) -> bool:
 		for index in range(screen._shots.size() - 1, -1, -1):
 			var held: Array[Dictionary] = screen._shots[index]["events"]
 			if held.any(func(e: Dictionary) -> bool: return e["target"] == event["unit"]):
-				held.append({"type": "died", "unit": event["unit"], "target": event["unit"]})
+				var later := event.duplicate()
+				later["target"] = event["unit"]
+				held.append(later)
 				return true
 		return false
 	if event["type"] == "gold":
@@ -494,6 +526,8 @@ func _add_summons(event: Dictionary) -> void:
 
 ## A fallen hero stands up again on its (maybe new) cell.
 func _on_revived(event: Dictionary) -> void:
+	if is_instance_valid(_fallen):
+		_fallen.remove(event["unit"])
 	var token: UnitToken = screen._tokens.get(event["unit"])
 	var unit := screen._unit_by_id(event["unit"])
 	if token == null or unit == null:
