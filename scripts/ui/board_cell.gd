@@ -6,7 +6,7 @@ extends Control
 
 const SPOT_LIGHT := Color(1.0, 0.97, 0.85, 0.5)
 const SPOT_DARK := Color(0.05, 0.08, 0.1, 0.35)
-const SPOT_RADIUS := 9.0
+const SPOT_RADIUS := 9.0 * BoardView.CAMERA
 const PAD_COLORS: Dictionary = {
 	BoardLayout.Spot.MIRE: Color("b06fe0"), BoardLayout.Spot.EMBER: Color("f0553a"),
 }

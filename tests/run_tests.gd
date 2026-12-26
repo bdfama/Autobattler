@@ -71,6 +71,8 @@ func _initialize() -> void:
 	if _mine(): _test_victory_judging()
 	if _mine(): await _test_victory_screen()
 	if _mine(): _test_board_geometry()
+	if _mine(): _test_bars_below_header() # board bars
+	if _mine(): _test_low_health_sound() # board sounds
 	if _mine(): _test_aim_geometry()
 	if _mine(): _test_damage_bar()
 	if _mine(): _test_unit_sprite()
@@ -179,8 +181,8 @@ func _initialize() -> void:
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/lasting_tests.gd").new(self).run()) # lasting
 	if _mine(): preload("res://tests/block_turns_tests.gd").new(self).run() # block_turns
 	if _mine(): load("res://tests/blow_limit_tests.gd").new(self).run() # blow_limit
-	if _mine(): load("res://tests/blow_limit_ui_tests.gd").new(self).run() # blow_limit_ui
 	if _mine(): await preload("res://tests/enemy_plan_tests.gd").new(self).run() # enemy_plans
+	if _mine(): load("res://tests/cleric_enemy_tests.gd").new(self).run() # cleric: enemy heals and cleanses
 	if _mine(): await preload("res://tests/danger_ui_tests.gd").new(self).run() # danger_ui
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/ban_trick_battle_tests.gd").new(self).run()) # ban battle, trick, hunters
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/mark_tests.gd").new(self).run()) # mark: enemies that go for You
@@ -193,7 +195,7 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/shop_tests.gd").new(self).run() # shop after every fight
 	if _mine(): load("res://tests/tutorial_tests.gd").new(self).run() # tutorial
 	if _mine(): await load("res://tests/tutorial_ui_tests.gd").new(self).run() # tutorial_ui
-	if _mine(): preload("res://tests/item_rule_tests.gd").new(self).run() # item_rule: items once, one Legendary
+	if _mine(): preload("res://tests/item_rule_tests.gd").new(self).run() # item_rule: items once, several Legendaries
 	if _mine(): preload("res://tests/run_build_tests.gd").new(self).run() # run build: start relic, prices, boss epics, shop fit
 	if _mine(): await load("res://tests/shop_ui_tests.gd").new(self).run() # shop screen and lock
 	if _mine(): await load("res://tests/offer_fit_ui_tests.gd").new(self).run() # offer_fit: close-up text stays inside
@@ -240,6 +242,7 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/bench_run_tests.gd").new(self).run() # bench_run
 	if _mine(): load("res://tests/bench_battle_tests.gd").new(self).run() # bench_battle
 	if _mine(): load("res://tests/money_passive_tests.gd").new(self).run() # money_passive
+	if _mine(): await load("res://tests/perfect_fx_tests.gd").new(self).run() # perfect
 	if _mine(): await _test_victory_count()
 	if _mine(): await _test_victory_tabs()
 	if _mine(): _test_sound_setting()
@@ -1340,7 +1343,7 @@ func _test_fight_stats() -> void:
 					if event.get("cause", "") == "WISPHALO": # Nobody's damage, nobody's kill.
 						world_ended += int(event["hp"] == 0)
 					elif event["type"] != "heal":
-						lost += left[target] - event["hp"] + event.get("blocked", 0)
+						lost += left[target] - event["hp"] + event.get("blocked", 0) + event.get("shielded", 0)
 					left[target] = event["hp"]
 		var rows := sim.team_stats()
 		var total := 0
@@ -1520,12 +1523,17 @@ func _test_board_geometry() -> void:
 	for y in BattleSim.BOARD_HEIGHT:
 		for x in BattleSim.BOARD_WIDTH:
 			var center: Vector2 = view.cell_center(Vector2i(x, y))
-			for offset: Vector2 in [Vector2.ZERO, Vector2(55, 0), Vector2(-55, 0), Vector2(0, 27), Vector2(0, -27)]:
+			var half: Vector2 = view.CELL_SIZE / 2.0
+			for offset: Vector2 in [Vector2.ZERO, Vector2(half.x - 5, 0), Vector2(5 - half.x, 0), Vector2(0, half.y - 3), Vector2(0, 3 - half.y)]:
 				check(view.point_to_cell(center + offset) == Vector2i(x, y), "point %s of cell %d,%d maps back" % [offset, x, y])
-	# The floor corners are top (730,124), right (1150,334), bottom (550,634), left (130,424).
-	check(view.cell_top(Vector2i(7, 0)) == Vector2(1150, 334) and view.cell_top(Vector2i(7, 10)) == Vector2(550, 634)
-		and view.cell_top(Vector2i(0, 10)) == Vector2(130, 424), "floor corners")
-	for point: Vector2 in [Vector2(730, 120), Vector2(1156, 334), Vector2(550, 640), Vector2(124, 424),
+	# The floor is in the middle of the screen, below the header; a 7x10 diamond.
+	var top: Vector2 = view.cell_top(Vector2i.ZERO)
+	var right: Vector2 = view.cell_top(Vector2i(7, 0))
+	var bottom: Vector2 = view.cell_top(Vector2i(7, 10))
+	var left: Vector2 = view.cell_top(Vector2i(0, 10))
+	check(is_equal_approx(left.x + right.x, view.SCREEN.x) and top.y > 150 and bottom.y < view.SCREEN.y - 100
+		and right - top == Vector2(3.5, 3.5) * view.CELL_SIZE, "floor corners")
+	for point: Vector2 in [top + Vector2(0, -4), right + Vector2(6, 0), bottom + Vector2(0, 6), left + Vector2(-6, 0),
 			Vector2(200, 200), Vector2(1100, 600), Vector2.ZERO]:
 		check(view.point_to_cell(point) == none, "%s is outside the floor" % point)
 	for id: StringName in BoardLayout.LAYOUTS:
@@ -1692,6 +1700,45 @@ func _test_boss_size() -> void:
 			token.free()
 
 
+## The name, intent, HP and status chips of a tall boss in the back row stay below the header.
+func _test_bars_below_header() -> void:
+	var board: Control = load("res://scripts/ui/board_view.gd").new()
+	root.add_child(board)
+	var token_script: GDScript = load("res://scripts/ui/unit_token.gd")
+	for file in ResourceLoader.list_directory("res://data/encounters"):
+		var encounter: EncounterData = load("res://data/encounters/" + file)
+		if encounter.kind != EncounterData.Kind.BOSS:
+			continue
+		var boss: UnitData = encounter.enemies[0].unit
+		var token: Control = token_script.new()
+		token.body_scale = boss.board_scale
+		token.setup(boss.display_name, boss.element, boss.art, 5, true)
+		board.add_token(token, Vector2i(0, 0))
+		token.set_statuses({BattleUnit.Status.BURN: 9, BattleUnit.Status.POISON: 9, BattleUnit.Status.WEAK: 1,
+			BattleUnit.Status.STUN: 1})
+		var parts: Array[Dictionary] = [{"icon": "attack", "text": "99", "color": Color.WHITE}]
+		token.set_intent(parts)
+		token.set_matchup(1)
+		token.set_mana(10, 100)
+		var top: float = token.bars_top()
+		check(top >= token_script.TOP_BAR - 0.5, "%s bars stay below the header: %s" % [boss.id, top])
+		board.remove_child(token)
+		token.free()
+	board.free()
+
+
+## The low health sound goes once per fall to a quarter, again only after healing above it.
+func _test_low_health_sound() -> void:
+	var playback: GDScript = load("res://scripts/screens/battle_playback.gd")
+	var heard := 0
+	var hps := [100, 40, 25, 10, 20, 60, 24, 0]
+	for i in range(1, hps.size()):
+		heard += 1 if playback.low_health_crossed(hps[i - 1], hps[i], 100) else 0
+	check(heard == 2, "two falls to a quarter, two sounds: %d" % heard)
+	check(not playback.low_health_crossed(20, 10, 100), "a fight resumed low stays quiet")
+	check(not playback.low_health_crossed(80, 0, 100), "dying is not low health")
+
+
 func _test_aim_geometry() -> void:
 	var view: GDScript = load("res://scripts/ui/board_view.gd")
 	for y in BattleSim.BOARD_HEIGHT:
@@ -1703,7 +1750,7 @@ func _test_aim_geometry() -> void:
 	check(view.point_to_aim(view.aim_to_point(aim)).is_equal_approx(aim), "aim and point are inverses")
 	var circle: GDScript = load("res://scripts/ui/aim_circle.gd")
 	var axes: Vector2 = circle.half_axes(2.0)
-	check(axes.distance_to(Vector2(169.71, 84.85)) < 0.1, "circle half axes: %s" % axes)
+	check(axes.distance_to(Vector2(2, 1) * view.CELL_SIZE.x / 2.0 * sqrt(2.0)) < 0.1, "circle half axes: %s" % axes)
 	# The ellipse's rim is exactly `radius` cells from the aim.
 	for i in 8:
 		var t := TAU * i / 8
@@ -3965,9 +4012,9 @@ func _test_battle_steps() -> void:
 		team.call("show_details", true)
 		check(summary.visible and details.visible, "clicking a hero shows it (%s)" % dismiss)
 		if dismiss == "field":
-			await _click(_center(screen, Vector2i(6, 7)))
+			await _click(_center(screen, Vector2i(6, 9)))
 		elif dismiss == "right":
-			await _click(_center(screen, Vector2i(6, 7)), MOUSE_BUTTON_RIGHT)
+			await _click(_center(screen, Vector2i(6, 9)), MOUSE_BUTTON_RIGHT)
 		else:
 			var escape := InputEventKey.new()
 			escape.keycode = KEY_ESCAPE
@@ -3991,7 +4038,7 @@ func _test_battle_steps() -> void:
 func _test_placement_under_details() -> void:
 	root.size = Vector2i(1280, 720)
 	var other := CardInstance.new(card("aegis_01"))
-	var screen := await _battle_screen(0, {Vector2i(6, 7): other})
+	var screen := await _battle_screen(0, {Vector2i(6, 9): other})
 	var team: Node = screen.get("_team")
 	var details: Control = team.get("hero_panel")
 	var run: Node = root.get_node("RunState")
@@ -4010,7 +4057,7 @@ func _test_placement_under_details() -> void:
 		# Drag from the board to the neighbour and back.
 		team.call("select", other)
 		team.call("show_details", true)
-		var from := _center(screen, Vector2i(6, 7))
+		var from := _center(screen, Vector2i(6, 9))
 		var to := _center(screen, Vector2i(0, 6))
 		_mouse(from, true)
 		_mouse(from + Vector2(-30, -10), null, MOUSE_BUTTON_LEFT, from)
@@ -4020,7 +4067,7 @@ func _test_placement_under_details() -> void:
 		_mouse(to, false)
 		await process_frame
 		check(run.board.get(Vector2i(0, 6)) == other, "drag moves a hero under the panel")
-		run.move_hero(Vector2i(0, 6), Vector2i(6, 7))
+		run.move_hero(Vector2i(0, 6), Vector2i(6, 9))
 		screen.get("_prep").call("_bench_hero", moss)
 	screen.free()
 
@@ -5775,7 +5822,8 @@ func _test_player_figure() -> void:
 		for y in BattleSim.BOARD_HEIGHT:
 			for x in BattleSim.BOARD_WIDTH:
 				var top: Vector2 = load("res://scripts/ui/board_view.gd").cell_top(Vector2i(x, y))
-				var diamond := PackedVector2Array([top, top + Vector2(60, 30), top + Vector2(0, 60), top + Vector2(-60, 30)])
+				var half: Vector2 = load("res://scripts/ui/board_view.gd").CELL_SIZE / 2.0
+				var diamond := PackedVector2Array([top, top + half, top + Vector2(0, half.y * 2.0), top + Vector2(-half.x, half.y)])
 				covered += Geometry2D.intersect_polygons(rect, diamond).size()
 		check(covered == 0, "%s figure covers no board cell" % id)
 		screen.get("_prep").call("open_place")

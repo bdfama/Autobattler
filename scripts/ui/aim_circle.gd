@@ -1,12 +1,12 @@
 class_name AimCircle
 extends Node2D
 ## The area of an aimed spell, lying on the floor of the board. Its position is the aim point in
-## board coordinates. A circle of r cells is an ellipse of (84.85r, 42.43r) on screen; a ROW or
+## board coordinates. A circle of r cells is an ellipse of (63.6r, 31.8r at CAMERA 0.75) on screen; a ROW or
 ## COLUMN is the isometric strip from aim - r to aim + r (cell units) over the whole floor; a CONE
 ## has its apex at `origin`, points at the aim and is r long (BattleSim._in_area).
 
 ## Half width on screen of a circle of one cell; the half height is half of it.
-const CELL_RADIUS := 60.0 * sqrt(2.0)
+const CELL_RADIUS := BoardView.CELL_SIZE.x / 2.0 * sqrt(2.0)
 const EMPTY_COLOR := Color(0.62, 0.66, 0.68)
 const SPIN := 0.6 ## Radians per second.
 const MARKS := 16

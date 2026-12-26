@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_plan")
 act_names = Array[String](["The Verdant Vale", "The Ashen Wastes"])
-boss_slots = Array[int]([2, 1])
+boss_slots = Array[int]([2, 0])
 hero_join_levels = Array[int]([1, 2])
 bans_per_world = Array[int]([1, 2])
 quota_rare = Array[int]([5, 7])

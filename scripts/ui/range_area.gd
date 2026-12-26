@@ -89,5 +89,5 @@ func _draw() -> void:
 
 func _ring(at: Vector2, tint: Color, width: float) -> void:
 	draw_set_transform(at, 0.0, Vector2(1.0, 0.5))
-	draw_arc(Vector2.ZERO, 40.0, 0.0, TAU, 40, tint, width, true)
+	draw_arc(Vector2.ZERO, 40.0 * BoardView.CAMERA, 0.0, TAU, 40, tint, width, true)
 	draw_set_transform(Vector2.ZERO)

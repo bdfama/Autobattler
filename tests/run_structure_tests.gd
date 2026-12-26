@@ -33,6 +33,9 @@ func run() -> void:
 	_test_map()
 	_test_slots()
 	_test_boss_rewards()
+	_test_eternal_world()
+	_test_eternal_fallen()
+	_test_eternal_old_saves()
 	_test_mage_rewards()
 	_test_boss_heals()
 	_test_buy_heal()
@@ -53,12 +56,12 @@ func run() -> void:
 		FileAccess.open(player_file, FileAccess.WRITE).store_buffer(before)
 
 
-func _win(type := MapNode.Type.FIGHT, floor_index := 1) -> void:
+func _win(type := MapNode.Type.FIGHT, floor_index := 1) -> String:
 	run_state.current_node = run_state.map.filter(func(n: MapNode) -> bool: return n.floor_index == floor_index)[0].index
 	var node: MapNode = run_state.map[run_state.current_node]
 	node.type = type
 	node.encounter = db.library.encounters[&"golem_pair"]
-	run_state.finish_battle("player", PlayerHp.to_points(run_state.hp))
+	return run_state.finish_battle("player", PlayerHp.to_points(run_state.hp))
 
 
 func _kinds() -> Array:
@@ -285,16 +288,16 @@ func _test_slots() -> void:
 	run_state.pending_picks.clear()
 	var slots: Array = [run_state.board_limit()]
 	for world in 6:
-		t.check(run_state.places_to_hero_pick() == (3 if world < 4 else 0), "world %d: fights to the next slot" % (world + 1))
+		t.check(run_state.places_to_hero_pick() == (3 if world < 1 else 0), "world %d: fights to the next slot" % (world + 1))
 		_win(MapNode.Type.FIGHT, 0)
 		_win(MapNode.Type.ELITE, 1)
-		t.check(_kinds().is_empty() and run_state.places_to_hero_pick() == (1 if world < 4 else 0), "nothing to pick before the boss")
+		t.check(_kinds().is_empty() and run_state.places_to_hero_pick() == (1 if world < 1 else 0), "nothing to pick before the boss")
 		_win(MapNode.Type.BOSS, 2)
 		slots.append(run_state.board_limit())
 		t.check(_kinds().is_empty(), "no hero with the new slot: %s" % [_kinds()])
 		run_state.pending_picks.clear()
 		run_state.start_next_act()
-	t.check(slots == [1, 3, 4, 5, 6, 6, 6], "the hero slots: %s" % [slots])
+	t.check(slots == [1, 3, 3, 3, 3, 3, 3], "the hero slots: %s" % [slots])
 
 
 ## After a world's boss: David gets the slot, a relic and one raise; Gwyn keeps her spell and cards.
@@ -319,6 +322,92 @@ func _test_boss_rewards() -> void:
 		if david:
 			t.check(run_state.board_limit() == slots + db.library.rules.boss_slots[0], "and the slots")
 	run_state.pending_picks.clear()
+
+
+## A run that is past its last world, on the map of Eternal 1.
+func _enter_eternal(player: PlayerClassData, p_seed: int) -> void:
+	run_state.start_run(player, p_seed)
+	run_state.pending_picks.clear()
+	for i in db.library.rules.worlds_per_run:
+		run_state.start_next_act()
+	run_state.cleared_all_acts = true
+
+
+## Everything a win could hand out.
+func _holdings() -> Array:
+	return [run_state.deck.map(func(c: CardInstance) -> Array: return [c.data.id, c.level]), run_state.relics.duplicate(),
+		run_state.fallen.size(), run_state.pending_picks.size(), run_state.totem_offer.size(), run_state.board_limit(),
+		run_state.boss_chest, run_state.card_raise, run_state.pending_relic_choice, run_state.has_pending_level_up(),
+		run_state.chest_turns, run_state.chest_par_turns, run_state.chest_seconds]
+
+
+func _test_eternal_world() -> void:
+	var save_script: GDScript = load("res://scripts/autoload/run_save.gd")
+	var file: String = save_script.file_path
+	save_script.file_path = "user://run_structure_test.json"
+	var types := [MapNode.Type.FIGHT, MapNode.Type.ELITE, MapNode.Type.BOSS]
+	for player: PlayerClassData in [warrior, mage]:
+		_enter_eternal(player, 41)
+		var held := _holdings()
+		var screens: Array = []
+		var bad := 0
+		t.check(run_state.is_eternal() and run_state.choices_ahead().is_empty() and run_state.places_to_hero_pick() == 0,
+				"%s: nothing announced in Eternal" % player.id)
+		for i in 3:
+			var gold: int = run_state.gold
+			run_state.hp = 50
+			_stand_on(i + 1)
+			run_state.note_pace(3, 20.0)
+			screens.append(_win(types[i], i))
+			bad += int(run_state.gold <= gold or _holdings() != held or not run_state.open_rewards().is_empty()
+					or not run_state.rewards_done or (i == 2 and run_state.hp != run_state.max_hp))
+			save_script.checkpoint(screens[i])
+			bad += int(save_script.resume() != screens[i])
+			held = _holdings() # A reload makes new objects.
+		t.check(screens == ["map", "map", "shop"] and bad == 0, "%s: only gold in Eternal: %s, %d bad" % [player.id, screens, bad])
+		run_state.leave_shop()
+		t.check(run_state.act_name() == "Eternal 2" and run_state.board_limit() == held[5], "%s: and on" % player.id)
+	save_script.clear()
+	save_script.file_path = file
+	run_state.owns_save = false
+
+
+func _test_eternal_fallen() -> void:
+	_enter_eternal(warrior, 42)
+	run_state.acquire(db.library.cards[&"briarwyn"])
+	var hero: CardInstance = run_state.heroes()[0]
+	run_state.place_hero(hero, Vector2i(3, 6))
+	run_state.current_node = 0
+	var screen: String = run_state.finish_battle("player", PlayerHp.to_points(run_state.hp), [hero] as Array[CardInstance])
+	t.check(screen == "map" and run_state.fallen.has(hero) and not run_state.heroes().has(hero) and run_state.pending_picks.is_empty(),
+			"a hero that falls in Eternal brings no new one")
+	run_state.gold = 999
+	t.check(run_state.open_shop()["fallen"].has(hero) and run_state.buy_back(hero) and run_state.heroes().has(hero),
+			"but can be bought back")
+
+
+## Saves from before Eternal gave only gold: waiting at the rewards, mid-world and after the boss.
+func _test_eternal_old_saves() -> void:
+	var save_script: GDScript = load("res://scripts/autoload/run_save.gd")
+	var file: String = save_script.file_path
+	save_script.file_path = "user://run_structure_test.json"
+	var cases := [["rewards", 0, "rewards"], ["rewards", 2, "rewards"], ["shop", 2, "rewards"], ["map", 0, "map"]]
+	for case: Array in cases:
+		_enter_eternal(warrior, 43)
+		_stand_on(case[1] + 1)
+		run_state.rewards_done = false
+		run_state.pending_next_act = case[1] == 2
+		run_state.pending_relic_choice = case[0] != "map"
+		save_script.checkpoint(case[0])
+		t.check(save_script.resume() == case[2] and run_state.is_eternal() and run_state.open_rewards().is_empty(),
+				"old Eternal save at %s loads" % case[0])
+		run_state.leave_rewards()
+		run_state.leave_shop()
+		t.check(run_state.act_name() == ("Eternal 2" if case[1] == 2 else "Eternal 1") and not run_state.map.is_empty(),
+				"and goes on")
+	save_script.clear()
+	save_script.file_path = file
+	run_state.owns_save = false
 
 
 func _merge_two() -> String:

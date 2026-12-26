@@ -133,8 +133,8 @@ func _draw_floor() -> void:
 		var at := token.position + token.foot()
 		var beat := 0.75 + 0.25 * sin(_time * 5.0)
 		_floor.draw_set_transform(at, 0.0, Vector2(1.0, 0.45))
-		_floor.draw_circle(Vector2.ZERO, 40.0, Color(UiKit.GOLD, 0.22 * beat))
-		_floor.draw_arc(Vector2.ZERO, 40.0, 0.0, TAU, 32, Color("ffe9a0", beat), 4.0)
+		_floor.draw_circle(Vector2.ZERO, 40.0 * BoardView.CAMERA, Color(UiKit.GOLD, 0.22 * beat))
+		_floor.draw_arc(Vector2.ZERO, 40.0 * BoardView.CAMERA, 0.0, TAU, 32, Color("ffe9a0", beat), 4.0)
 		_floor.draw_set_transform(Vector2.ZERO)
 
 
@@ -144,18 +144,20 @@ func _draw_banner() -> void:
 	var down := _entrance("banner", 0.25)
 	draw_cells(_floor, banner_cells, light, 0.2 * beat * down)
 	# It stands beside a hero on its cell, and the cloth flies over the heads around it.
-	var ground := BoardView.cell_center(banner_cell) + Vector2(-34, -4)
+	# Drawn around the middle of its cell, at the size of the units.
+	var center := BoardView.cell_center(banner_cell)
+	var ground := Vector2(-34, -4)
 	ground.y -= 220.0 * (1.0 - ease(down, 2.6))
 	var top := ground + Vector2(0, -178)
-	_floor.draw_set_transform(BoardView.cell_center(banner_cell) + Vector2(-34, -2), 0.0, Vector2(1, 0.45))
+	_floor.draw_set_transform(center + Vector2(-34, -2) * BoardView.CAMERA, 0.0, Vector2(1, 0.45) * BoardView.CAMERA)
 	_floor.draw_circle(Vector2.ZERO, 17.0, Color(0, 0, 0, 0.4))
-	_floor.draw_set_transform(Vector2.ZERO)
+	_floor.draw_set_transform(center, 0.0, Vector2.ONE * BoardView.CAMERA)
 	_floor.draw_rect(Rect2(top.x - 4, top.y - 6, 8, 184), UiKit.OUTLINE)
 	_floor.draw_rect(Rect2(top.x - 2, top.y - 4, 4, 180), PlateArt.BRASS)
 	_floor.draw_circle(top + Vector2(0, -8), 7.0, UiKit.OUTLINE)
 	_floor.draw_circle(top + Vector2(0, -8), 4.5, PlateArt.BRASS_LIGHT)
 	# The cloth waves in columns of 4 pixels, to the side with the fewest units; a swallowtail with a dragon eye.
-	var side := _free_side(top)
+	var side := _free_side(center + top * BoardView.CAMERA)
 	for column in 15:
 		var x := column * 4.0
 		var wave := roundf(sin(_time * 4.0 - column * 0.45) * (0.8 + column * 0.22))
@@ -170,6 +172,7 @@ func _draw_banner() -> void:
 			_floor.draw_rect(Rect2(at + Vector2(0, 28.0 - (4.0 - off) * 2.6), Vector2(4, 4.0 + (4.0 - off) * 5.2)), Color("ffcf5c"))
 			if off <= 0.5:
 				_floor.draw_rect(Rect2(at + Vector2(0, 20), Vector2(4, 20)), Color("3a0f12"))
+	_floor.draw_set_transform(Vector2.ZERO)
 
 
 ## 1 = right of the pole top, -1 = left: where the cloth hides behind the fewest units.
@@ -178,9 +181,9 @@ func _free_side(top: Vector2) -> int:
 	for token: Variant in _tokens.values():
 		if not is_instance_valid(token) or token.modulate.a < 0.5:
 			continue
-		var body := Rect2(token.position + token.foot() + Vector2(-32, -112), Vector2(64, 112))
+		var body := Rect2(token.position + token.foot() + Vector2(-32, -112) * BoardView.CAMERA, Vector2(64, 112) * BoardView.CAMERA)
 		for side: int in count:
-			if body.intersects(Rect2(top.x - (64.0 if side < 0 else 0.0), top.y, 64, 60)):
+			if body.intersects(Rect2(top - Vector2(64.0 if side < 0 else 0.0, 0) * BoardView.CAMERA, Vector2(64, 60) * BoardView.CAMERA)):
 				count[side] += 1
 	return -1 if count[-1] < count[1] else 1
 

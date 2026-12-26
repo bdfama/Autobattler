@@ -29,7 +29,7 @@
 - Heroes owned: `roster_limit()` = `board_limit()` + `rules.bench_places`, at most `rules.roster_size`; old saves keep more.
 - `CardData.on_you_text` follows the class (`player_class` setter): false leaves "On you" out of card texts.
 - A merge takes both halves out of the hero pool; the merged hero is in it instead, drawn flat (`MergedHalves`).
-- Items and skills exist once per run, at most 1 Legendary per hero (`ItemRules`).
+- Items and skills exist once per run; a hero may wear several Legendaries (`ItemRules`).
 - The number of worlds comes only from `rules.worlds_per_run`; per-world numbers live in `data/run_plans/worlds_N.tres` (`rules.use_worlds()`), not in `rules.tres`.
 - Keep `RunMap.choices_ahead` in step with `RunRewards.finish_battle`, `_offer_*` and `RunShop.free_offers`.
 - Treasure is not on the map. Saved data paths that no longer exist are dropped on load (`run-saves.md`).

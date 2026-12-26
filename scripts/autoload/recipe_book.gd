@@ -9,6 +9,8 @@ var _known: Dictionary = {}
 ## Recipe id (String) -> the first three elements, in order, of a recipe that is still unknown.
 var _hints: Dictionary = {}
 var _save: Callable
+## Shows every recipe with its whole order (development version); what was really found is still kept.
+var all_open: bool = false
 ## Something new since the book was last looked at.
 var unseen: bool = false:
 	set(value):
@@ -39,11 +41,11 @@ func to_json() -> Dictionary:
 
 
 func known(id: StringName) -> bool:
-	return _known.has(String(id))
+	return all_open or _known.has(String(id))
 
 
 func order_known(id: StringName) -> int:
-	return _known.get(String(id), 0)
+	return 4 if all_open else int(_known.get(String(id), 0))
 
 
 ## The first elements of an unknown recipe, in order; empty without a hint.
@@ -52,12 +54,12 @@ func hint(id: StringName) -> Array:
 
 
 func count() -> int:
-	return _known.size()
+	return _recipes.size() if all_open else _known.size()
 
 
 ## Anything found or hinted: the tab of the book shows.
 func is_open() -> bool:
-	return not _known.is_empty() or not _hints.is_empty()
+	return all_open or not _known.is_empty() or not _hints.is_empty()
 
 
 ## The recipe and its whole order.
@@ -94,9 +96,9 @@ func note_brew(elements: Array) -> Dictionary:
 
 
 func _find(id: StringName, order: int) -> void:
-	if known(id) and order <= order_known(id):
+	if order <= int(_known.get(String(id), -1)):
 		return
-	_known[String(id)] = maxi(order, order_known(id))
+	_known[String(id)] = order
 	_hints.erase(String(id))
 	_mark_new()
 
