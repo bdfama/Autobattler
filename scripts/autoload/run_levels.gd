@@ -44,6 +44,7 @@ static func _queue_level_up(run: Node, card: CardInstance, copies: Array[CardIns
 		return
 	if card.uses_kit():
 		LevelChoice.queue(card, CardDB.library, run.pending_level_ups, run.rng)
+		run.tutorial.fix_level_choice(run, card)
 		return
 	if card.data.kind == CardData.Kind.HERO and card.has_detonate() and not card.skill_picks.has(CardInstance.DETONATE_KEY) \
 			and not run.pending_level_ups.any(func(e: Dictionary) -> bool: return e["card"] == card and e.has("detonates")):

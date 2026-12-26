@@ -64,6 +64,8 @@ var hand_sort: String = "element|-1|-1"
 var sort_minimized: bool = false
 ## The guide of the tutorial reached its end or was skipped (TutorialRun.stop()).
 var tutorial_done: bool = false
+## Ids of the earned achievements (CardDB.all_achievements()).
+var achievements := PackedStringArray()
 var runs_played: int = 0
 var runs_won: int = 0
 var best_floor: int = 0
@@ -519,6 +521,15 @@ func beat_record(key: String, value: int) -> bool:
 	return old > 0
 
 
+## True only the first time; saved at once.
+func earn_achievement(id: StringName) -> bool:
+	if achievements.has(String(id)):
+		return false
+	achievements.append(String(id))
+	save_game()
+	return true
+
+
 ## Nobody finished a run or the tutorial here yet: the first new game is the tutorial.
 func is_first_game() -> bool:
 	return runs_played == 0 and not tutorial_done
@@ -637,6 +648,7 @@ func save_game() -> void:
 		"hand_sort": hand_sort,
 		"sort_minimized": sort_minimized,
 		"tutorial_done": tutorial_done,
+		"achievements": Array(achievements),
 		"runs_played": runs_played,
 		"runs_won": runs_won,
 		"best_floor": best_floor,
@@ -715,6 +727,7 @@ func load_game() -> void:
 	hand_sort = String(data.get("hand_sort", "element|-1|-1"))
 	sort_minimized = bool(data.get("sort_minimized", false))
 	tutorial_done = bool(data.get("tutorial_done", false))
+	achievements = PackedStringArray(data.get("achievements", []))
 	runs_played = int(data.get("runs_played", 0))
 	runs_won = int(data.get("runs_won", 0))
 	best_floor = int(data.get("best_floor", 0))

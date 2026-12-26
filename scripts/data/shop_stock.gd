@@ -8,6 +8,8 @@ const SECTIONS: Array[String] = ["heroes", "gear", "cards"]
 
 ## See RunState.open_shop().
 static func open(run: Node) -> Dictionary:
+	if run.tutorial.fixes(run) and run.current_node >= 0:
+		return run.tutorial.shop(run)
 	var kept := {}
 	var seen: Array[CardData] = []
 	for key: String in SECTIONS:
@@ -25,7 +27,6 @@ static func open(run: Node) -> Dictionary:
 	var old_pack: Array = [run.shop_kept["pack"]] if run.shop_kept.has("pack") else []
 	offers["packs"] = run.shop_packs(run.shop_kept.get("packs", old_pack))
 	offers["service"] = run.shop_service()
-	run.tutorial.stock_shop(run, offers)
 	run.shop_kept = {}
 	return offers
 
@@ -55,9 +56,11 @@ static func sections(run: Node, shown: Array[CardData], kept: Dictionary) -> Dic
 	gear.append_array(RunOffers.shop_section(run, pool.filter(func(c: CardData) -> bool: return c.is_gear() and not gear.has(c)),
 			rules.shop_gear - gear.size(), Callable(), 0.0, true, shown))
 	var cards_drawn := _build_cards(run, pool.filter(func(c: CardData) -> bool: return c.is_castable()), kept_cards, shown)
+	var hero_list: Array[CardData] = kept_heroes + heroes_drawn
+	run.tutorial.keep_required(run, hero_list, false)
 	return {
 		"fallen": returning,
-		"heroes": kept_heroes + heroes_drawn,
+		"heroes": hero_list,
 		"gear": gear,
 		"cards": kept_cards + cards_drawn,
 	}

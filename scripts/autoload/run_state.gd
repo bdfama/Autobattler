@@ -179,9 +179,7 @@ var tutorial := TutorialRun.new()
 
 ## A warrior run with the guide on; saved decks are neither used nor changed.
 func start_tutorial(p_seed: int = 0) -> void:
-	var warrior := CardDB.get_class_data(&"warrior")
-	start_run(warrior, p_seed, TutorialRun.deck(warrior))
-	tutorial.on = true
+	TutorialRun.start(self, p_seed)
 
 
 ## `p_deck` replaces the saved deck of the class.
@@ -589,8 +587,9 @@ func draw_pile() -> Array[CardInstance]:
 func fight_deck() -> FightDeck:
 	var held := RunRecipes.held(self)
 	var cards := draw_pile().filter(func(c: CardInstance) -> bool: return not held.has(c))
-	var fight := FightDeck.new(rules, cards, hand_size(), energy_per_hand(), rng, _first_hand_less())
+	var fight := FightDeck.new(rules, cards, hand_size(), energy_per_hand(), tutorial.deck_rng(self), _first_hand_less())
 	fight.set_granted(granted_cards())
+	tutorial.order_deck(self, fight)
 	return fight
 
 
@@ -912,6 +911,7 @@ func acquire(data: CardData, chooses := false) -> String:
 	if data.kind == CardData.Kind.HERO:
 		if not chooses and deck.size() > owned and deck.back().uses_kit(): # A new hero asks nothing.
 			LevelChoice.arrive(deck.back(), deck.back().level, CardDB.library, pending_level_ups, rng)
+			tutorial.fix_arrival(self, deck.back())
 		_acquired_heroes[data.id] = int(_acquired_heroes.get(data.id, 0)) + 1
 	reserve.erase(data)
 	changed.emit()

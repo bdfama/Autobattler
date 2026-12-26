@@ -108,7 +108,7 @@ func _show() -> void:
 	foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_body.add_child(foot)
 	foot.add_child(TeamScreen.deck_button(self))
-	if pick["kind"] == &"relic":
+	if pick["kind"] == &"relic" and not RunState.tutorial.on:
 		foot.add_child(_reroll_button())
 	if pick["kind"] in [&"recruit", &"deck_spell"]:
 		var skip_button := UiKit.button("Skip", skip, 140)

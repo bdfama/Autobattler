@@ -132,6 +132,13 @@ func all_relics() -> Array[RelicData]:
 	return list
 
 
+func all_achievements() -> Array[AchievementData]:
+	var list: Array[AchievementData] = []
+	list.assign(library.achievements.values())
+	list.sort_custom(func(a: AchievementData, b: AchievementData) -> bool: return String(a.id) < String(b.id))
+	return list
+
+
 ## The secret recipes of a Player, in the order of their files.
 func recipes_of(class_id: StringName) -> Array[RecipeData]:
 	var list: Array[RecipeData] = []
