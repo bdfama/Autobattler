@@ -46,6 +46,7 @@ func run() -> void:
 	t.check(deck.hand.size() == 6 and deck.last_drawn.is_empty(), "an overfull hand draws nothing")
 	_test_limit(rules, cards, rng)
 	_test_run_limit()
+	_test_no_endless_turn(rules, cards, rng)
 
 	var hex := CardData.new()
 	hex.kind = CardData.Kind.CURSE
@@ -60,6 +61,18 @@ func run() -> void:
 	deck.new_hand()
 	t.check(deck.hand.has(bond) and deck.held() == 1 and not deck.discard.has(bond), "a bond card stays and takes no place")
 	_test_merge(rules, rng)
+
+
+## A card played this turn comes back from the next turn on, so no turn goes on forever.
+func _test_no_endless_turn(rules: GameRules, cards: Array[CardInstance], rng: RandomNumberGenerator) -> void:
+	var deck := FightDeck.new(rules, cards.slice(0, 5), 5, 5, rng)
+	var first := deck.hand[0]
+	deck.pay(first)
+	deck.put_away(first)
+	t.check(deck.draw(1).is_empty() and deck.discard == [first] and not deck.reshuffled, "a card played this turn is not drawn again")
+	deck.end_turn()
+	deck.new_hand()
+	t.check(deck.hand.has(first) and deck.reshuffled, "the next turn it is")
 
 
 ## A higher limit keeps what it drew; a granted card in a full hand takes the place of a drawn one.
