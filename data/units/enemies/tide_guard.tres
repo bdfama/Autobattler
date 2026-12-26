@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="effect_script"]
+[ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="unit_script"]
+[ext_resource type="Script" path="res://scripts/data/effects/shield_effect.gd" id="shield_script"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="damage_script"]
+[ext_resource type="Texture2D" path="res://art/units/tide_guard/south.png" id="art_tex"]
+
+[sub_resource type="Resource" id="tide_guard_shield_weakest"]
+script = ExtResource("shield_script")
+amount = 24
+per_level = 0.0
+target = 5
+
+[sub_resource type="Resource" id="tide_guard_hit_enemy"]
+script = ExtResource("damage_script")
+amount = 16
+per_level = 0.0
+target = 0
+
+[resource]
+script = ExtResource("unit_script")
+id = &"tide_guard"
+display_name = "Tide Guard"
+element = 1
+art = ExtResource("art_tex")
+unit_class = 1
+preferred_zone = 0
+max_hp = 170
+attack = 10
+attack_interval = 1.7
+attack_range = 1
+ability_name = "Wave Wall"
+ability_mana = 90
+ability_effects = Array[ExtResource("effect_script")]([SubResource("tide_guard_shield_weakest"), SubResource("tide_guard_hit_enemy")])

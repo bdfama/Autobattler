@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="effect_script"]
+[ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="unit_script"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="damage_script"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="status_script"]
+[ext_resource type="Texture2D" path="res://art/units/archmage/south.png" id="art_tex"]
+
+[sub_resource type="Resource" id="archmage_hit_all"]
+script = ExtResource("damage_script")
+amount = 20
+per_level = 0.0
+target = 2
+
+[sub_resource type="Resource" id="archmage_weak_all"]
+script = ExtResource("status_script")
+status = 4
+per_level = 0
+target = 2
+turns = 1.0
+
+[resource]
+script = ExtResource("unit_script")
+id = &"archmage"
+display_name = "Archmage"
+element = 1
+art = ExtResource("art_tex")
+board_scale = 1.5
+unit_class = 3
+preferred_zone = 2
+max_hp = 250
+attack = 18
+attack_interval = 1.4
+attack_range = 4
+ability_name = "Blizzard"
+ability_mana = 190
+ability_effects = Array[ExtResource("effect_script")]([SubResource("archmage_hit_all"), SubResource("archmage_weak_all")])

@@ -10,6 +10,8 @@ const LOW_HP := 40
 ## HP extra on targets below LOW_HP.
 @export var low_bonus: int = 0
 @export var low_bonus_per_level: int = 0
+## An enemy's heal grows with its HP (HealRules.growth).
+@export var grows: bool = false
 
 
 func _init() -> void:
@@ -31,10 +33,11 @@ func get_low_bonus(level: int) -> int:
 
 
 func apply(sim: BattleSim, source: BattleUnit, level: int, focus: BattleUnit = null) -> void:
+	var growth := HealRules.growth(self, source)
 	for t in sim.effect_targets(source, self, focus):
-		var value := exact_amount(level)
+		var value := exact_amount(level) * growth
 		if t.hp * 100 < t.max_hp * LOW_HP:
-			value += get_low_bonus(level)
+			value += roundi(get_low_bonus(level) * growth)
 		sim.spell_heal(t, int(round(value)))
 
 

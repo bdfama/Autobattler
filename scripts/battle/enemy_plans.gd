@@ -5,7 +5,9 @@ extends RefCounted
 ## BattleSim itself only uses head_start() and draw_targets().
 
 ## An enemy skill as the player reads it.
-const OWN_WORDS: Array[Array] = [["all heroes", "all monsters"], ["All heroes", "All monsters"], ["all enemies", "all your heroes"],
+## The pairs run in order, so what one pair writes is never swapped again by a later one.
+const OWN_WORDS: Array[Array] = [["your weakest hero", "the weakest monster"], ["your strongest hero", "the strongest monster"],
+	["the strongest enemy", "your strongest hero"], ["all heroes", "all monsters"], ["All heroes", "All monsters"], ["all enemies", "all your heroes"],
 	["All enemies", "All your heroes"], ["the weakest enemy", "your weakest hero"], ["a random enemy", "a random hero"],
 	["random enemies", "random heroes"]]
 
@@ -203,24 +205,40 @@ static func _rows(damage: Dictionary) -> Array[Dictionary]:
 	return rows
 
 
-## Its skill with the damage it really does in this fight.
+## Its skill with the damage and healing it really does in this fight.
 static func ability_text(unit: BattleUnit) -> String:
+	var enemy := unit.team == BattleSim.Team.ENEMY
 	var parts: PackedStringArray = []
 	for effect in unit.ability_effects:
 		if effect == null:
 			continue
-		if effect is DamageEffect and unit.team == BattleSim.Team.ENEMY:
-			var sized: DamageEffect = effect.duplicate()
-			sized.amount *= unit.skill_factor
-			sized.per_level *= unit.skill_factor
-			parts.append(sized.describe(unit.level - 1))
-		else:
-			parts.append(effect.describe(unit.level - 1))
+		var part := (_sized(unit, effect) if enemy else effect).describe(unit.level - 1)
+		if enemy and HealRules.reaches_you(effect): # An enemy's heal never reaches You.
+			part = part.replace(HealRules.and_you(), "")
+		parts.append(part)
 	var text := "%s." % ". ".join(parts)
-	if unit.team == BattleSim.Team.ENEMY: # Effects speak from the side of the caster.
+	if enemy: # Effects speak from the side of the caster.
 		for words: Array in OWN_WORDS:
 			text = text.replace(words[0], words[1])
 	return text
+
+
+## A copy of an enemy's `effect` with the numbers it has in this fight.
+static func _sized(unit: BattleUnit, effect: Effect) -> Effect:
+	if effect is DamageEffect:
+		var damage: DamageEffect = effect.duplicate()
+		damage.amount *= unit.skill_factor
+		damage.per_level *= unit.skill_factor
+		return damage
+	if effect is HealEffect and (effect as HealEffect).grows:
+		var heal: HealEffect = effect.duplicate()
+		var growth := HealRules.growth(heal, unit)
+		heal.amount = heal.exact_amount(unit.level - 1) * growth
+		heal.per_level = 0.0
+		heal.low_bonus = roundi(heal.get_low_bonus(unit.level - 1) * growth)
+		heal.low_bonus_per_level = 0
+		return heal
+	return effect
 
 
 static func _hits_of(effect: Effect) -> int:

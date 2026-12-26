@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="effect_script"]
+[ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="unit_script"]
+[ext_resource type="Script" path="res://scripts/data/effects/shield_effect.gd" id="shield_script"]
+[ext_resource type="Texture2D" path="res://art/units/grave_cleric/south.png" id="art_tex"]
+
+[sub_resource type="Resource" id="grave_cleric_shield_all"]
+script = ExtResource("shield_script")
+amount = 10
+per_level = 0.0
+target = 4
+
+[resource]
+script = ExtResource("unit_script")
+id = &"grave_cleric"
+display_name = "Grave Cleric"
+element = 4
+art = ExtResource("art_tex")
+unit_class = 6
+preferred_zone = 2
+max_hp = 66
+attack = 7
+attack_interval = 1.4
+attack_range = 4
+ability_name = "Bone Ward"
+ability_mana = 90
+ability_effects = Array[ExtResource("effect_script")]([SubResource("grave_cleric_shield_all")])
