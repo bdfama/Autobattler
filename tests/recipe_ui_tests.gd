@@ -313,7 +313,7 @@ func _test_screens() -> void:
 	await t.process_frame
 	shop._packs.assign([&"recipes"])
 	shop._build()
-	shop._buy_pack(0)
+	shop._pack_shelf._buy_pack(0)
 	await t.process_frame
 	var picker: Control = shop.get_node_or_null("RecipePagePicker")
 	t.check(picker != null and state.gold == 999 - t.lib.rules.pack_price, "the shop sells a recipe pack")

@@ -67,8 +67,6 @@ var spare_finds: Dictionary = {}
 var final_boss_id: StringName = &""
 ## Encounter ids of the bosses of the worlds before the last one, in order.
 var boss_ids: Array[StringName] = []
-## Nothing fills or reads this any more; RunMap still clears it on entering a node.
-var last_curse_text: String = ""
 ## The character the player chose for this run ("you").
 var player_class: PlayerClassData:
 	set(value):

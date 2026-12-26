@@ -173,7 +173,6 @@ func _test_busiest() -> void:
 
 func _test_world_unlocks() -> void:
 	_start()
-	state.last_curse_text = ""
 	var screen := await _win(MapNode.Type.FIGHT, 2, 30.0)
 	var first := _find(screen)
 	_take(screen, first)
