@@ -349,7 +349,7 @@ func _test_recipe_slot() -> void:
 	_screen._refresh_hand()
 	t.check(_screen._slots.brew_slot(), "a perfect one is brewed")
 	await _finish_brew()
-	t.check(not _screen.find_children("PerfectFx*", "", false, false).is_empty(), "HaloWisp says PERFECT after the brew")
+	t.check(_screen._wisp.speaks(), "HaloWisp says PERFECT after the brew")
 	await _close()
 	await _test_carried()
 	await _test_burn()

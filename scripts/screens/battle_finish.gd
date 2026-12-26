@@ -139,10 +139,9 @@ func _advance_outro(delta: float) -> void:
 		skip_outro()
 
 
-## HaloWisp still says something about the last blow (PERFECT, a cheer, a Detonate).
+## HaloWisp says or still has to say something about the last blow (PERFECT, a cheer, a Detonate).
 func wisp_speaks() -> bool:
-	return not (screen.find_children("PerfectFx*", "", false, false) + screen.find_children("CheerFx*", "", false, false)
-		+ screen.find_children("DetonateSayFx*", "", false, false)).is_empty()
+	return screen._wisp.speaks()
 
 
 ## Ends the wait after a fight and shows the Victory screen.
@@ -158,4 +157,5 @@ func skip_outro() -> void:
 	screen._fusion.clear()
 	screen._boss_fx.clear()
 	screen._ultimate.clear()
+	screen._wisp.clear()
 	show_panel.call()

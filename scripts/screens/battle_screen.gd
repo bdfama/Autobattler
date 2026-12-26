@@ -188,6 +188,8 @@ var _recipe_fx: RecipeFx
 var _ultimate: UltimateShow
 ## What your own skills leave on the field: banner, mirror, form.
 var _own_marks: OwnSkillMarks
+## When HaloWisp may come.
+var _wisp: WispStage
 ## Your HP as the events told it while the show runs (the sim is already further); -1 outside it.
 var _you_hp: int = -1
 var _last_you_hp: int = 0 ## As last shown outside it.
@@ -225,6 +227,8 @@ func _ready() -> void:
 	add_child(_ultimate)
 	_own_marks = OwnSkillMarks.new().setup(_board, _you_figure, _tokens)
 	add_child(_own_marks)
+	_wisp = WispStage.new(self)
+	add_child(_wisp)
 	_prep._show_prep_board()
 	_refresh_hand()
 	_show_start_mult()

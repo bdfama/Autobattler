@@ -2,7 +2,7 @@ class_name CheerFx
 extends "res://scripts/ui/fx/wisp_line.gd"
 ## Cheer (DUMMY, the HaloWisp figure and a line in pixels): one blow of your side killed several
 ## enemies, HaloWisp flies by and for once says something nice. The line leaves like one of the lines
-## of PERFECT. Real time, holds nothing, takes no clicks and frees itself. Never beside PerfectFx.
+## of PERFECT. Real time, holds nothing, takes no clicks and frees itself. WispStage decides when he comes.
 
 const MOST_IN_A_ROW := 26
 const LINE_AT := Vector2(640, 264) ## Under him, above the middle of the screen.

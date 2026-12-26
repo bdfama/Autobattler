@@ -1,9 +1,10 @@
 class_name AchievementToast
 extends CanvasLayer
 ## Top centre, for a few seconds: an achievement that was just earned
-## (SaveManager.achievement_earned), with HaloWisp casting beside it. The mouse goes through it.
-## Several wait their turn.
+## (SaveManager.achievement_earned), with HaloWisp casting beside it (not in a fight: WispStage). The
+## mouse goes through it. Several wait their turn.
 
+const GROUP := &"achievement_toast"
 const LAYER := 95
 const SECONDS := 4.0
 const FADE := 0.4
@@ -23,6 +24,7 @@ var _figure: HaloWispFigure
 
 func _init() -> void:
 	name = "AchievementToast"
+	add_to_group(GROUP)
 	layer = LAYER
 	_root = Control.new()
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -66,6 +68,7 @@ func advance(delta: float) -> void:
 	if not _root.visible:
 		return
 	_left -= delta
+	_show_figure()
 	_root.modulate.a = clampf(minf(_left, SECONDS - _left) / FADE, 0.0, 1.0)
 	if _left > 0.0:
 		return
@@ -96,8 +99,14 @@ func _next() -> void:
 	var own := HaloWispFigure.size_at(ZOOM)
 	_panel.position = Vector2(roundf((1280.0 - box.x) / 2.0), TOP)
 	_figure.position = Vector2(_panel.position.x - GAP - own.x, roundf(TOP + (box.y - own.y) / 2.0))
+	_show_figure()
 	_figure.cast()
 	_left = SECONDS
 	_root.modulate.a = 0.0
 	_root.visible = true
 	Sfx.play("relic")
+
+
+## Over a battle screen the panel comes alone.
+func _show_figure() -> void:
+	_figure.visible = get_tree().get_nodes_in_group(WispStage.GROUP).is_empty()
