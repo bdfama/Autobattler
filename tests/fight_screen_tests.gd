@@ -71,8 +71,9 @@ func _test_status_icons() -> void:
 	var all := {}
 	for status: int in BattleUnit.STATUS_NAMES:
 		all[status] = 1
+	var chips: GDScript = load("res://scripts/ui/token_chips.gd")
 	token.set_statuses(all)
-	t.check(token._chips.get_child_count() == mini(all.size(), token.CHIPS_PER_ROW * token.CHIP_ROWS), "one chip per status, up to what fits")
+	t.check(token._chips.get_child_count() == mini(all.size(), chips.CHIPS_PER_ROW * chips.CHIP_ROWS), "one chip per status, up to what fits")
 	for element: CardData.Element in CardData.ELEMENTS:
 		token.set_mark(element)
 		t.check(token._mark.visible and token._mark.texture != null, "the %s mark is an icon" % CardData.element_name(element))
@@ -1063,7 +1064,7 @@ func _test_big_hits() -> void:
 	var token = _screen._tokens[foe.id]
 	var mega = token.get_node_or_null("Mega")
 	t.check(mega != null and mega.get_node("Digits").text == "-900" and mega.z_index > 20, "a mega number above the others")
-	var place: Vector2 = token.mega_place(Vector2(1275, -40), Vector2(160, 60))
+	var place: Vector2 = load("res://scripts/ui/token_numbers.gd").mega_place(Vector2(1275, -40), Vector2(160, 60))
 	t.check(place.y >= 46.0 and place.x + 160.0 <= 1280.0, "it stays under the header and on screen")
 	_close()
 
