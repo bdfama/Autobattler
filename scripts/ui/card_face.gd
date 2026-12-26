@@ -397,6 +397,7 @@ func _build_title() -> void:
 		var line := _text(title, font, font_size, UiKit.INK)
 		line.name = "Title"
 		_put(line, rect)
+		_center_on(line, rect.get_center().y, font.get_height(font_size))
 		return
 	font_size = maxi(smallest, 10)
 	while font_size > 8 and _lines(font, title, rect.size.x, font_size) > 2:
@@ -420,8 +421,19 @@ func _build_title() -> void:
 	var top := maxf(1.0, rect.get_center().y - height / 2.0)
 	_fill(Rect2(rect.position.x - 2, top, rect.size.x + 4, height), PLATE, "NamePlate")
 	add_child(label) # Before the size: outside the tree the minimum height uses another font.
-	label.position = Vector2(rect.position.x - 1, top - 2)
-	label.size = Vector2(rect.size.x + 2, height + 4)
+	label.position.x = rect.position.x - 1
+	label.size.x = rect.size.x + 2
+	_center_on(label, top + height / 2.0, height + 4)
+
+
+## Outside the tree a Label's smallest height is that of the default font, so the asked height
+## is refused and the text sinks: set it again once inside, and center on the height it got.
+static func _center_on(label: Label, middle: float, height: float) -> void:
+	var place := func() -> void:
+		label.size.y = height
+		label.position.y = middle - label.size.y / 2.0
+	place.call()
+	label.ready.connect(place, CONNECT_ONE_SHOT)
 
 
 static func _lines(font: Font, text: String, width: float, font_size: int) -> int:

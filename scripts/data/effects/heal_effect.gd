@@ -54,9 +54,8 @@ func describe_in(level: int, circle: bool) -> String:
 	var text := _text(level, circle)
 	if not DavidHeal.is_one_hero_heal(self):
 		return text
-	var who := PlayerClassData.you_name()
 	var suffix := circle_suffix() if circle else target_suffix()
-	return text.replace(suffix, "%s or %s" % [suffix, "you" if who == "You" else who])
+	return text.replace(suffix, "%s or %s" % [suffix, PlayerClassData.card_name()])
 
 
 func _text(level: int, circle: bool) -> String:

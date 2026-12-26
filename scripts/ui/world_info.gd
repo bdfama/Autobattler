@@ -27,17 +27,9 @@ static func role_of(node: MapNode) -> String:
 	return "Fight" if node.type == MapNode.Type.FIGHT else node.label()
 
 
-## "2x Goblin, Shaman Lv2": equal enemies counted together.
+## "2x Goblin, Shaman", see EncounterData.describe().
 static func enemies_text(encounter: EncounterData) -> String:
-	var counts := {}
-	for slot in encounter.enemies:
-		if slot != null and slot.unit != null:
-			var said := "%s%s" % [slot.unit.display_name, " Lv%d" % slot.level if slot.level > 1 else ""]
-			counts[said] = counts.get(said, 0) + 1
-	var parts: PackedStringArray = []
-	for said: String in counts:
-		parts.append(said if counts[said] == 1 else "%dx %s" % [counts[said], said])
-	return ", ".join(parts)
+	return encounter.describe()
 
 
 static func tooltip(node: MapNode) -> String:

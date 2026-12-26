@@ -89,7 +89,7 @@ func _plan(sim: BattleSim, deck: FightDeck, payoff: String, bites: Array) -> voi
 	Bot.play_skills(sim, deck)
 	while not sim.finished:
 		var card := Bot.pick_card(sim, deck.hand, deck.energy)
-		if card == null or (Bot.worth(sim, card.data.combo_type, sim.outlook(card)) < -0.35 and deck.held() + deck.hand_size <= lib.rules.max_hand_size) \
+		if card == null or (Bot.worth(sim, card.data.combo_type, sim.outlook(card)) < -0.35 and deck.held() + deck.hand_size <= deck.hand_limit) \
 				or not deck.pay(card):
 			break
 		var before := {}

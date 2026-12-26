@@ -8,7 +8,7 @@
 [sub_resource type="Resource" id="E0"]
 script = ExtResource("x0")
 mode = 1
-text = "All fallen heroes rise with {hp}% HP. This turn no hero can die, and neither can You. Deal {damage} damage to all enemies"
+text = "All fallen heroes rise with {hp}% HP. This turn no hero can die, and neither can {you}. Deal {damage} damage to all enemies"
 values = {
 "hp": 50,
 "damage": 40.0,

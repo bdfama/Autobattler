@@ -150,7 +150,7 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 				if next == null: next = BattleBot.pick_card(sim, kit_order(hand) if plan == null else plan.without_payoff(kit_order(hand)), deck.energy)
 				var smart := next == null or order >= 1.0 or dice.randf() < order
 				# A good player leaves a card that breaks the combo badly, unless the next draw would not fit.
-				var crowded: bool = deck.held() + deck.hand_size > run.rules.max_hand_size
+				var crowded: bool = deck.held() + deck.hand_size > deck.hand_limit
 				if smart and not forced and not crowded and next != null and guard_card(sim, deck, deck.energy) != next and BattleBot.worth(sim, next.data.combo_type, sim.outlook(next)) < -0.35: next = null
 				if not smart and guard_card(sim, deck, deck.energy) != next:
 					next = null

@@ -15,6 +15,7 @@ All content is Resources (`.tres`); numbers live in `data/rules.tres` (`GameRule
 
 ## Rules that prevent mistakes
 - Tune `values` of relics, totems, fusion skills: the text follows.
+- Card wording: where the text is about the figure (its HP, Block, Shield, healing, hits, dying) write `{you}` in the text: it becomes DAVID or GWYN in capitals (`PlayerClassData.card_name()`; the deck builder tab outside a run, else the last class, else David). Texts to the reader keep "you" ("your next card", "you draw"). Generated texts use the name already. Recipe texts are shown raw by the UI: pass them through `PlayerClassData.fill_you()`.
 - Tune a relic by changing `values` only; the text follows. Flat numbers, no percentages: `per_world` keys count x the world. Budgets (worth in %): Common +15/-8, Rare +22/-10, Epic +30/-15, Legendary +45/-20.
 - Common / Rare cost 1 energy, Epic 2, Legendary 3. Cards have no number of uses. `aim_shape` circle, row or column; radius: one unit 0.8,
 - Everything has an element except relics and charms: Earth (was Nature), Lightning, Fire, Water, Light, Dark (was Shadow). The number in a `.tres` is the enum value: 1 Water, 2 Earth, 3 Fire, 4 Dark, 5 Light, 6 Lightning (saves and old files keep working).

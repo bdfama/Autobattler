@@ -181,8 +181,8 @@ func _update_hint() -> void:
 ## The energy meter and the hand count.
 func _update_energy_label() -> void:
 	screen._meter.set_energy(screen.energy, screen.deck.energy_per_hand)
-	var full := screen.deck.held() >= RunState.rules.max_hand_size
-	screen._hand_count.text = "Hand %d/%d" % [screen.deck.held(), RunState.rules.max_hand_size]
+	var full := screen.deck.held() >= screen.deck.hand_limit
+	screen._hand_count.text = "Hand %d/%d" % [screen.deck.held(), screen.deck.hand_limit]
 	screen._hand_count.add_theme_color_override("font_color", Color("ff8a5c") if full else UiKit.INK)
 	screen._hand_count.visible = screen.phase != BattleScreen.Phase.DONE
 

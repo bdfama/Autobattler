@@ -107,7 +107,7 @@ func noun(circle: bool) -> String:
 				return "%s %d strongest heroes%s" % ["the" if circle else "your", n, inside]
 			return ("the chosen or strongest hero" + inside) if circle else "your strongest hero"
 		Target.YOU:
-			return "you"
+			return PlayerClassData.card_name()
 		Target.ALLY:
 			if n > 1:
 				return "%s%d heroes%s" % ["the " if circle else "", n, center]

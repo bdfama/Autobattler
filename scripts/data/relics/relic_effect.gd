@@ -8,6 +8,11 @@ func draw_bonus() -> int:
 	return 0
 
 
+## Most cards you can hold; 0 = no change.
+func hand_limit() -> int:
+	return 0
+
+
 ## Extra energy each fight.
 func energy_bonus() -> int:
 	return 0

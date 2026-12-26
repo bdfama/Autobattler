@@ -107,7 +107,7 @@ func _test_lone_wolf() -> void:
 	t.check(hunt.element == CardData.Element.DARK and guard.element == CardData.Element.LIGHT
 		and t.lib.classes[&"mage"].skill_pool.has(t.lib.player_skills[&"eclipse_form"]) and t.lib.player_skills[&"eclipse_form"].choices.map(func(c: CardData) -> StringName: return c.id) == [guard.id, hunt.id]
 		and not t.lib.classes[&"mage"].skill_pool.has(hunt), "one per element, the two forms of Eclipse Form in the pool of the Mage")
-	t.check(hunt.build_description().contains("You ") and not hunt.build_description().contains("hero"), "it is for You: " + hunt.build_description())
+	t.check(hunt.build_description().contains("DAVID ") and not hunt.build_description().contains("hero"), "it is for DAVID: " + hunt.build_description())
 	var sim: BattleSim = t._solo(t._you([]))
 	hunt.effects[0].apply(sim, sim.commander, 0)
 	t.check(sim.commander.strength_total() == 22, "Moon Form gives Strength: %d" % sim.commander.strength_total())
@@ -119,6 +119,6 @@ func _test_lone_wolf() -> void:
 func _test_texts() -> void:
 	t.check(t.card("barrier").build_description().contains("Shield"), "Barrier gives Shield: " + t.card("barrier").build_description())
 	var guard: String = t.card("tidal_guard").build_description()
-	t.check(guard.contains("Give 1 Block") and guard.contains("You gain 1 Block"), "Tidal Guard text: " + guard)
+	t.check(guard.contains("Give 1 Block") and guard.contains("DAVID gains 1 Block"), "Tidal Guard text: " + guard)
 	var block := BlockEffect.new()
 	t.check(block.describe(0) == "Gain 1 Block" and block.describe(2) == "Gain 1 Block", "always 1 Block")

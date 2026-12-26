@@ -6,5 +6,5 @@
 script = ExtResource("1")
 id = &"solpetal"
 display_name = "Second Dawn"
-description = "For 1 turn no hero can drop below 1 HP (You not included). Then all heroes and David are healed for {heal}."
+description = "For 1 turn no hero can drop below 1 HP ({you} not included). Then all heroes and {you} are healed for {heal}."
 values = {"heal_power": 1.8, "turns": 1.0}

@@ -104,6 +104,10 @@ func is_ultimate() -> bool:
 
 ## `stats`: the stats of the hero by name. {x} is the amount of "x_power", {x_sum} the sum behind it.
 func describe_with(stats: Dictionary) -> String:
+	return PlayerClassData.fill_you(_describe_with(stats))
+
+
+func _describe_with(stats: Dictionary) -> String:
 	var filled := {}
 	for key: String in values:
 		if not key.ends_with("_power"):

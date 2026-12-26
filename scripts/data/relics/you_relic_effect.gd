@@ -29,13 +29,13 @@ func you_leech(world: int) -> int:
 func describe() -> String:
 	var parts: PackedStringArray = []
 	if strength_per_world != 0:
-		parts.append("+%d Strength per world for you" % strength_per_world)
+		parts.append("+%d Strength per world for %s" % [strength_per_world, PlayerClassData.card_name()])
 	if hp_per_world != 0:
-		parts.append("+%d HP per world for you" % hp_per_world)
+		parts.append("+%d HP per world for %s" % [hp_per_world, PlayerClassData.card_name()])
 	if slots != 0:
-		parts.append("+%d gear slot%s for you" % [slots, "" if slots == 1 else "s"])
+		parts.append("+%d gear slot%s for %s" % [slots, "" if slots == 1 else "s", PlayerClassData.card_name()])
 	if solo_strength_per_world != 0:
-		parts.append("+%d Strength per world for you with no heroes" % solo_strength_per_world)
+		parts.append("+%d Strength per world for %s with no heroes" % [solo_strength_per_world, PlayerClassData.card_name()])
 	if leech_per_world != 0:
-		parts.append("Heal %d HP per world with every hit you deal" % leech_per_world)
+		parts.append("Heal %d HP per world with every hit %s deals" % [leech_per_world, PlayerClassData.card_name()])
 	return ". ".join(parts)

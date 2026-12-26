@@ -1,5 +1,5 @@
 extends RefCounted
-## The run's side of the bench: how many heroes you can own, and no "On you" text for a class
+## The run's side of the bench: how many heroes you can own, and no "On DAVID" text for a class
 ## that wears no items. Part of tests/run_tests.gd.
 
 var t ## The test run: check(), card() and lib.
@@ -37,9 +37,9 @@ func run() -> void:
 
 	var items: Array = ["flame_edge", "concussion"]
 	for id: String in items:
-		t.check(not "On you" in t.card(id).build_description(2), "%s without You text for David" % id)
+		t.check(not "On DAVID" in t.card(id).build_description(2), "%s without figure text for David" % id)
 	run_state.start_run(mage, 5)
 	t.check(run_state.roster_limit() == rules.roster_size, "no bench limit without a board")
 	for id: String in items:
-		t.check("On you: +" in t.card(id).build_description(2), "%s keeps the You text for Gwyn" % id)
+		t.check("On GWYN: +" in t.card(id).build_description(2), "%s keeps the figure text for Gwyn" % id)
 	run_state.start_run(warrior, 1)

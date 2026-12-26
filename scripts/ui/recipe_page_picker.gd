@@ -74,7 +74,7 @@ func _page(index: int) -> Button:
 	title.position = Vector2(14, 118)
 	title.size = Vector2(CARD.x - 28, 28)
 	page.add_child(title)
-	var words := "%s %s" % [RecipeKit.hits_text(recipe), recipe.text]
+	var words := "%s %s" % [RecipeKit.hits_text(recipe), PlayerClassData.fill_you(recipe.text)]
 	var rules := RulesText.create(words, CardData.Element.NEUTRAL, CARD.x - 36, 16, UiKit.INK, true)
 	rules.name = "Text"
 	rules.mouse_filter = Control.MOUSE_FILTER_IGNORE

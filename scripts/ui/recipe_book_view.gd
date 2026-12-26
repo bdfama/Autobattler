@@ -116,7 +116,7 @@ func _entry(recipe: RecipeData, book: RecipeBook) -> Control:
 	if recipe.id in _eaten:
 		_strike_out(row, icons, name_label)
 		return row
-	var words := "%s %s" % [RecipeKit.hits_text(recipe), recipe.text]
+	var words := "%s %s" % [RecipeKit.hits_text(recipe), PlayerClassData.fill_you(recipe.text)]
 	var rules := RulesText.create(words, CardData.Element.NEUTRAL, 292, 13, UiKit.INK)
 	rules.name = "Text"
 	rules.tooltip_text = words

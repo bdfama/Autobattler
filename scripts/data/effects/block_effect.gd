@@ -20,5 +20,5 @@ func describe(_level: int) -> String:
 	if target == Target.SELF:
 		return "Gain 1 Block"
 	if target == Target.YOU:
-		return "You gain 1 Block"
+		return PlayerClassData.card_name() + " gains 1 Block"
 	return "Give 1 Block" + target_suffix()

@@ -4,7 +4,7 @@ extends RefCounted
 ## the balance bot use the same ones.
 ## The hand stays. During the planning cards are played with pay() or put in the recipe slot with
 ## take(), for free. end_turn() only throws away the curses (they struck when drawn), new_hand() at
-## the next turn start draws `hand_size` more, up to `rules.max_hand_size`.
+## the next turn start draws `hand_size` more, up to `hand_limit`.
 
 var rules: GameRules
 var rng: RandomNumberGenerator
@@ -20,6 +20,8 @@ var granted: Array[CardInstance] = []
 var energy: int = 0
 var energy_per_hand: int = 0
 var hand_size: int = 0
+## Most deck cards the hand holds.
+var hand_limit: int = 0
 ## Hands drawn this fight.
 var hands: int = 0
 ## The pile was refilled from the discard by the last draw.
@@ -38,10 +40,11 @@ var _buried: Array[CardInstance] = []
 
 
 func _init(p_rules: GameRules, cards: Array[CardInstance], p_hand_size: int, p_energy: int, p_rng: RandomNumberGenerator,
-		draw_less: int = 0) -> void:
+		draw_less: int = 0, p_hand_limit: int = 0) -> void:
 	rules = p_rules
 	rng = p_rng
 	hand_size = maxi(p_hand_size, 1) # Relics can take cards away, never all of them.
+	hand_limit = p_hand_limit if p_hand_limit > 0 else rules.max_hand_size
 	energy_per_hand = p_energy
 	_first_less = draw_less
 	pile.assign(cards)
@@ -144,7 +147,7 @@ func put_away(card: CardInstance) -> void:
 ## The sim asked for a played card back in the hand (event "return_card"): that card, or any CARD of
 ## that hero. Returns it, or null when there is none or the hand is full.
 func return_card(event: Dictionary) -> CardInstance:
-	if held() >= rules.max_hand_size:
+	if held() >= hand_limit:
 		return null
 	for card in discard:
 		if card.uid == event["card"] or (card.hero != null and card.hero.uid == event["hero"]):
@@ -189,7 +192,7 @@ func draw(count: int) -> Array[CardInstance]:
 			discard.clear()
 			_shuffle(pile)
 			reshuffled = true
-		if pile.is_empty() or held() >= rules.max_hand_size:
+		if pile.is_empty() or held() >= hand_limit:
 			break
 		var card: CardInstance = pile.pop_back()
 		hand.append(card)
@@ -216,7 +219,8 @@ func merge(kept_card: CardInstance, gone: CardInstance) -> void:
 
 
 ## The extra cards of worn skills (RunState.granted_cards) before the fight. One of every kind starts
-## in the hand, on top of the draw; the others go in the pile. Cards no longer given leave.
+## in the hand, on top of the draw (in a full hand instead of a drawn card); the others go in the pile.
+## Cards no longer given leave.
 func set_granted(cards: Array[CardInstance]) -> void:
 	for card in granted:
 		if not cards.has(card):
@@ -232,13 +236,27 @@ func set_granted(cards: Array[CardInstance]) -> void:
 		if card.hero != null:
 			_mix_in(card)
 			continue
-		if not opened.has(card.data) and held() < rules.max_hand_size:
+		if not opened.has(card.data) and _open_place():
 			opened.append(card.data)
 			hand.append(card)
 		else:
 			shuffle_in(card)
 	if held() < hand_size - _first_less:
 		draw(hand_size - _first_less - held())
+
+
+## Room for one more card: in a full hand the last drawn deck card goes back in the pile.
+func _open_place() -> bool:
+	if held() < hand_limit:
+		return true
+	for i in range(hand.size() - 1, -1, -1):
+		var out := hand[i]
+		if not kept.has(out) and not granted.has(out) and out.data.is_castable():
+			hand.remove_at(i)
+			last_drawn.erase(out)
+			shuffle_in(out)
+			return true
+	return false
 
 
 ## A CARD of a hero is a card like the others: it can be in the first hand instead of another one.

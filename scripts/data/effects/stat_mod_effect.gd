@@ -137,14 +137,14 @@ func describe_in(level: int, circle: bool) -> String:
 				var value: float = amounts[stat]
 				if target == Target.YOU or (player_text and target == Target.SELF): # Shown in HP.
 					value = signf(value) * PlayerHp.to_hp(roundi(absf(value)))
-				states.append(_own_verb(stat, value, not one or target == Target.YOU))
+				states.append(_own_verb(stat, value, not one))
 			"no_heal":
 				states.append("can't be healed")
 			_:
 				gains.append(_stat_word(stat, amounts[stat]))
 	var clauses: PackedStringArray = []
 	if not gains.is_empty():
-		clauses.append("%s %s" % ["gets" if one and target != Target.YOU else "get", join_words(gains)])
+		clauses.append("%s %s" % ["gets" if one else "get", join_words(gains)])
 	clauses.append_array(states)
 	var text := sentence(noun(circle)) + " " + join_words(clauses)
 	if turns > 0.0:

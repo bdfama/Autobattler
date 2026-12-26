@@ -23,7 +23,12 @@ func only_adds_you_slots() -> bool:
 				and you.solo_strength_per_world == 0 and you.leech_per_world == 0)
 
 
+## Data texts write the figure as {you} (PlayerClassData.card_name()).
 func build_description() -> String:
+	return PlayerClassData.fill_you(_build_description())
+
+
+func _build_description() -> String:
 	if description != "":
 		return description
 	var parts: PackedStringArray = []

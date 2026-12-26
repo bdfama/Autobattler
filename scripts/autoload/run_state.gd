@@ -313,13 +313,14 @@ func bonuses() -> Array[RelicData]:
 	return list
 
 
+## Cards a new turn draws.
 func hand_size() -> int:
-	var size := rules.base_hand_size + perk_bonus(&"draw_bonus")
-	for relic in bonuses():
-		for effect in relic.effects:
-			if effect != null:
-				size += effect.draw_bonus()
-	return mini(size, rules.max_hand_size)
+	return RunHand.size(self)
+
+
+## Most cards you can hold.
+func hand_limit() -> int:
+	return RunHand.limit(self)
 
 
 ## Energy that comes with every hand.
@@ -587,7 +588,8 @@ func draw_pile() -> Array[CardInstance]:
 func fight_deck() -> FightDeck:
 	var held := RunRecipes.held(self)
 	var cards := draw_pile().filter(func(c: CardInstance) -> bool: return not held.has(c))
-	var fight := FightDeck.new(rules, cards, hand_size(), energy_per_hand(), tutorial.deck_rng(self), _first_hand_less())
+	var fight := FightDeck.new(rules, cards, hand_size(), energy_per_hand(), tutorial.deck_rng(self), _first_hand_less(),
+			hand_limit())
 	fight.set_granted(granted_cards())
 	tutorial.order_deck(self, fight)
 	return fight

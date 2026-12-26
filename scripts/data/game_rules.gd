@@ -29,8 +29,10 @@ const LATE_CONTENT_FLOOR := 2
 @export_group("Cards")
 @export var max_spell_copies: int = 3
 @export var base_hand_size: int = 5
-## You never hold more cards than this; extra draws stay in the deck.
-@export var max_hand_size: int = 8
+## You never hold more cards than this; extra draws stay in the deck. Perks and relics can raise it (RunHand).
+@export var max_hand_size: int = 5
+## No perk or relic raises the hand limit above this.
+@export var top_hand_size: int = 8
 
 ## Hero slots on the board at the start; the bosses of the run give more (`boss_slots`).
 @export var start_slots: int = 1

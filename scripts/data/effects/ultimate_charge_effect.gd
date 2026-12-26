@@ -20,5 +20,4 @@ func apply(sim: BattleSim, source: BattleUnit, level: int, _focus: BattleUnit = 
 
 
 func describe(level: int) -> String:
-	var you := PlayerClassData.you_name()
-	return "%s ultimate fills by %s of 100" % ["Your" if you.to_lower() == "you" else you + "'s", Effect.number(get_amount(level))]
+	return "%s's ultimate fills by %s of 100" % [PlayerClassData.card_name(), Effect.number(get_amount(level))]

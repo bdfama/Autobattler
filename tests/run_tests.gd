@@ -174,6 +174,7 @@ func _initialize() -> void:
 	if _mine(): await _with_templates(func() -> void: await load("res://tests/field_notes_tests.gd").new(self).run()) # field notes
 	if _mine(): await load("res://tests/plate_merge_tests.gd").new(self).run() # plate and merge
 	if _mine(): preload("res://tests/card_look_tests.gd").new(self).run()
+	if _mine(): preload("res://tests/map_text_tests.gd").new(self).run() # map_text: no levels on the map, card names centered
 	if _mine(): await load("res://tests/player_setup_tests.gd").new(self).run()
 	if _mine(): await load("res://tests/deck_code_tests.gd").new(self).run()
 	if _mine(): await _with_templates(func() -> void: load("res://tests/granted_card_tests.gd").new(self).run())
@@ -248,6 +249,7 @@ func _initialize() -> void:
 	if _mine(): await load("res://tests/map_choice_tests.gd").new(self).run()
 	if _mine(): await preload("res://tests/fusion_fx_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/bench_run_tests.gd").new(self).run() # bench_run
+	if _mine(): preload("res://tests/figure_name_tests.gd").new(self).run() # figure_name: texts name DAVID or GWYN, never You
 	if _mine(): load("res://tests/bench_battle_tests.gd").new(self).run() # bench_battle
 	if _mine(): load("res://tests/money_passive_tests.gd").new(self).run() # money_passive
 	if _mine(): await load("res://tests/perfect_fx_tests.gd").new(self).run() # perfect
@@ -384,7 +386,7 @@ func _test_curses() -> void:
 	check(lib.afflictions.size() >= 2, "afflictions load")
 	for c: CardData in curses:
 		check(not c.in_reward_pool and not c.merges() and not c.is_castable(), "curse %s is not a normal card" % c.id)
-	check(card("cursed_blade").build_description() == "When drawn: Deal 12 damage to all heroes. Deal 12 damage to you.", "curse text: " + card("cursed_blade").build_description())
+	check(card("cursed_blade").build_description() == "When drawn: Deal 12 damage to all heroes. Deal 12 damage to DAVID.", "curse text: " + card("cursed_blade").build_description())
 	var sim := _sim([_hero("tide_guardian", Vector2i(3, 5)), _hero("thorn_archer", Vector2i(3, 9))], "slimes")
 	sim.start()
 	for u in sim.units:
@@ -4317,7 +4319,7 @@ func _test_aimed_spells() -> void:
 
 	check(card("mending_light").build_description(1).contains("to the chosen or weakest hero in the circle"), "weakest text")
 	var drain := card("life_drain").build_description(1)
-	check(drain.contains("damage to the enemy nearest the center") and drain.contains("to you"), "drain text: " + drain)
+	check(drain.contains("damage to the enemy nearest the center") and drain.contains("to DAVID"), "drain text: " + drain)
 
 
 func _test_light_root_shock() -> void:

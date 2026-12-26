@@ -40,5 +40,5 @@ func describe_in(level: int, circle: bool) -> String:
 	if target == Target.SELF:
 		return "Gain " + points
 	if target == Target.YOU:
-		return "You gain " + points
+		return PlayerClassData.card_name() + " gains " + points
 	return "Give " + points + (circle_suffix() if circle else target_suffix())
