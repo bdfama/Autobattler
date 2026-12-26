@@ -23,11 +23,8 @@
 - A refused status is stopped before Block, in `add_status` / `stun` (`_immune` for dry runs). The worldeater's own choke ignores Timeless.
 - Anything new that moves or pulls an enemy asks `has(unit, &"rooted")`; a new way to deal Thorns damage uses cause "Thorns".
 
-## Boss skills (`BossSkills` = `sim.boss_skills`, null without a boss with skills; data `data/boss_skills/`, spec `docs/boss-skills.md`)
-- 1/2/3 extra skills by form, one per odd turn (form 1 from turn 3), 1 s into the fighting, fixed rotation, no rng; a boss that cannot act loses it. `next()` is announced while planning. Each skill is a function `_<id>`; numbers in its `values`.
-- Damage is `power`% of `boss.attack` through `deal_damage`; `casting` keeps `BossRules.damage_factor` from applying the form's attack factor twice. Events `boss_skill` (before its effects) and `boss_skill_end`.
-- They touch the player's tools: `TeamMult.shatter()` / `sealed_element` (also refuses cards of that element, `card_refusal` "<Element> is sealed": merged spells only when both halves are; own skills, hero SKILLs and the recipe slot stay), `RecipeRules.known` (set by the screen) / `eaten` (back on the worldeater's choke, `recipes_back`).
-- Balance (2026-12-24, 2 x 48 runs): the fights before the final boss barely change the win rate; the final boss is where skill damage costs runs.
+## Boss skills
+`BossSkills` (`sim.boss_skills`, null without a boss with skills; data `data/boss_skills/`): rules, hooks and events in `docs/boss-skills.md`.
 
 ## Enemy plans
 - Enemy plans (`EnemyPlans`): `all(sim)` = per enemy whom it attacks, how often and how hard, and the skill that goes off when this turn runs (dry run, changes nothing); `skills_on(plans)` = what comes for each of your units. Random targets are drawn when planning starts (`unit.skill_aims`), so the plan is what happens. `head_start` staggers the bars of a group. Skill damage of enemies = text amount x `skill_factor` (`rules.enemy_skill_start/_end`), basic attacks follow `enemy_attack_start/_end`; the extra skills of a boss (`BossSkills`) count in % of its attack. A new boss skill that hits needs a line in `BossSkills.planned_hits`; one that hits all heroes or a row takes the Spirits along (`SpiritRules.reached`).
@@ -47,4 +44,4 @@
 - Plan and fight agree: a hero holds already when it will pick that enemy (`MoveRules.next_target`), an enemy without a target takes the announced one before heroes move (`_aim_hunters`), and a skill set off while planning gets its targets at once (`BossRules.strikes_now`, `EnemyPlans.draw_targets_of`).
 - Random skill targets are stored unredirected (`marks.drawing`), so a totem placed while planning keeps plan and hit alike.
 - `EnemyPlans.on_you(plans, sim)`: what comes for You (`attackers`, `attacks`, `skills`, `shield`, `loss`, `deadly`, `running` = runners that do not hit this turn).
-- David as target (`DavidTarget`, rules in `battle-combat.md`): a card for one hero can be played with `focus` = commander; `DavidTarget.can(sim, card)` tells the screen; `aim_targets(card, aim, sim.commander)` lights him. Without a choice it picks as before. `BattleBot` heals and protects him below half HP when his share is the lowest.
+- David as target (`DavidTarget`, rules in `battle-cards.md`): a card for one hero can be played with `focus` = commander; `DavidTarget.can(sim, card)` tells the screen; `aim_targets(card, aim, sim.commander)` lights him. Without a choice it picks as before. `BattleBot` heals and protects him below half HP when his share is the lowest.

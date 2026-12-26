@@ -17,7 +17,7 @@
 | `ui-results.md` | damage monitor, victory panel, run end |
 | `ui-testing.md` | screenshots, input tests, screen tests |
 
-New details go in the matching file; only rules that prevent mistakes go here. Keep this guide under 7.5 KB.
+New details go in the matching file; only rules that prevent mistakes go here. Keep this guide under 8000 bytes (`tests/guide_size_tests.gd`).
 
 ## Look
 - Colors are `UiKit` constants (kinds: `UiKit.KIND_COLORS`); theme `TealTheme`, frames `PixelFrame`.
@@ -44,11 +44,6 @@ New details go in the matching file; only rules that prevent mistakes go here. K
 - Hero stats only through `HeroStatBlock` (order, names); strong/weak before a fight through `Matchup`; a merged hero shows no element (`defense_element()`).
 - Anything that uses Esc itself must mark the event handled (else `PauseMenu` opens).
 - A texture loaded inside `_draw` turns white: keep it in a member.
-
-## Testing and screenshots
-- Screenshot: `xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1280x720 -s <script>`. If llvmpipe crashes with "Illegal instruction": `GALLIUM_OVERRIDE_CPU_CAPS=avx`. `-s` scripts reach autoloads via `root.get_node("/root/RunState")`.
-- Input tests with real events need `xvfb-run` and `root.warp_mouse` (headless drops report a wrong position); drags need `relative` on motion events.
-- Screen tests load scripts that need autoloads with `load()`, not by class name.
 
 ## Effect scripts (`tests/fx_list_tests.gd` needs every `*_fx.gd` named here)
 - `scripts/ui/`: `fusion_fx.gd` `recipe_fx.gd`

@@ -32,9 +32,9 @@ Details per topic are in `docs/areas/`; read one only when the job is about that
 Every team adds tests for its own area in `tests/`.
 
 ## Stack and folders
-- Art: Aseprite pixel art exported to `art/` (cards 96x144 template, 5 elements: Water, Nature, Fire, Shadow, Light). Code threads ignore Aseprite and its MCP.
+- Art: Aseprite pixel art exported to `art/` (cards 96x144 template, 6 elements: Water, Earth, Fire, Dark, Light, Lightning). Code threads ignore Aseprite and its MCP.
 - `data/` content resources, `scripts/` (autoload, data, battle, screens, ui, dev, leaderboard), `scenes/`, `tests/`, `feedback/` (DevChat inbox, git-ignored), `addons/`.
-- Autoloads: `EventBus` (`go_to("map")`), `SaveManager`, `CardDB` (content + `rules`), `RunState`, `MusicPlayer`, `DevChat`.
+- Autoloads: `EventBus` (`go_to("map")`), `SaveManager`, `CardDB` (content + `rules`), `RunState`, `MusicPlayer`, `Sfx`, `DevChat`.
 
 ## Conventions
 - GDScript style guide: `snake_case` files/functions/vars, `PascalCase` class_name, `UPPER_SNAKE_CASE` constants.

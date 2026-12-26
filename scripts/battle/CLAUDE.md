@@ -8,16 +8,17 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
 | File | Read it when the job is about |
 |---|---|
 | `battle-flow.md` | board, layouts, floor spots, turns, charge, attack speed, walking, pace, WISPHALO, growth |
-| `battle-combat.md` | damage, Block, statuses, effects, stat mods (keys and caps), reactions, aiming, stun, fight stats |
+| `battle-combat.md` | damage, Block, statuses, effects, stat mods (keys and caps), reactions, stun, fight stats |
+| `battle-cards.md` | aimed cards, clicks, card-set effects and statuses, Legendary cards |
 | `battle-heroes.md` | hero skills, shapes, cast range, assassins, skill cards, lingering spells, fusion, perks, CARD kits |
 | `battle-mult.md` | Mult, combos, own skills and ultimates, secret recipes |
 | `battle-enemies.md` | bans, tricks, hunters, boss rules and boss skills, enemy plans |
-| `battle-relics.md` | relic rules, hearts (bond), fight deck, gear stats, fight gold |
+| `battle-relics.md` | relic rules, fight deck, gear stats, Spirits, fight gold |
 
 ## Always
 - Keep it frame-independent and seeded. Data and texts count in turns, never seconds (`ticks(turns)`, 1 turn = 50).
 - Commands work only while `planning`; `step()` then only hands out events. A fight replays by turn (`command_log`).
-- A rules object that is not in use is null (`relic_rules`, `boss_rules`, `bond_rules`, `fusion_rules`, ...): check before use.
+- A rules object that is not in use is null (`relic_rules`, `boss_rules`, `fusion_rules`, ...): check before use.
 - A new rule gets its own file; `battle_sim.gd` does not grow (`TEAMS.md`).
 - Every new or changed fight effect is a dummy (root `CLAUDE.md`).
 
@@ -55,7 +56,7 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
   `status_rules.gd` (heal, Block, statuses, mods, stun), `move_rules.gd` (tick of a unit, hunters, spots), `death_rules.gd`,
   `fight_setup.gd` (building units), `fight_booking.gd` (fight stats).
 - Rules, one file each (`*_rules.gd`, e.g. `round_rules.gd`): `team_mult.gd`, recipe, ultimate, player_skill,
-  round (two rounds), relic (+`element_relics`, `relic_points`), bond (+`bond_more`), boss (+`boss_skills`), ban, trick, linger, totem, perk, mark, wisphalo,
+  round (two rounds), relic (+`element_relics`, `relic_points`), boss (+`boss_skills`), ban, trick, linger, totem, perk, mark, wisphalo,
   gold, shield (+`world_growth`: enemy Thorns/Burn damage and card Shield x`card_power`), bench (`set_bench`, only before the first End turn), hero (+`hero_moves`), fusion (+`fusion_set`, `fusion_nature`, `fusion_mech`).
 - `legend_cards.gd` (`sim.legends`: `stolen_hour`, `deja_vu`, `prism_night`, `army_of_the_fallen`, `reckoning`, `shared`; `legend_effect.gd`). A new gain of Block, Shield,
   Thorns, Regen or heal that bypasses `StatusRules` / `ShieldRules` calls `sim.legends.shared`.
