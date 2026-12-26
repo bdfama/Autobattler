@@ -440,8 +440,9 @@ func request_merge(target: CardInstance, moved: CardInstance, on_swap: Callable 
 			notice.emit("Skills don't fuse." if not BattleSim.hero_pairs else "These can't be fused: a fused skill holds two skills already.")
 		return
 	# The tutorial's merge keeps the hero its shop sells, whichever was dragged.
-	var planned := RunState.tutorial.merge_pair(RunState) if heroes and RunState.tutorial.must_merge(RunState) \
-			else [] as Array[CardInstance]
+	var planned: Array[CardInstance] = []
+	if heroes and RunState.tutorial.must_merge(RunState):
+		planned = RunState.tutorial.merge_pair(RunState)
 	var keeps_moved := not planned.is_empty() and planned[0] == moved
 	var popup := MergePopup.new().setup(moved if keeps_moved else target, target if keeps_moved else moved)
 	popup.on_swap = on_swap
