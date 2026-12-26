@@ -153,8 +153,6 @@ var cleared_all_acts: bool = false
 var pending_next_act: bool = false
 ## The rewards of the last won fight were left (leave_rewards()): the shop is next.
 var rewards_done: bool = false
-## A beaten world boss owes one free level for a card or a hero (CardRaise).
-var card_raise: bool = false
 ## Encounter ids of the normal and elite fights put on a map this run.
 var used_encounters: Array[StringName] = []
 ## What the boss of this world forbids, from its first fight: {"id": StringName (BanData), "element": int
@@ -417,7 +415,7 @@ func available_nodes() -> Array[int]:
 ## The choices the map still holds, so it can announce them: node index -> Array of
 ## {"id": StringName} for every node still reachable (from `from` if that is one of
 ## available_nodes()); nodes without choices are left out. Ids, in this order: &"slot" or &"spells",
-## &"totem", &"relic", &"reward" (also "count": picks) or &"raise" (a boss, classes that place heroes).
+## &"totem", &"relic", &"reward" (also "count": picks).
 ## Changes nothing, no rng.
 func choices_ahead(from: int = -1) -> Dictionary:
 	return RunMap.choices_ahead(self, from)
@@ -948,24 +946,6 @@ func copies_of(data: CardData) -> Array[CardInstance]:
 ## Spells and player cards that can still level up, one per card.
 func upgradable_spells() -> Array[CardInstance]:
 	return RunLevels.upgradable_spells(self)
-
-
-func has_card_raise() -> bool:
-	return CardRaise.pending(self)
-
-
-## What the world boss reward can raise: spells and heroes below their highest level.
-func raisable() -> Array[CardInstance]:
-	return CardRaise.raisable(self)
-
-
-func raise_card(card: CardInstance) -> String:
-	return CardRaise.take(self, card)
-
-
-## Pays rules.card_raise_skip_gold instead of the level.
-func skip_card_raise() -> void:
-	CardRaise.skip(self)
 
 
 ## Shop price of the next level of a spell: that of its lowest copy.

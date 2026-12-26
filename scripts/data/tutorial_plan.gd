@@ -12,6 +12,8 @@ const ENCOUNTERS: Array[StringName] = [&"goblins", &"goblin_heist", &"moth_empre
 const OPENINGS: Array[StringName] = [&"", &"goblins", &"stray_golem"]
 const BOSS := &"moth_empress"
 const BAN := &"toll"
+## The mild passive of the lead per node, in place of the random one: "main" / "opening" -> id.
+const PASSIVES: Array[Dictionary] = [{}, {"main": &"sharp_eyes"}, {"main": &"clear_mind"}]
 ## Added to the start deck: the tutorial shows with it that a card can go on the Player.
 const CARD_FOR_YOU := &"dewdrop_mend"
 

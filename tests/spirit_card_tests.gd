@@ -3,7 +3,7 @@ extends RefCounted
 ## tests/run_tests.gd.
 
 const HIGH := 100000
-const SPIRIT_HP := 60
+const SPIRIT_HP := 40
 const SPIRIT_ATTACK := 15
 
 var t ## The test run: check(), card() and lib.
@@ -73,7 +73,7 @@ func _test_data() -> void:
 	var grove: CardData = t.card("haunted_grove")
 	t.check(grove != null and grove.rarity == CardData.Rarity.EPIC and grove.for_class == &"warrior" and grove.cost == 0
 		and grove.combo_type == CardData.ComboType.BRIDGE and not grove.needs_target() and not grove.is_aimed(), "haunted_grove: data")
-	t.check(t.card("ghost_light").build_description(1).begins_with("2 Spirits fight for you for 2 turns: 60 HP, 15 ATTACK each"),
+	t.check(t.card("ghost_light").build_description(1).begins_with("2 Spirits fight for you for 2 turns: 40 HP, 15 ATTACK each"),
 		"Ghost Light says numbers per Spirit: %s" % t.card("ghost_light").build_description(1))
 	for id in ["keen_eye", "encore"]:
 		var relic: RelicData = t.lib.relics.get(StringName(id))
@@ -174,7 +174,7 @@ func _test_ghost_light() -> void:
 	t.check(_spirits(sim).is_empty(), "the Spirit fades after 2 turns")
 	sim = _fight(0)
 	sim.play_spell(CardInstance.new(t.card("ghost_light"), 2))
-	t.check(_spirits(sim)[0].max_hp == roundi(87 * sim.card_power), "Ghost Light level 2")
+	t.check(_spirits(sim)[0].max_hp == roundi(58 * sim.card_power), "Ghost Light level 2")
 	sim = _fight(1, ["spirit_bell"])
 	var bell := _spirits(sim).size()
 	sim.play_spell(CardInstance.new(t.card("ghost_light")))
@@ -185,22 +185,36 @@ func _test_ghost_light() -> void:
 
 func _test_spirit_cap() -> void:
 	var sim := _fight()
-	for i in 4:
+	for i in 2:
 		sim.play_spell(CardInstance.new(t.card("ghost_light")))
+	t.check(_spirits(sim).size() == 3, "3 Spirits fit without a Spirit relic: %d" % _spirits(sim).size())
 	var first: BattleUnit = _spirits(sim)[0]
-	t.check(_spirits(sim).size() == 8, "8 Spirits fit")
 	sim.play_spell(CardInstance.new(t.card("elder_spirit")))
-	t.check(_spirits(sim).size() == 8 and not first.is_alive(), "the oldest Spirit makes room")
+	t.check(_spirits(sim).size() == 3 and not first.is_alive(), "the oldest Spirit makes room")
 	var elder := _elder(sim)
-	for i in 5:
+	for i in 3:
 		sim.play_spell(CardInstance.new(t.card("ghost_light")))
-	t.check(_spirits(sim).size() == 8 and elder.is_alive(), "an Elder Spirit never makes room")
-	for i in 9:
+	t.check(_spirits(sim).size() == 3 and elder.is_alive(), "an Elder Spirit never makes room")
+	for i in 4:
 		sim.play_spell(CardInstance.new(t.card("elder_spirit")))
-	t.check(_spirits(sim).size() == 8 and _spirits(sim).all(func(u: BattleUnit) -> bool: return u.flags.has(HeroMoves.DRAWS_ALL)),
-		"8 Elder Spirits and no more: %d" % _spirits(sim).size())
+	t.check(_spirits(sim).size() == 3 and _spirits(sim).all(func(u: BattleUnit) -> bool: return u.flags.has(HeroMoves.DRAWS_ALL)),
+		"3 Elder Spirits and no more: %d" % _spirits(sim).size())
 	sim.play_spell(CardInstance.new(t.card("ghost_light")))
-	t.check(_spirits(sim).size() == 8, "no ordinary Spirit among 8 Elder Spirits")
+	t.check(_spirits(sim).size() == 3, "no ordinary Spirit among 3 Elder Spirits")
+	var ids := ["spirit_bell", "restless_soil", "last_whisper"]
+	for count: int in [1, 2, 3]:
+		var more := _fight(1, ids.slice(0, count))
+		for i in 6:
+			more.play_spell(CardInstance.new(t.card("ghost_light")))
+		var most: int = [5, 7, 8][count - 1]
+		t.check(_spirits(more).size() == most, "%d Spirit relics: %d Spirits: %d" % [count, most, _spirits(more).size()])
+	var back := _fight()
+	back.play_spell(CardInstance.new(t.card("ghost_light")))
+	for unit: BattleUnit in _spirits(back):
+		unit.flags[SpiritRules.RETURNED] = true
+	for i in 3:
+		back.play_spell(CardInstance.new(t.card("ghost_light")))
+	t.check(_spirits(back).size() == 5, "returned enemies don't count for the 3: %d" % _spirits(back).size())
 	var packed := _fight()
 	for y in BattleSim.BOARD_HEIGHT:
 		for x in BattleSim.BOARD_WIDTH:
@@ -245,7 +259,7 @@ func _test_elder() -> void:
 		return EnemyPlans.of(sim, u)["target"] == sim.commander), "without Elder Spirit some come for You")
 	sim.play_spell(CardInstance.new(t.card("elder_spirit")))
 	var elder := _elder(sim)
-	t.check(elder != null and elder.max_hp == roundi(240 * sim.card_power) and elder.attack == roundi(15 * sim.card_power)
+	t.check(elder != null and elder.max_hp == roundi(160 * sim.card_power) and elder.attack == roundi(15 * sim.card_power)
 		and elder.data.board_scale > 0.6, "Elder Spirit: a big one")
 	t.check(_all_go_for(sim, elder), "every enemy plans to attack the Elder Spirit")
 	elder.max_hp = HIGH
@@ -307,7 +321,7 @@ func _test_grove() -> void:
 	t.check(_spirits(sim).size() == 2, "an Earth SKILL calls a Spirit too")
 	for i in 10:
 		sim.play_spell(_spell(CardData.Element.EARTH))
-	t.check(_spirits(sim).size() == 8, "Haunted Grove: at most 8")
+	t.check(_spirits(sim).size() == 3, "Haunted Grove: at most 3")
 	sim.run_turn()
 	sim.run_turn()
 	sim.play_spell(_spell(CardData.Element.EARTH))

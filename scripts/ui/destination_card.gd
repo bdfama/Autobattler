@@ -199,7 +199,7 @@ func _add_enemies_and_rule(column: VBoxContainer) -> void:
 	column.add_child(enemies)
 	_add_elite_passives(column)
 	if boss:
-		var rule := BossRulePanel.create(encounter, RunState.act, INNER)
+		var rule := BossRulePanel.create(encounter, RunState.act, INNER, PassiveLines.of_boss(node))
 		if rule != null:
 			(rule.find_child("Who", true, false) as Control).visible = false # The card says who.
 			rule.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -221,33 +221,24 @@ func _add_enemies_and_rule(column: VBoxContainer) -> void:
 	_add_hunters(column)
 
 
-## Eternal: the passives of each Elite, a line each, both rounds.
+## The passives of the Elites, both rounds: "Name: passive, passive". The boss panel has the boss's.
 func _add_elite_passives(column: VBoxContainer) -> void:
 	var list := VBoxContainer.new()
 	list.name = "ElitePassives"
 	list.add_theme_constant_override("separation", 0)
 	list.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for encounter: EncounterData in [node.opening, node.encounter]:
-		if encounter == null:
-			continue
-		for slot in encounter.enemies:
-			if slot == null or not slot.elite:
+	for key: String in ["opening", "main"]:
+		for found in PassiveLines.of_round(node, key):
+			if key == "main" and node.type == MapNode.Type.BOSS and not found["elite"]:
 				continue
-			for text in _elite_passive_lines(slot):
-				var line := _line(text, 15, UiKit.SAND)
-				line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-				line.custom_minimum_size.x = INNER
-				list.add_child(line)
+			var line := _line("%s: %s" % [found["unit"].display_name, PassiveLines.names(found["rows"])], 15, ThreatPanel.TRICK_INK)
+			line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			line.custom_minimum_size.x = INNER
+			list.add_child(line)
 	if list.get_child_count() == 0:
 		list.free()
 		return
 	column.add_child(list)
-
-
-## The one place for an Elite's passives (and the switched-off relics on it) on the map card:
-## "Name: passive, passive". Empty until the passives are on main.
-func _elite_passive_lines(_slot: EncounterSlot) -> PackedStringArray:
-	return PackedStringArray()
 
 
 ## This world's bans, and that the Ban Breaker holds them off.

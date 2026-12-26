@@ -109,10 +109,12 @@ func _face_info() -> Dictionary:
 
 ## A hero, item or skill: no frame, just its picture, name, level and what it does.
 func _build_piece(s: float) -> void:
-	var side := (64.0 if _is_hero() else 48.0) * s
+	# At a chosen width (deck editor) a smaller item picture leaves room for readable rules.
+	var lift := 16.0 if width > 0.0 and not _is_hero() else 0.0
+	var side := (64.0 if _is_hero() else 48.0 - lift) * s
 	var picture := PieceIcon.make_hero_picture(card_data, 63.0 * s, side, UnitSprite.merged_look(instance), level)
 	side = picture.size.x
-	picture.position = Vector2((TEMPLATE_SIZE.x * s - side) / 2.0, (33.5 if _is_hero() else 36.0) * s - side / 2.0)
+	picture.position = Vector2((TEMPLATE_SIZE.x * s - side) / 2.0, (33.5 if _is_hero() else 36.0 - lift * 0.75) * s - side / 2.0)
 	add_child(picture)
 	var title := card_data.display_name
 	if instance != null and _is_hero() and instance.origin != CardInstance.Origin.NONE:
@@ -125,7 +127,7 @@ func _build_piece(s: float) -> void:
 		second.position = picture.position + Vector2(side * 0.7, side * 0.55)
 		add_child(second)
 		title = instance.base_name()
-	_place_fitted(title, Rect2(Vector2(2, 66) * s, Vector2(92, 11) * s), int(9 * s), UiKit.INK,
+	_place_fitted(title, Rect2(Vector2(2, 66 - lift) * s, Vector2(92, 11) * s), int(9 * s), UiKit.INK,
 		HORIZONTAL_ALIGNMENT_CENTER, false)
 	# Without a grade the lines below move up and the text gets its room.
 	var up := 0.0 if UiKit.has_rarity(card_data) else 9.0
@@ -134,14 +136,17 @@ func _build_piece(s: float) -> void:
 		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		line.add_child(UiKit.rarity_tag(card_data.rarity, 16, 12 if compact else 14))
 		add_child(line)
-		line.position = Vector2(0, 77 * s)
+		line.position = Vector2(0, (77 - lift) * s)
 		line.size = Vector2(TEMPLATE_SIZE.x * s, 9 * s)
 	var kind := "Passive" if card_data.is_passive() else CardData.kind_name(card_data.kind)
 	if _is_hero():
 		var price := "%d energy · " % card_data.cost if card_data.is_totem() else "" # Heroes are free.
 		kind = "%s%s%s" % [price, "" if card_data.unit.hero_type == UnitData.HeroType.NONE else card_data.unit.type_name() + " ", UnitData.class_name_of(card_data.unit.unit_class)]
-	_place_fitted("%s · Level %d" % [kind, level], Rect2(Vector2(2, 86 - up) * s, Vector2(92, 8) * s), int(6.5 * s),
-		UiKit.kind_color(card_data.kind).lightened(0.35), HORIZONTAL_ALIGNMENT_CENTER, false)
+	if lift == 0.0: # Else the rules need this line.
+		_place_fitted("%s · Level %d" % [kind, level], Rect2(Vector2(2, 86 - up) * s, Vector2(92, 8) * s), int(6.5 * s),
+			UiKit.kind_color(card_data.kind).lightened(0.35), HORIZONTAL_ALIGNMENT_CENTER, false)
+	else:
+		up += lift + 9.0
 	_place_fitted(_body_text(), Rect2(Vector2(1, 96 - up) * s, Vector2(94, 47 + up) * s), int(8 * s), UiKit.INK,
 		HORIZONTAL_ALIGNMENT_CENTER, true)
 

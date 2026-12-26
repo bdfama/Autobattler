@@ -9,8 +9,6 @@ const GROUND_BURN := 4
 const FIRE_GROUND_TURNS := 2
 const LINE_REACH := 1
 const DEFENSE_CAP := 60
-## Most Spirits on your side at once.
-const MAX_SPIRITS := 8
 ## Unit flags: a Spirit that has not left yet, and one that every enemy attacks (Elder Spirit).
 const SPIRIT := "spirit"
 const DRAWS_ALL := "draws_all"
@@ -620,16 +618,21 @@ func call_spirits(core: FusionRules, sim: BattleSim, unit: BattleUnit, data: Her
 func _add_spirit(core: FusionRules, sim: BattleSim, made: Dictionary, title: String, near: Vector2, hp: int, attack: int,
 		look: UnitData) -> BattleUnit:
 	var unit: BattleUnit = made["unit"]
+	var returned: bool = look != null or made.get("returned", false)
 	# The oldest ordinary Spirit fades to make room.
-	while _own_spirits().size() >= MAX_SPIRITS:
-		var ordinary := _own_spirits().filter(func(s: Dictionary) -> bool: return not s["unit"].flags.has(DRAWS_ALL))
+	var crowd := SpiritRules.crowd(sim, _own_spirits(), returned)
+	while not crowd.is_empty():
+		var ordinary := crowd.filter(func(s: Dictionary) -> bool: return not s["unit"].flags.has(DRAWS_ALL))
 		if ordinary.is_empty():
 			return null
 		_dismiss(core, sim, ordinary[0])
+		crowd = SpiritRules.crowd(sim, _own_spirits(), returned)
 	var spirit := core.summon(sim, title, made.get("body", unit.element), near, hp, attack)
 	if spirit == null:
 		return null
 	spirit.flags[SPIRIT] = true
+	if returned:
+		spirit.flags[SpiritRules.RETURNED] = true
 	if look != null:
 		spirit.attack_range = look.attack_range
 	spirit.flags["cast"] = made

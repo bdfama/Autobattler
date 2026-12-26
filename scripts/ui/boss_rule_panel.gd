@@ -11,15 +11,36 @@ var _state: HBoxContainer
 var _shown: String = "" ## What _state shows now, so it is only rebuilt when that changes.
 var _gain: Label ## What a growing boss gains at the start of the next turn.
 var _next: Label ## The extra skill of this turn's fighting.
+var _passives: Label ## The names; the texts are in the tooltip.
 
 
-## Null for an encounter without a rule. `width` in pixels, `act` picks the form.
-static func create(encounter: EncounterData, act: int, width: float) -> BossRulePanel:
+## Width of the passive names once the fight has narrowed the panel.
+const FIGHT_NAMES := 196.0
+
+
+## Null for an encounter without a rule. `width` in pixels, `act` picks the form; `passives` as
+## PassiveLines.of_boss().
+static func create(encounter: EncounterData, act: int, width: float, passives: Array[Dictionary] = []) -> BossRulePanel:
 	if encounter == null or encounter.rule == null or encounter.enemies.is_empty():
 		return null
 	var panel := BossRulePanel.new()
 	panel._build(encounter, act, width)
+	panel._add_passives(passives, width)
 	return panel
+
+
+func _add_passives(passives: Array[Dictionary], width: float) -> void:
+	if passives.is_empty():
+		return
+	tooltip_text += "\nPassives:\n%s" % PassiveLines.texts(passives)
+	_passives = UiKit.label("Passives: %s" % PassiveLines.names(passives), 15, ThreatPanel.TRICK_INK)
+	_passives.name = "Passives"
+	_passives.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_passives.custom_minimum_size.x = width - 24.0
+	_passives.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var column := _text.get_parent()
+	column.add_child(_passives)
+	column.move_child(_passives, _text.get_index() + 1)
 
 
 func _build(encounter: EncounterData, act: int, width: float) -> void:
@@ -97,6 +118,12 @@ func show_status(status: Dictionary) -> void:
 		# Narrow, so it stays left of the hero tiles; the name is in the tooltip.
 		(find_child("Who", true, false) as Control).visible = false
 		custom_minimum_size.x = 0
+		if _passives != null:
+			_passives.custom_minimum_size.x = FIGHT_NAMES
+		# Wrapped labels know their height only once laid out.
+		minimum_size_changed.connect(reset_size)
+		_gain.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_gain.custom_minimum_size.x = FIGHT_NAMES
 		reset_size()
 	var line := _line_of(status)
 	var gain := gain_line(status.get("next", {}))

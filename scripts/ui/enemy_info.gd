@@ -105,6 +105,7 @@ func setup(sim: BattleSim, unit: BattleUnit, picture: Texture2D, fighting: bool)
 		ready_line = ready_text(turns, fighting)
 	var extra := extra_skills(sim, unit)
 	if extra.is_empty():
+		_passives(column, unit, TEXT)
 		column.add_child(UiKit.heading(ability["name"], 16, UiKit.SKILL_COLOR.lightened(0.3)))
 		column.add_child(RulesText.create(ability["text"], unit.element, TEXT, 15))
 		if ready_line != "":
@@ -120,6 +121,20 @@ func setup(sim: BattleSim, unit: BattleUnit, picture: Texture2D, fighting: bool)
 			column.add_child(RulesText.create("On hit: %s." % effect.describe(0), unit.element, TEXT, 15))
 	column.add_child(UiKit.label(HeroPanel.STEP_TIP, 15, UiKit.MUTED))
 	return self
+
+
+## Always shown in advance, name and text.
+func _passives(parent: Control, unit: BattleUnit, width: float) -> void:
+	var rows := UnitPassives.rows(unit)
+	if rows.is_empty():
+		return
+	var box := VBoxContainer.new()
+	box.name = "Passives"
+	box.add_theme_constant_override("separation", 0)
+	parent.add_child(box)
+	box.add_child(UiKit.heading("Passives", 16, ThreatPanel.TRICK_INK))
+	for row in rows:
+		box.add_child(RulesText.create("%s: %s" % [row["name"], row["text"]], unit.element, width, 15))
 
 
 ## The trick of an Epic, on its leader and on a bomb.
@@ -154,6 +169,7 @@ func _skill_list(parent: Control, unit: BattleUnit, ability: Dictionary, ready_l
 	list.name = "Skills"
 	list.add_theme_constant_override("separation", 2)
 	parent.add_child(list)
+	_passives(list, unit, TEXT)
 	var signature := StringName("%s_signature" % unit.data.id)
 	_skill(list, unit, signature, ability["name"], ability["text"], ready_line)
 	for skill in extra:

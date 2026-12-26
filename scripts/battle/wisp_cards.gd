@@ -22,8 +22,6 @@ var hand_limit: int = 0
 var drunk_turns: int = 0
 ## Card -> what it costs this turn (ADHD), rolled by FightDeck.shuffle_costs().
 var costs: Dictionary = {}
-## Once-per-run cards that were played.
-var _gone: Dictionary = {}
 ## Runs the charmed mob in a fight without fusion rules.
 var _core: FusionRules = null
 
@@ -51,17 +49,6 @@ func refusal(sim: BattleSim, card: CardInstance) -> String:
 ## False when `focus` was clicked for a charm and is no mob that can be picked.
 func focus_ok(sim: BattleSim, card: CardInstance, focus: BattleUnit) -> bool:
 	return focus == null or not is_charm(card) or can_charm(sim, focus)
-
-
-## A card of the deck was played.
-func on_played(sim: BattleSim, card: CardInstance) -> void:
-	if card.data.once_per_run:
-		_gone[card] = true
-		sim._emit("card_gone", {"card": card.uid})
-
-
-func is_gone(card: CardInstance) -> bool:
-	return _gone.has(card)
 
 
 ## The effect of a HaloWisp card resolves.

@@ -43,7 +43,8 @@ func add_foes() -> void:
 		peek.z_index = 2
 		screen.add_child(peek)
 		top = peek.bottom() + 4.0
-	screen._boss_rule = BossRulePanel.create(encounter, RunState.act, 380.0)
+	screen._boss_rule = BossRulePanel.create(encounter, RunState.act, 380.0,
+		PassiveLines.of_boss(RunState.map[RunState.current_node]))
 	if screen._boss_rule != null:
 		foes.visible = false
 		screen._boss_rule.position = Vector2(888, top)

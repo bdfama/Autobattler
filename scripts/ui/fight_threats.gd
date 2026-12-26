@@ -46,19 +46,24 @@ func show_plan(look: BattleSim, later: BattleSim = null) -> void:
 				note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 				panel.get_child(0).add_child(note)
 			add_child(panel)
+		for row in passive_rows(from):
+			var panel := ThreatPanel.passives(row["name"], row["note"], row["text"], PLAN_WIDTH)
+			panel.name = "Threat_%s" % row["id"]
+			add_child(panel)
 	_place()
 
 
 ## The state now; call it as often as you like.
 func show_fight(sim: BattleSim) -> void:
 	var rows := rows_of(sim)
+	rows.append_array(passive_rows(sim))
 	if _fighting and rows == _shown:
 		return
 	_fighting = true
 	_shown = rows
 	_clear()
 	for row in rows:
-		add_child(_chip(row))
+		add_child(_passive_chip(row) if row.has("passive") else _chip(row))
 	_place()
 
 
@@ -79,6 +84,25 @@ static func rows_of(sim: BattleSim) -> Array[Dictionary]:
 		rows.append({"id": trick["id"], "name": trick["name"], "text": trick["text"], "note": trick["note"],
 			"off": not trick["active"], "trick": true})
 	return rows
+
+
+## An Elite's passives, a row per living enemy that has any; a boss's stand on its own panel.
+static func passive_rows(sim: BattleSim) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	for unit in sim.living(BattleSim.Team.ENEMY):
+		var found := UnitPassives.rows(unit) + PassiveLines.off_rows_of(sim, unit)
+		if unit.is_boss or found.is_empty():
+			continue
+		rows.append({"id": "passives_%s" % unit.id, "name": unit.display_name, "note": PassiveLines.names(found),
+			"text": PassiveLines.texts(found), "passive": true})
+	return rows
+
+
+func _passive_chip(row: Dictionary) -> PanelContainer:
+	var panel := ThreatPanel.passives(row["name"], row["note"], row["text"], LINE_WIDTH)
+	panel.name = "Threat_%s" % row["id"]
+	panel.size_flags_horizontal = Control.SIZE_SHRINK_END
+	return panel
 
 
 func is_empty() -> bool:

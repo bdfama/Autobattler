@@ -184,6 +184,7 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/map_text_tests.gd").new(self).run() # map_text: no levels on the map, card names centered
 	if _mine(): await load("res://tests/player_setup_tests.gd").new(self).run()
 	if _mine(): await load("res://tests/deck_code_tests.gd").new(self).run()
+	if _mine(): await load("res://tests/deck_editor_tests.gd").new(self).run() # deck_editor
 	if _mine(): await _with_templates(func() -> void: load("res://tests/granted_card_tests.gd").new(self).run())
 	if _mine(): preload("res://tests/fight_deck_tests.gd").new(self).run()
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/turns_tests.gd").new(self).run()) # turns
@@ -229,7 +230,9 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/tipping_point_tests.gd").new(self).run() # tipping_point: Tipping Point, the growing Moth Empress
 	if _mine(): preload("res://tests/legend_tests.gd").new(self).run() # legends: Stolen Hour, Déjà Vu, Prism Night, Army of the Fallen, Reckoning, Shared Fate
 	if _mine(): preload("res://tests/passive_tests.gd").new(self).run() # passives: passives of enemies
+	if _mine(): load("res://tests/passive_run_tests.gd").new(self).run() # passive_run: boss and Elite passives on the map
 	if _mine(): await load("res://tests/tipping_ui_tests.gd").new(self).run() # tipping_point_ui: the preview, her gains
+	if _mine(): await load("res://tests/legend_ui_tests.gd").new(self).run_all() # legend_ui: the Legendary cards and passives on screen
 	if _mine(): preload("res://tests/round_tests.gd").new(self).run() # rounds
 	if _mine(): preload("res://tests/round_run_tests.gd").new(self).run() # round_run
 	if _mine(): load("res://tests/eternal_run_tests.gd").new(self).run() # eternal_run
@@ -247,6 +250,7 @@ func _initialize() -> void:
 	if _mine(): await preload("res://tests/boss_fx_tests.gd").new(self).run() # boss fx
 	if _mine(): await load("res://tests/run_end_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/run_log_tests.gd").new(self).run()
+	if _mine(): preload("res://tests/fight_log_tests.gd").new(self).run() # fight_log
 	if _mine(): preload("res://tests/chest_tests.gd").new(self).run() # chest
 	if _mine(): preload("res://tests/card_find_tests.gd").new(self).run() # card find
 	if _mine(): load("res://tests/deck_helper_tests.gd").new(self).run() # deck_helper
@@ -1203,10 +1207,10 @@ func _test_spell_screens() -> void:
 	view.free()
 	var builder: Control = load("res://scripts/screens/deck_builder_screen.gd").new()
 	root.add_child(builder)
-	builder._set_filter("Spells")
-	builder._set_group(CardData.SpellGroup.DAMAGE)
-	builder._set_element(CardData.Element.FIRE)
-	var shown: Array = builder._views.keys().filter(func(c: CardData) -> bool: return builder._views[c].visible)
+	var editor: Control = builder.editor
+	editor.toggle_group(CardData.SpellGroup.DAMAGE)
+	editor.toggle_element(CardData.Element.FIRE)
+	var shown: Array = editor.shown_cards()
 	var fits := func(c: CardData) -> bool:
 		return c.is_castable() and c.element == CardData.Element.FIRE and ui.spell_group_of(c) == CardData.SpellGroup.DAMAGE
 	check(not shown.is_empty() and shown.all(fits), "spell sub-filters")

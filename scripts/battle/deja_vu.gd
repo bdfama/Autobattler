@@ -38,6 +38,6 @@ func play(sim: BattleSim) -> void:
 
 static func _can_return(card: CardInstance) -> bool:
 	var data := card.data
-	return not data.once_per_battle and not data.once_per_run and not WispCards.is_wisp_card(data) \
+	return not data.once_per_battle and not WispCards.is_wisp_card(data) \
 		and not LegendCards.is_kind(data, LegendEffect.Kind.DEJA_VU) \
 		and not data.moves.any(func(m: HeroMoveData) -> bool: return m.is_ultimate())

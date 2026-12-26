@@ -248,6 +248,12 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 				screen._write("[color=#ff6b6b]%s is defeated%s[/color]" % [screen._name_of(event["unit"]), _show_fallen(event)])
 			"spell":
 				screen._write("You cast [b]%s[/b]" % event["name"])
+				if with_shots:
+					LegendShow.of(screen).on_spell(event)
+			"recall_cards", "end_turn_request":
+				LegendShow.of(screen).on_deck(event)
+			"prism_night", "reckoning", "shared_fate", "passive":
+				LegendShow.of(screen).on_event(event, with_shots)
 			"mark":
 				var token: UnitToken = screen._tokens.get(event["target"])
 				if token != null:
@@ -313,10 +319,6 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 				# Every card with a new cost slides in again, and every new Bridge.
 				screen._hand_view.deal(screen.deck.hand.filter(func(c: CardInstance) -> bool:
 					return event["type"] == "hand_costs" or not before.has(c)))
-			"card_gone":
-				for card: CardInstance in RunState.deck.duplicate():
-					if card.uid == event["card"]:
-						RunState.remove_card(card)
 			"world_end":
 				_show_world_end(event, events.slice(index + 1))
 				return # The rest is applied when the halo lands.

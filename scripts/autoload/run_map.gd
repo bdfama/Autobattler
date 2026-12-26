@@ -48,6 +48,7 @@ static func generate_map(run: Node) -> void:
 	place_boss(run)
 	for node in run.map:
 		add_opening(run, node, run.rng)
+		RunPassives.draw(run, node)
 
 
 ## Round 1 of a node's fight: none at place 1; normal enemies (hunters too) before the Epic and
@@ -81,6 +82,8 @@ static func ensure_openings(run: Node, fighting: bool) -> void:
 			var dice := RandomNumberGenerator.new()
 			dice.seed = hash("openings:%d:%d:%d" % [run.seed_value, run.act, node.index])
 			add_opening(run, node, dice)
+	for node in run.map: # Saves from before passives.
+		RunPassives.ensure(run, node)
 
 
 ## The last floor of a world before Eternal holds the run's boss of that world.
@@ -91,8 +94,9 @@ static func place_boss(run: Node) -> void:
 	if encounter == null:
 		return
 	for node in run.map:
-		if node.type == MapNode.Type.BOSS and node.floor_index == run.act_floors() - 1:
+		if node.type == MapNode.Type.BOSS and node.floor_index == run.act_floors() - 1 and node.encounter != encounter:
 			node.encounter = encounter
+			RunPassives.draw(run, node)
 
 
 ## Gives this run another final boss (balance runs, old saves). False for an unknown id.
@@ -307,6 +311,8 @@ static func swap_boss(run: Node) -> bool:
 			node.encounter = EternalPattern.with_boss(node.encounter, boss) if run.is_eternal() else boss
 			if run.is_eternal():
 				EternalPattern.draw_passives(run, node)
+			else:
+				RunPassives.draw(run, node)
 	roll_bans(run)
 	run.changed.emit()
 	return true
@@ -329,13 +335,14 @@ static func first_encounter(run: Node) -> EncounterData:
 
 
 ## Call on the sim of the current fight (built with first_encounter()) before start(): the second
-## round, the bans (boss fights), the Ban Breaker and your purse. finish_battle() takes what that
+## round, the enemies' passives, the bans (boss fights), the Ban Breaker and your purse. finish_battle() takes what that
 ## fight cost.
 static func prepare_sim(run: Node, sim: BattleSim) -> void:
 	run._fight_sim = sim
 	var last: EncounterData = run.current_encounter()
 	if run.map[run.current_node].opening != null:
 		sim.use_next_round(last, run.player_class.marks_in(last.kind))
+	RunPassives.hand_to(run, sim)
 	if run.map[run.current_node].type == MapNode.Type.BOSS:
 		sim.use_bans(run.bans.duplicate(true), run.rules.ban_breaker_turns if run.has_ban_breaker else 0)
 	sim.use_purse(run.gold)
@@ -372,7 +379,7 @@ static func available_nodes(run: Node) -> Array[int]:
 ## The choices the map still holds, so it can announce them: node index -> Array of
 ## {"id": StringName} for every node still reachable (from `from` if that is one of
 ## available_nodes()); nodes without choices are left out. Ids, in this order: &"slot" or &"spells",
-## &"totem", &"relic", &"reward" (also "count": picks) or &"raise" (a boss, classes that place heroes).
+## &"totem", &"relic", &"reward" (also "count": picks).
 ## Changes nothing, no rng.
 static func choices_ahead(run: Node, from: int = -1) -> Dictionary:
 	var result := {}
@@ -401,9 +408,8 @@ static func choices_ahead(run: Node, from: int = -1) -> Dictionary:
 				add.call(&"totem")
 		if boss:
 			add.call(&"relic")
-		if boss and run.places_heroes():
-			add.call(&"raise")
-		elif node.is_battle() and not elite:
+		# After a boss, classes that place heroes get no card.
+		if node.is_battle() and not elite and not (boss and run.places_heroes()):
 			add.call(&"reward")
 			list.back()["count"] = 1
 		if not list.is_empty():

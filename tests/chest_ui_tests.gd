@@ -114,7 +114,7 @@ func _test_s_chest() -> void:
 		screen.free()
 
 
-## A world's boss: chest, relic, then the one upgrade, and the new slot is said.
+## A world's boss: chest, then the relic and nothing after it, and the new slot is said.
 func _test_world_boss_order() -> void:
 	_start()
 	for node: MapNode in state.map:
@@ -132,14 +132,13 @@ func _test_world_boss_order() -> void:
 	for i in 3:
 		await t.process_frame
 	var choice := screen.get_node_or_null("FreeChoice") as FreeChoice
-	t.check(choice != null and choice.offer["kind"] == &"relic" and screen.get_node_or_null("CardRaise") == null,
-			"rewards: the relic comes before the upgrade")
+	t.check(choice != null and choice.offer["kind"] == &"relic", "rewards: the relic after the chest")
 	if choice != null:
 		choice.leave.call()
 		for i in 3:
 			await t.process_frame
-	t.check(screen.get_node_or_null("CardRaise") != null and screen.get_node_or_null("FreeChoice") == null
-			and state.next_pick().is_empty(), "rewards: then the one upgrade, no card or hero pick")
+	t.check(screen.get_node_or_null("FreeChoice") == null and screen.find_child("ToShop", true, false) != null
+			and state.next_pick().is_empty(), "rewards: then the shop, no card or hero pick")
 	screen.free()
 
 
