@@ -17,7 +17,7 @@ static func deal_damage(sim: BattleSim, source: BattleUnit, target: BattleUnit, 
 	if target.summoned:
 		var hit := FlatHits.add(sim, scaled_hit(sim, amount), source, target,
 			source.element_of_hit(sim._current_element, basic_attack))
-		sim.fusion_rules.hurt_summon(sim, source, target, int(round(hit)), "", basic_attack)
+		sim.wisp_cards.summons(sim).hurt_summon(sim, source, target, int(round(hit)), "", basic_attack)
 		return
 	if (sim.perk_rules != null and not basic_attack and sim.perk_rules.dodges(sim, source, target)) or untouchable(sim, target, source):
 		sim._emit("miss", {"source": source.id, "target": target.id})
@@ -235,7 +235,7 @@ static func lose_hp(sim: BattleSim, target: BattleUnit, amount: int, cause: Stri
 	if not target.is_alive() or target.companion or target.flags.has("wake") or sim.skill_rules.mirrors(sim, target):
 		return
 	if target.summoned:
-		sim.fusion_rules.hurt_summon(sim, source, target, amount, cause)
+		sim.wisp_cards.summons(sim).hurt_summon(sim, source, target, amount, cause)
 		return
 	if sim.fusion_rules != null:
 		amount = sim.fusion_rules.reduced(target, amount)

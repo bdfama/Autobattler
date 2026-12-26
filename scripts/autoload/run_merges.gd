@@ -187,7 +187,7 @@ static func are_mergeable_spells(run: Node, a: CardInstance, b: CardInstance) ->
 		return false
 	for card: CardInstance in [a, b]:
 		if card == null or card.data == null or not card.data.is_castable() or card.data.is_merged_spell() \
-				or card.own_card or not run.deck.has(card):
+				or card.own_card or card.data.fixed_level or not run.deck.has(card):
 			return false
 	return true
 

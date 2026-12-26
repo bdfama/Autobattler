@@ -20,12 +20,18 @@ func _show_cards() -> void:
 		var refusal := _refusal(card)
 		var frozen := refusal != "" and screen.sim.trick_rules != null and screen.sim.trick_rules.frozen.has(card)
 		var cost := screen.deck.cost_of(card) if fighting else card.get_cost()
-		var item := {"key": "c:%s:%d%s" % [data.id, card.level, ":frozen" if frozen else ""], "card": card, "element": int(data.element),
+		var mark := ":frozen" if frozen else ""
+		# Its own stack for a loose Bridge and for every cost HaloWisp gave.
+		if fighting and screen.deck.loose.has(card):
+			mark += ":loose"
+		if fighting and screen.sim.wisp_cards.costs.has(card):
+			mark += ":w%d" % cost
+		var item := {"key": "c:%s:%d%s" % [data.id, card.level, mark], "card": card, "element": int(data.element),
 			"type": int(data.combo_type) if data.has_combo_type() else -1, "info": FightCards.card_face(card),
 			"dimmed": not (cost <= screen.energy and screen._is_playable_now(card)),
 			"short": _energy_short(card), "refusal": refusal, "frozen": frozen, "taxed": cost > card.get_cost(),
 			"toll": _toll_of(card)}
-		if item["taxed"]:
+		if cost != card.get_cost():
 			item["info"]["cost"] = str(cost)
 		if fighting and screen._slots._burnable(card):
 			item["dimmed"] = false

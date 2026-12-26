@@ -8,7 +8,7 @@ extends RefCounted
 ## `aim` is the center of an aimed card's area in cell units; NO_AIM picks best_aim().
 ## `focus` is the clicked unit: a hero or You for SELF effects, else who a single-target effect hits.
 static func play_spell(sim: BattleSim, card: CardInstance, focus: BattleUnit = null, aim: Vector2 = BattleSim.NO_AIM) -> bool:
-	if sim.finished or not sim.planning or sim.card_refusal(card) != "":
+	if sim.finished or not sim.planning or sim.card_refusal(card) != "" or not sim.wisp_cards.focus_ok(sim, card, focus):
 		return false
 	var radius := spell_radius(sim, card)
 	if not card.data.is_aimed() or plays_on_you(sim, card.data, focus):
@@ -19,6 +19,7 @@ static func play_spell(sim: BattleSim, card: CardInstance, focus: BattleUnit = n
 	sim.command_log.append({"tick": sim.tick, "turn": sim.turn, "card": String(card.data.id), "level": card.level,
 		"focus": focus.id if focus != null else "", "aim": aim})
 	sim.cards_played += 1
+	sim.wisp_cards.on_played(sim, card)
 	sim._chosen = focus if focus != null and focus.is_alive() else null
 	sim._spell_focus = sim._chosen if sim._chosen != null and sim._chosen.team == BattleSim.Team.PLAYER and not card.data.is_aimed() else null
 	sim._emit("spell", {"name": card.get_display_name(), "card_id": String(card.data.id),

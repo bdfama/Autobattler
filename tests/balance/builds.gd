@@ -115,6 +115,8 @@ func _events(_sim: BattleSim, events: Array, deck: FightDeck) -> void:
 				deck.return_card(event)
 			"draw_request":
 				deck.draw(event["count"])
+			_:
+				deck.wisp_event(event)
 
 
 func _place(team: Array, card: CardInstance) -> void:

@@ -211,7 +211,7 @@ func _sync_free() -> void:
 				gone = not RunState.pending_relic_choice
 			&"card":
 				options.assign(options.filter(func(c: CardData) -> bool:
-					return RunState.level_after_acquire(c) <= RunState.rules.max_level))
+					return RunState.level_after_acquire(c) <= RunState.max_level_of(c)))
 				gone = int(offer["picks"]) <= 0
 			&"totem":
 				gone = RunState.totem_offer.is_empty()

@@ -899,7 +899,7 @@ func _test_old_perk_choices(strike: CardData) -> void:
 ## No castable card David can own gets a level without a number going up.
 func _test_every_level_grows() -> void:
 	for data: CardData in db.library.active_cards():
-		if not data.is_castable() or not data.fits_class(&"warrior"):
+		if not data.is_castable() or data.fixed_level or not data.fits_class(&"warrior"):
 			continue
 		for level in range(2, db.rules.max_level + 1):
 			t.check(data.build_description(level) != data.build_description(level - 1), "%s grows at level %d" % [data.id, level])

@@ -58,7 +58,7 @@ const CAUSE_TYPES := {"Burn": &"fire", "Thorns": &"physical", "Thorn Armor": &"p
 ## HP loss that the Mult never raises: executes and damage by the target's max HP.
 const NO_MULT_CAUSES: Array[String] = ["Frost", "Execute", "Ember", "Giant Slayer"]
 ## Events that skip_to_end() passes on; the rest is only there to be watched.
-const SKIP_KEEPS: Array[String] = ["turn_start", "turn_end", "skill_gone", "died", "add_curse", "draw_request", "return_card", "energy_request", "energy_regen", "revived", "mult", "world_end", "zone_end", "gold", "ban", "trick", "battle_end", "round_start"]
+const SKIP_KEEPS: Array[String] = ["turn_start", "turn_end", "skill_gone", "died", "add_curse", "draw_request", "return_card", "energy_request", "energy_regen", "revived", "mult", "world_end", "zone_end", "gold", "ban", "trick", "battle_end", "round_start", "halowisp"]
 ## Where You stand: just outside the left back corner. Only enemies walking up to you use it;
 ## it is not on the board and commander.cell is not set to it.
 const PLAYER_CELL := Vector2i(0, 10)
@@ -116,6 +116,7 @@ var money_rules: MoneyRules = null ## Money PASSIVEs of the bench (set_bench).
 var _casting: Dictionary = {} ## Unit -> skill that waits: queued for the turn, or walking there.
 var _queue_ready: int = 0 ## First tick the next queued skill may cast.
 var linger_rules := LingerRules.new()
+var wisp_cards := WispCards.new() ## The HaloWisp Legendaries.
 var _mult_override: float = -1.0 ## The Mult of a delayed cast, -1 = the current one.
 ## Strength of the repeat that is resolving (Void Twin).
 var _repeat_factor: float = 1.0
@@ -687,6 +688,8 @@ func _next_turn() -> void:
 		trick_rules.on_turn(self)
 	if round_rules != null:
 		round_rules.settle(self)
+	if not finished:
+		wisp_cards.on_turn_start(self)
 
 
 ## What happens once per turn, while the turn that ends is still running.
@@ -747,7 +750,7 @@ func _enemies_left() -> bool:
 ## True when only waiting is left: no living heroes, no companions, You have no gear that fights
 ## and no card in `hand` can be cast, now or once enough energy has come in. A frozen card comes back.
 func nothing_left_to_do(hand: Array[CardInstance]) -> bool:
-	if finished or recipes.holds_fight() or _you_fights or not player_skills.is_empty() or _has_fighters() \
+	if finished or wisp_cards.drunk_turns > 0 or recipes.holds_fight() or _you_fights or not player_skills.is_empty() or _has_fighters() \
 			or companions.any(func(u: BattleUnit) -> bool: return u.max_mana > 0):
 		return false
 	for card in hand:
