@@ -6,7 +6,7 @@
 script = ExtResource("1_rule")
 id = &"dizzying_dust"
 display_name = "Dizzying Dust"
-texts = Array[String](["After {cards} Chain cards your combo adds no more Mult. A break keeps half of your Mult and starts a new count.", "After {cards} Chain cards your combo adds no more Mult. A break keeps half of your Mult and starts a new count.", "After {cards} Chain cards your combo adds no more Mult, and each extra one Poisons David for {poison} turn. A break keeps half of your Mult and starts a new count."])
+texts = Array[String](["After {cards} Chain cards your combo adds no more Mult. A break keeps half of your Mult and starts a new count. Each turn she gains {thorns} Thorns, {regen} Regen and {strength} Strength. Prism Dust puts {burn} Burn on David.", "After {cards} Chain cards your combo adds no more Mult. A break keeps half of your Mult and starts a new count. Each turn she gains {thorns} Thorns, {regen} Regen and {strength} Strength. Prism Dust puts {burn} Burn on David.", "After {cards} Chain cards your combo adds no more Mult, and each extra one Poisons David for {poison} turn. A break keeps half of your Mult and starts a new count. Each turn she gains {thorns} Thorns, {regen} Regen and {strength} Strength. Prism Dust puts {burn} Burn on David."])
 values = {
 "cards": [
 7,
@@ -22,6 +22,26 @@ values = {
 50,
 50,
 50
+],
+"thorns": [
+1,
+2,
+3
+],
+"regen": [
+2,
+2,
+3
+],
+"strength": [
+1,
+1,
+2
+],
+"burn": [
+2,
+3,
+4
 ]
 }
 hp_factors = Array[float]([0.0584, 0.18, 0.29])

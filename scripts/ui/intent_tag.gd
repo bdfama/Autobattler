@@ -53,7 +53,7 @@ static func of_plan(plan: Dictionary) -> Array[Dictionary]:
 
 
 ## The skills coming for one of your units, from EnemyPlans.skills_on().
-static func of_incoming(sum: Dictionary, target: BattleUnit = null) -> Array[Dictionary]:
+static func of_incoming(sum: Dictionary, target: BattleUnit = null, burn: int = 0) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	if sum.is_empty():
 		return result
@@ -61,7 +61,20 @@ static func of_incoming(sum: Dictionary, target: BattleUnit = null) -> Array[Dic
 		result.append(_part("block", "" if sum["stopped"] == 1 else "×%d" % sum["stopped"], SAFE))
 	if sum["count"] > sum["stopped"]:
 		result.append(_part("skill", "-%s" % UiKit.number(PlayerHp.shown_damage(target, sum["damage"])) if sum["damage"] > 0 else "!", DANGER))
+	if burn > 0:
+		result.append(_part("status/fire", str(burn), DANGER))
 	return result
+
+
+## New Burn the planned skills put on `target`; what Block stops brings none.
+static func burn_on(plans: Dictionary, target: BattleUnit) -> int:
+	var total := 0
+	for id: String in plans:
+		for skill: Dictionary in plans[id]["skills"]:
+			for entry: Dictionary in skill["targets"]:
+				if entry["unit"] == target and not entry["stopped"]:
+					total += entry.get("burn", 0)
+	return total
 
 
 static func _part(icon: String, text: String, color: Color) -> Dictionary:

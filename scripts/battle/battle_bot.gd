@@ -153,6 +153,8 @@ static func pick_card(sim: BattleSim, cards: Array[CardInstance], energy: int = 
 	for card in cards:
 		if not card.data.is_castable() or card.get_cost() + sim.extra_cost(card) > budget or sim.card_refusal(card) != "":
 			continue
+		if TippingPoint.is_card(card.data) and not TippingPoint.helps_player(sim):
+			continue
 		var gain := worth(sim, card.data.combo_type, sim.outlook(card))
 		# A HaloWisp card goes first: it changes what the others are worth.
 		if WispCards.is_wisp_card(card.data):

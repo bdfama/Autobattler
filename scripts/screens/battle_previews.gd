@@ -9,6 +9,7 @@ const CROWD := 5
 var screen: BattleScreen
 ## The enemies before the fight, for their list.
 var _waiting: BattleSim
+var _tipping: TippingPreview ## Looks after itself once it is there.
 
 
 func _init(owner_screen: BattleScreen) -> void:
@@ -84,6 +85,9 @@ func light(target: Dictionary) -> void:
 
 
 func _sync_hover() -> void:
+	if _tipping == null and screen.sim != null:
+		_tipping = TippingPreview.new().setup(screen)
+		screen.add_child(_tipping)
 	var control := screen.get_viewport().gui_get_hovered_control()
 	var target := hover_target(control)
 	light(target)
@@ -276,7 +280,8 @@ func _show_intents() -> void:
 			if not crowded or unit.id == focus:
 				shown = IntentTag.of_plan(screen._plans.get(unit.id, {}))
 			token.set_intent(shown)
-	screen._you_intent.show_parts(IntentTag.of_incoming(coming.get(screen.sim.commander.id, {}), screen.sim.commander))
+	screen._you_intent.show_parts(IntentTag.of_incoming(coming.get(screen.sim.commander.id, {}), screen.sim.commander,
+		IntentTag.burn_on(screen._plans, screen.sim.commander)))
 	screen._you_intent.position = screen._stage._token_point(screen.sim.commander.id) + Vector2(-roundf(screen._you_intent.size.x / 2.0), -screen.YOU_INTENT_UP)
 	screen._danger.update(screen.sim, screen._plans)
 

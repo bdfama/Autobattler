@@ -2,7 +2,7 @@
 
 Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it here.
 
-322 effects: 45 final, 277 dummy (about 1984 PixelLab generations).
+324 effects: 45 final, 279 dummy (about 1995 PixelLab generations).
 
 | Group | Final | Dummy | Shows nothing | Ugly | Cost |
 |---|---|---|---|---|---|
@@ -16,11 +16,11 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | Enemy skills | 0 | 38 | 20 | 18 | 229 |
 | Totems | 0 | 11 | 11 | 0 | 33 |
 | Projectiles | 23 | 0 | 0 | 0 | 0 |
-| Final bosses | 9 | 17 | 0 | 0 | 85 |
+| Final bosses | 9 | 18 | 0 | 0 | 90 |
 | Boss bans | 0 | 7 | 0 | 7 | 42 |
 | Epic tricks | 0 | 7 | 0 | 7 | 42 |
 | Burning, thorny and wet cells | 0 | 7 | 0 | 2 | 40 |
-| Other | 0 | 14 | 0 | 5 | 101 |
+| Other | 0 | 15 | 0 | 5 | 107 |
 
 ## Priority 1: in almost every fight (26, about 234 generations)
 
@@ -40,7 +40,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `skill/earth` | Earth skill | ugly | code | 8 | rocks and roots that burst out of the floor |
 | `skill/light` | Light skill | ugly | code | 8 | holy light that comes down with a star burst |
 | `skill/lightning` | Lightning skill | ugly | code | 8 | thick bolt with a bright core and sparks; now a thin line |
-| `spell/buff` | Buff (41 cards) | ugly | code | 6 | rising arrows and a shield glint, recolored per element |
+| `spell/buff` | Buff (42 cards) | ugly | code | 6 | rising arrows and a shield glint, recolored per element |
 | `spell/heal` | Heal (25 cards) | ugly | code | 6 | rising ring of light with small crosses, recolored per element |
 | `spell/light` | Light (7 cards) | ugly | code | 8 | pillar of holy light that bursts on the floor |
 | `other/shot_hit` | Hit of a projectile | plain | code | 4 | small burst per element |
@@ -222,7 +222,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `zone/poison` | Poisoned cells | plain | code | 6 | green gas with bubbles over a floor cell |
 | `zone/storm` | Stormy cells | plain | code | 6 | small lightning strikes on a floor cell |
 
-## Priority 3: now and then (87, about 514 generations)
+## Priority 3: now and then (89, about 525 generations)
 
 | Effect | Name | Now | Made with | Cost | To draw |
 |---|---|---|---|---|---|
@@ -309,10 +309,12 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `boss/choke` | Choke | plain | code | 5 | cough of grey smoke |
 | `boss/dizzy` | Dizzy | plain | code | 5 | ring of dizzy stars and butterflies |
 | `boss/first_champion_attack` | First Champion attack | plain | code | 5 | white and red sword crescent |
+| `boss/grow` | Grow | plain | code | 5 | green growth pulse with sprouting motes on the boss |
 | `boss/moth_empress_attack` | Moth Empress attack | plain | code | 5 | burst of rainbow dust |
 | `boss/strike` | Strike | plain | code | 5 | red cross slash |
 | `other/spirit` | Spirit of Spirit Kin | plain | code | 8 | small fox spirit with a mask, idle animation |
 | `other/steam_burst` | Fireball on a Water enemy | plain | code | 5 | hissing cloud of steam |
+| `other/tipping_point` | Tipping Point | plain | code | 6 | a scale tips over on the unit and its number doubles |
 
 ## Final (45)
 
