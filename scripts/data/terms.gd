@@ -13,7 +13,7 @@ const TEXT := {
 	"Regen": "Heals 2 HP per point when the turn ends, then one point less.",
 	"Thorns": "Every hit on this unit deals 1 damage per point back to the attacker.",
 	"Burn": "Loses 3 HP per point when the turn ends. Then all of it is gone.",
-	"Poison": "Gains no HP from anything. Adds up to at most 5 turns. Nothing removes it early.",
+	"Poison": "Gains no HP from anything. Adds up to at most 5 turns.",
 	"Weak": "Deals 35% less damage.",
 	"Shock": "Takes 25% more damage.",
 	"Stun": "Skips its attacks, walking and skill for as long as it lasts.",

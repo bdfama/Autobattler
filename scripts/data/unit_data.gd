@@ -32,6 +32,8 @@ static var attack_tempo: float = 1.0
 @export var hunt: Hunt = Hunt.NEAREST
 ## Flies over everything to David when marked (MarkRules).
 @export var flies: bool = false
+## Passives it always has (PassiveData ids).
+@export var passives: Array[StringName] = []
 ## 48x48 sprite. Empty = colored placeholder.
 @export var art: Texture2D
 ## Optional animated sprite with "idle" (loop) and "hit" animations; replaces `art` on the board.

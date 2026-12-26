@@ -64,7 +64,7 @@ func _eye_of_the_storm(core: FusionRules, sim: BattleSim, made: Dictionary) -> A
 	core.step(sim, made, "pull", foes, [point])
 	# Nearest first, so the ones behind can close up. Bosses stay.
 	var center := Vector2(point)
-	var rest := foes.filter(func(u: BattleUnit) -> bool: return not u.is_boss)
+	var rest := foes.filter(func(u: BattleUnit) -> bool: return not u.is_boss and not UnitPassives.has(u, &"rooted"))
 	while not rest.is_empty():
 		var next: BattleUnit = rest[0]
 		for foe: BattleUnit in rest:
@@ -133,6 +133,8 @@ func _crash(core: FusionRules, sim: BattleSim, made: Dictionary, crater: Vector2
 
 ## One cell further from the crater, or the best free cell beside it; stays when boxed in.
 func _knock(sim: BattleSim, foe: BattleUnit, crater: Vector2i) -> void:
+	if UnitPassives.has(foe, &"rooted"):
+		return
 	var away := Vector2i(signi(foe.cell.x - crater.x), signi(foe.cell.y - crater.y))
 	var goal := foe.cell + (away if away != Vector2i.ZERO else Vector2i(0, -1))
 	var best := foe.cell

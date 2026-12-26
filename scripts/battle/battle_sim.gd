@@ -117,6 +117,7 @@ var _casting: Dictionary = {} ## Unit -> skill that waits: queued for the turn, 
 var _queue_ready: int = 0 ## First tick the next queued skill may cast.
 var linger_rules := LingerRules.new()
 var wisp_cards := WispCards.new() ## The HaloWisp Legendaries.
+var legends := LegendCards.new() ## The other Legendary cards.
 var _mult_override: float = -1.0 ## The Mult of a delayed cast, -1 = the current one.
 ## Strength of the repeat that is resolving (Void Twin).
 var _repeat_factor: float = 1.0
@@ -128,6 +129,7 @@ var round: int = 1
 var round_start_turn: int = 1
 var round_start_tick: int = 0
 var round_rules: RoundRules = null ## Null in a fight of one round.
+var next_passives: Dictionary = {} ## use_passives() of the second round.
 ## The fight stands still and the player plays; end_turn() lets it run for one turn.
 var planning: bool = true
 var finished: bool = false
@@ -300,6 +302,7 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 			if leader == null:
 				leader = units.back()
 	FightSetup._add_reinforcements(self, encounter, act, taken)
+	UnitPassives.number_slots(units.filter(func(u: BattleUnit) -> bool: return u.team == Team.ENEMY), encounter)
 	for unit in units + ([commander] as Array[BattleUnit]):
 		set_bar(unit)
 	if encounter.kind == EncounterData.Kind.BOSS:
@@ -334,6 +337,15 @@ func use_next_round(encounter: EncounterData, next_marks: int = -1) -> void:
 
 func rounds() -> int:
 	return 1 if round_rules == null else 2
+
+
+## Gives enemies passives: index in EncounterData.enemies -> Array of PassiveData ids. Call before
+## start(); the second round (`for_round` 2) has its own dictionary.
+func use_passives(given: Dictionary, for_round: int = 1) -> void:
+	if for_round <= 1:
+		UnitPassives.give(units, given)
+	else:
+		next_passives = given
 
 
 ## The encounter of the round still to come, or null.
@@ -665,7 +677,7 @@ func _next_turn() -> void:
 	wisphalo.strike(self)
 	if finished:
 		return
-	if trick_rules != null:
+	if trick_rules != null and not legends.stolen.running:
 		trick_rules.on_turn_end(self)
 		if finished:
 			return
@@ -692,6 +704,7 @@ func _next_turn() -> void:
 	BuildRelics.on_turn_start(self)
 	if trick_rules != null:
 		trick_rules.on_turn(self)
+	legends.on_turn(self)
 	if round_rules != null:
 		round_rules.settle(self)
 	if not finished:
@@ -981,7 +994,8 @@ func report_relic(relic: RelicData) -> void:
 
 
 func can_act(unit: BattleUnit) -> bool:
-	return unit.is_alive() and unit.stun_ticks == 0 and not unit.flags.has("wake")
+	return unit.is_alive() and unit.stun_ticks == 0 and not unit.flags.has("wake") \
+		and not legends.stolen.misses_turn(unit)
 
 
 static func cells_apart(a: Vector2i, b: Vector2i) -> int:

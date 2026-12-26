@@ -13,7 +13,7 @@ func run() -> void:
 	print("Poison")
 	_test_no_heal()
 	_test_turns()
-	_test_no_cleanse()
+	_test_cleanse()
 	_test_enemy_healers()
 	_test_burn_cap()
 	_test_texts()
@@ -75,16 +75,15 @@ func _test_turns() -> void:
 	t.check(foe.hp == hp and foe.get_status(BattleUnit.Status.POISON) == sim.rules.max_poison - 1, "no damage, one turn less")
 
 
-func _test_no_cleanse() -> void:
+func _test_cleanse() -> void:
 	var sim := _fight()
-	var hero := sim.units[0]
-	sim.add_status(hero, BattleUnit.Status.POISON, 2)
-	sim.add_status(hero, BattleUnit.Status.WEAK, 2)
-	sim.cleanse(hero, 1)
-	t.check(hero.get_status(BattleUnit.Status.WEAK) == 0, "a cleanse of 1 skips Poison")
-	sim.cleanse(hero)
-	sim.cleanse(hero, 0, [BattleUnit.Status.POISON] as Array[int])
-	t.check(hero.get_status(BattleUnit.Status.POISON) == 2, "no cleanse removes Poison")
+	for unit: BattleUnit in [sim.units[0], sim.living(BattleSim.Team.ENEMY)[0]]:
+		sim.add_status(unit, BattleUnit.Status.POISON, 2)
+		sim.cleanse(unit, 0, [BattleUnit.Status.POISON] as Array[int])
+		t.check(unit.get_status(BattleUnit.Status.POISON) == 0, "Poison can be cleansed by name")
+		sim.add_status(unit, BattleUnit.Status.POISON, 2)
+		sim.cleanse(unit)
+		t.check(unit.get_status(BattleUnit.Status.POISON) == 0, "and with all debuffs")
 
 
 func _test_enemy_healers() -> void:

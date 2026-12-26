@@ -52,6 +52,7 @@ target = 2
 script = ExtResource("5_me4ud")
 id = &"moth_empress"
 display_name = "Moth Empress"
+passives = Array[StringName]([&"unshaken"])
 element = 2
 art = ExtResource("6_art")
 board_scale = 1.5

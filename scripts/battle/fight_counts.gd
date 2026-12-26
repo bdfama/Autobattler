@@ -86,11 +86,12 @@ func on_turn_start() -> void:
 	skills_this_turn = 0
 
 
-func on_died(unit: BattleUnit, detonating: bool = false) -> void:
+## `any_dark`: Prism Night, every death counts as one by Dark.
+func on_died(unit: BattleUnit, detonating: bool = false, any_dark: bool = false) -> void:
 	deaths += 1
 	if unit.team == BattleSim.Team.ENEMY:
 		enemy_deaths += 1
-		if last_element.get(unit.id, -1) == CardData.Element.DARK or StatusRules.is_poisoned(unit):
+		if any_dark or last_element.get(unit.id, -1) == CardData.Element.DARK or StatusRules.is_poisoned(unit):
 			dark_kills += 1
 		if detonating:
 			detonate_kills += 1
