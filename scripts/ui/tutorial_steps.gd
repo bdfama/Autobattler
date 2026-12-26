@@ -4,7 +4,8 @@ extends RefCounted
 ## id, on (screens), title, text(screen), when(screen) -> bool, target(screen) -> Array of
 ## Control, Rect2 (global) or [Control, Rect2] (a part of that control). Optional: do (no Next button), stuck(screen) (a "do" step that can't
 ## be done gets Next), until(screen) (ends it), left (ends when this screen opens), stop (ends the
-## tutorial), avoid(screen) (more the box should keep clear of).
+## tutorial), avoid(screen) (more the box should keep clear of), options(screen) (what the player
+## chooses between: the box never lies over it, if needed as a low bar along an edge).
 ## Texts explain how things work and never what to build; numbers come from the game.
 
 const SKILL_COUNT := 2
@@ -32,32 +33,67 @@ static func _map() -> Array[Dictionary]:
 				% [RunState.rules.worlds_per_run, RunState.map.size()],
 			"when": func(_s: Node) -> bool: return RunState.act == 1 and RunState.current_node < 0,
 			"target": func(s: Node) -> Array:
-				return _title_of(s, "PickScreen") if _child(s, "PickScreen") != null else _named(s, ["WorldName"])},
+				return _relic_tiles(s) if _child(s, "PickScreen") != null else _named(s, ["WorldName"]),
+			"options": func(s: Node) -> Array: return _relic_tiles(s)},
 		{"id": &"m_relic", "on": ["map"], "title": "Your start relic",
-			"text": func(_s: Node) -> String: return "A relic works for the whole run. Pick any one.",
+			"text": func(s: Node) -> String: return _relic_words(s),
 			"when": func(s: Node) -> bool: return _child(s, "PickScreen") != null and _pick_kind() == &"relic",
 			"until": func(_s: Node) -> bool: return _pick_kind() != &"relic",
-			"target": func(s: Node) -> Array: return _title_of(s, "PickScreen")},
+			"target": func(s: Node) -> Array: return _relic_tiles(s),
+			"options": func(s: Node) -> Array: return _relic_tiles(s)},
 		{"id": &"m_level", "on": ["map", "shop", "rewards"], "title": "Hero levels",
 			"text": func(s: Node) -> String: return "A hero learns something each level. PASSIVE always works. SKILL comes into your hand as a card when it is ready. CARD adds a card to your deck while the hero is with you. Level %d brings its ULTIMATE." \
 				% _max_level(s),
 			"when": func(s: Node) -> bool: return _find_class(s, "LevelUpPicker") != null,
 			"until": func(s: Node) -> bool: return _find_class(s, "LevelUpPicker") == null,
-			"target": func(s: Node) -> Array:
-				var picker := _find_class(s, "LevelUpPicker")
-				return _by_prefix(picker, "Option_")},
+			"target": func(s: Node) -> Array: return _level_options(s),
+			"options": func(s: Node) -> Array: return _level_facts(s)},
+		{"id": &"m_level_pick", "on": ["map", "shop", "rewards"], "title": "Choosing",
+			"text": func(_s: Node) -> String: return "A PASSIVE works without you doing anything. A SKILL costs no energy but needs turns. A CARD shows its energy cost and can be played whenever you draw it. A CARD you skip does not come back.",
+			"when": func(s: Node) -> bool: return _find_class(s, "LevelUpPicker") != null and _choosing_perk(),
+			"until": func(s: Node) -> bool: return _find_class(s, "LevelUpPicker") == null,
+			"target": func(s: Node) -> Array: return _level_options(s),
+			"options": func(s: Node) -> Array: return _level_facts(s)},
 		{"id": &"k_boss", "on": ["map"], "title": "The boss",
 			"text": func(_s: Node) -> String: return "Each boss has one rule and some bans, shown here. A faster win, in turns and in time, gives a better chest.",
 			"when": func(_s: Node) -> bool: return _next_node() != null and _next_node().type == MapNode.Type.BOSS,
 			"target": func(s: Node) -> Array: return _named(s, ["Card_%d" % _next_node().index])},
 		{"id": &"m_fight", "on": ["map"], "title": "Your next fight",
-			"text": func(_s: Node) -> String: return "These are your next enemies. The top of the screen names the element most of them have. Elements can be strong or weak against each other; the Elements button shows how.",
-			"when": func(_s: Node) -> bool: return RunState.act == 1 and RunState.current_node < 0 and _next_node() != null,
+			"text": func(_s: Node) -> String: return "These are your next enemies. The top of the screen names the element most of them have.",
+			"when": func(_s: Node) -> bool: return _first_fight(),
 			"target": func(s: Node) -> Array: return _named(s, ["Card_%d" % _next_node().index]),
 			"avoid": func(s: Node) -> Array: return _named(s, ["WorldElement", "ElementsButton"])},
+		{"id": &"m_elements", "on": ["map"], "title": "Elements", "do": true,
+			"text": func(_s: Node) -> String: return "Elements can be strong or weak against each other. Press Elements to see how.",
+			"when": func(s: Node) -> bool: return _first_fight() and not _elements_open(s) \
+				and not RunState.tutorial.has_seen(&"m_wheel"),
+			"until": func(s: Node) -> bool: return _elements_open(s),
+			"stuck": func(s: Node) -> bool: return _named(s, ["ElementsButton"]).is_empty(),
+			"target": func(s: Node) -> Array:
+				var button := _named(s, ["ElementsButton"])
+				return button if not button.is_empty() else _named(s, ["Card_%d" % _next_node().index]),
+			"avoid": func(s: Node) -> Array:
+				return _named(s, ["WorldElement"]) + _named(_child(s, "Card_%d" % _next_node().index), ["Fight"])},
+		{"id": &"m_wheel", "on": ["map"], "title": "Strong and weak",
+			"text": func(_s: Node) -> String:
+				var rules := RunState.rules
+				var strong := ElementsView._number(rules.element_strong)
+				return "An arrow points at the element that takes more: x%s damage. Against the arrow it is only x%s. Light and Dark hit each other for x%s." \
+					% [strong, ElementsView._number(rules.element_weak), strong],
+			"when": func(s: Node) -> bool: return _first_fight() and _elements_open(s),
+			"until": func(s: Node) -> bool: return not _elements_open(s),
+			"target": func(s: Node) -> Array: return _wheel(s),
+			"avoid": func(s: Node) -> Array:
+				return _named(_find_class(s, "TeamScreen"), ["Tab_3", "Combo", "Strength", "Close"])},
+		{"id": &"m_close", "on": ["map"], "title": "Back to the map", "do": true,
+			"text": func(_s: Node) -> String: return "Press Close, or Esc.",
+			"when": func(s: Node) -> bool: return _first_fight() and RunState.tutorial.has_seen(&"m_wheel") \
+				and _find_class(s, "TeamScreen") != null,
+			"until": func(s: Node) -> bool: return _find_class(s, "TeamScreen") == null,
+			"target": func(s: Node) -> Array: return _named(_find_class(s, "TeamScreen"), ["Close"])},
 		{"id": &"m_go", "on": ["map"], "title": "Off you go", "do": true, "left": "battle",
 			"text": func(_s: Node) -> String: return "Press Fight.",
-			"when": func(_s: Node) -> bool: return RunState.act == 1 and RunState.current_node < 0 and _next_node() != null,
+			"when": func(_s: Node) -> bool: return _first_fight(),
 			"target": func(s: Node) -> Array:
 				var card := _child(s, "Card_%d" % _next_node().index)
 				return [] if card == null else _named(card, ["Fight"])},
@@ -108,12 +144,16 @@ static func _prepare() -> Array[Dictionary]:
 			"when": func(s: Node) -> bool: return s.preparing() and _later_fight() and not BenchPlaces.benched().is_empty(),
 			"target": func(s: Node) -> Array: return [s.get("_bench_places")]},
 		{"id": &"p_merge", "on": ["battle"], "title": "Merging",
-			"text": func(_s: Node) -> String: return "Nature and Mech can become one hero with skills of both: drag one onto the other. It is Neutral, so no element is strong or weak against it, and it counts for none. Your choice.",
+			"text": func(_s: Node) -> String: return "Nature and Mech can merge: drag one onto the other. One stronger hero with skills of both frees a place. Two heroes stay two bodies and keep their elements; the merged one is Neutral.",
 			"when": func(s: Node) -> bool: return s.preparing() and not _merge_pair().is_empty(),
 			"until": func(_s: Node) -> bool: return RunState.heroes().any(func(h: CardInstance) -> bool: return h.part != null),
 			"target": func(s: Node) -> Array:
 				var cards := _row_cards(s, [_merge_pair()[1]] as Array[CardInstance])
-				return cards if not cards.is_empty() else [s.get("_bench_places")]},
+				return cards if not cards.is_empty() else [s.get("_bench_places")],
+			"options": func(s: Node) -> Array:
+				var cell := RunState.hero_cell(_merge_pair()[0])
+				return _row_cards(s, [_merge_pair()[0], _merge_pair()[1]] as Array[CardInstance]) \
+					+ [Rect2(BoardView.cell_center(cell) - Vector2(36, 76), Vector2(72, 92))]},
 		{"id": &"b_start", "on": ["battle"], "title": "Start the fight", "do": true,
 			"text": func(_s: Node) -> String: return "When you are ready, press Start battle.",
 			"when": func(s: Node) -> bool: return s.preparing() and RunState.current_node == 0 and RunState.act == 1,
@@ -200,12 +240,24 @@ static func _rewards() -> Array[Dictionary]:
 			"target": func(s: Node) -> Array: return _named(s, ["RatingLine", "ChestClass", "Title"]).slice(0, 1),
 			"avoid": func(s: Node) -> Array: return _named(s, ["Gains", "ToShop"])},
 		{"id": &"r_take", "on": ["rewards"], "title": "Your reward",
-			"text": func(_s: Node) -> String: return "Take what you like here, or pass.",
+			"text": func(s: Node) -> String:
+				var choice := _find_class(s, "FreeChoice") as FreeChoice
+				if choice != null and choice.offer["kind"] == &"card":
+					return "\"New\" adds a card, \"Lv 1 > 2\" makes all your copies stronger. A bigger deck means each card comes by less often. You may take nothing."
+				return "Read what each one does and compare it with your team and deck. You may take nothing.",
 			"when": func(s: Node) -> bool: return _find_class(s, "FreeChoice") != null,
 			"until": func(s: Node) -> bool: return _find_class(s, "FreeChoice") == null,
-			"target": func(s: Node) -> Array:
-				var choice := _find_class(s, "FreeChoice")
-				return _named(choice, ["Title"])},
+			"target": func(s: Node) -> Array: return _reward_tiles(s),
+			"options": func(s: Node) -> Array:
+				return _reward_tiles(s) + _named(_find_class(s, "FreeChoice"), ["Title", "CloseChoice"])},
+		{"id": &"e_raise", "on": ["rewards"], "title": "A free level",
+			"text": func(_s: Node) -> String: return "One free level: for a card (all your copies) or a hero, who gets a new choice. Or skip it for %d gold." \
+				% RunState.rules.card_raise_skip_gold,
+			"when": func(s: Node) -> bool: return _child(s, "CardRaise") != null,
+			"until": func(s: Node) -> bool: return _child(s, "CardRaise") == null,
+			"target": func(s: Node) -> Array: return _scrolls(_child(s, "CardRaise")),
+			"options": func(s: Node) -> Array:
+				return _scrolls(_child(s, "CardRaise")) + _named(_child(s, "CardRaise"), ["CloseDeck"])},
 	]
 
 
@@ -242,6 +294,14 @@ static func _shop() -> Array[Dictionary]:
 			"text": func(_s: Node) -> String: return "A locked card or hero you find or buy is yours for good once you survive that world. A lost run unlocks nothing.",
 			"when": func(_s: Node) -> bool: return true,
 			"target": func(s: Node) -> Array: return _named(s, ["Section_heroes", "Section_cards"])},
+		{"id": &"s_choose", "on": ["shop"], "title": "Choosing what to buy",
+			"text": func(_s: Node) -> String: return "You can't buy everything. A hero fights every turn (field places: %d, others go to the bench), a card needs energy, a relic always works, and gold you keep earns interest." \
+				% RunState.board_limit(),
+			"when": func(_s: Node) -> bool: return true,
+			"target": func(s: Node) -> Array: return _named(s, ["Gold"]),
+			"options": func(s: Node) -> Array:
+				return _by_prefix(s, "Offer_") + _by_prefix(s, "Pack_") \
+					+ _named(s, ["Service", "Reroll", "Lock", "Leave", "BanBreaker", "SwapBoss"])},
 		{"id": &"s_relic", "on": ["shop"], "title": "Relics",
 			"text": func(_s: Node) -> String: return "Relics work for the whole run. This one has no element, so it is not tied to one.",
 			"when": func(s: Node) -> bool: return _relic_slot(s) != null,
@@ -294,18 +354,93 @@ static func _find_class(node: Node, type: String) -> Node:
 	return null
 
 
-## The words of the title of a popup, not the whole line they are centred in.
-static func _title_of(screen: Node, popup: String) -> Array:
-	var title := _child(_child(screen, popup), "Title") as Label
-	if title == null:
-		return []
-	var width := title.get_minimum_size().x
-	var area := title.get_global_rect()
-	return [[title, Rect2(area.get_center().x - width / 2.0, area.position.y, width, area.size.y)]]
-
-
 static func _pick_kind() -> StringName:
 	return RunState.next_pick().get("kind", &"")
+
+
+static func _relic_tiles(screen: Node) -> Array:
+	return _by_prefix(_child(screen, "PickScreen"), "Pick_")
+
+
+## How to weigh a start relic, with what the deck holds now.
+static func _relic_words(screen: Node) -> String:
+	var text := "A relic works the whole run: read what it asks for and see if your deck does that. %s" % _deck_elements()
+	var pick := RunState.next_pick()
+	if pick.get("options", []).any(func(r: RelicData) -> bool: return not RunState.start_relic_cards(r).is_empty()):
+		text += " An element relic brings cards of its element."
+	var popup := _child(screen, "PickScreen")
+	if popup != null and popup.find_children("*Reroll*", "BaseButton", true, false).any(
+			func(b: Node) -> bool: return (b as BaseButton).is_visible_in_tree()):
+		text += " Reroll shows other relics."
+	return text
+
+
+## "Your deck: 4 Fire, 2 Water, 5 without element."
+static func _deck_elements() -> String:
+	var counts := {}
+	for card in RunState.draw_pile():
+		counts[card.data.element] = int(counts.get(card.data.element, 0)) + 1
+	var parts: Array[String] = []
+	for element in range(1, CardData.Element.size()):
+		if counts.has(element):
+			parts.append("%d %s" % [counts[element], CardData.element_name(element as CardData.Element)])
+	if counts.has(CardData.Element.NEUTRAL):
+		parts.append("%d without element" % counts[CardData.Element.NEUTRAL])
+	return "Your deck: %s." % ", ".join(parts)
+
+
+static func _level_options(screen: Node) -> Array:
+	return _by_prefix(_find_class(screen, "LevelUpPicker"), "Option_")
+
+
+## The choices and the hero they are for.
+static func _level_facts(screen: Node) -> Array:
+	var picker := _find_class(screen, "LevelUpPicker")
+	var facts := _level_options(screen) + _named(picker, ["Hero", "Stats"])
+	for stats: Control in _named(picker, ["Stats"]):
+		facts.append(stats.get_parent().get_child(0)) # The heading above it.
+	return facts
+
+
+## The level-up on screen offers PASSIVE, SKILL and CARD.
+static func _choosing_perk() -> bool:
+	if RunState.pending_level_ups.is_empty():
+		return false
+	var entry: Dictionary = RunState.pending_level_ups[0]
+	return entry.has("options") and not entry.has("drop") and not entry.has("replace_with") \
+		and (entry["card"] as CardInstance).uses_kit()
+
+
+static func _first_fight() -> bool:
+	return RunState.act == 1 and RunState.current_node < 0 and _next_node() != null
+
+
+static func _elements_open(screen: Node) -> bool:
+	var team := _find_class(screen, "TeamScreen") as TeamScreen
+	return team != null and team.tab == TeamScreen.Tab.ELEMENTS
+
+
+## One frame around the wheel and its names.
+static func _wheel(screen: Node) -> Array:
+	var nodes := _by_prefix(_find_class(screen, "TeamScreen"), "Element_")
+	if nodes.is_empty():
+		return []
+	var area := (nodes[0] as Control).get_global_rect()
+	for node: Control in nodes:
+		area = area.merge(node.get_global_rect())
+	return [[nodes[0], area.grow_individual(16, 34, 16, 30)]]
+
+
+static func _reward_tiles(screen: Node) -> Array:
+	var choice := _find_class(screen, "FreeChoice")
+	return _by_prefix(choice, "Reward_") + _by_prefix(choice, "Relic_") + _by_prefix(choice, "Totem_")
+
+
+## The list of cards of a DeckPicker.
+static func _scrolls(picker: Node) -> Array:
+	if picker == null:
+		return []
+	return picker.find_children("*", "ScrollContainer", true, false).slice(0, 1)
 
 
 static func _next_node() -> MapNode:

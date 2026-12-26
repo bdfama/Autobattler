@@ -14,6 +14,7 @@ var _ids: Array[StringName] = []
 var _texts: Array[String] = []
 var _bad_boxes: Array[String] = []
 var _stuck: Array[String] = []
+var _covered: Array[String] = []
 
 
 func _init(tree: SceneTree) -> void:
@@ -37,6 +38,7 @@ func run() -> void:
 	await _test_replay()
 	await _test_button()
 	await _test_steps()
+	await _test_early_close()
 	_check_texts()
 	await _test_skip_and_resume()
 	_main.queue_free()
@@ -186,6 +188,8 @@ func _see(expected: StringName) -> bool:
 	await _frames(2)
 	_guide.update()
 	await _frames(2)
+	_guide.update() # A box over a choice becomes a bar.
+	await _frames(2)
 	_guide.update()
 	var id: StringName = _guide.current_id()
 	if id != expected:
@@ -196,7 +200,28 @@ func _see(expected: StringName) -> bool:
 	var box: Rect2 = _guide.box_rect()
 	if not SCREEN.encloses(box) or _guide.target_rects().any(func(r: Rect2) -> bool: return r.intersects(box)):
 		_bad_boxes.append("%s %s" % [id, box])
+	_check_options(id, box)
 	return true
+
+
+## No box lies over anything the player chooses between.
+func _check_options(id: StringName, box: Rect2) -> void:
+	var by_step := {&"m_welcome": ["Pick_*"], &"m_relic": ["Pick_*"], &"m_level": ["Option_*"],
+		&"m_level_pick": ["Option_*"], &"r_take": ["Reward_*", "Relic_*", "Totem_*"],
+		&"s_choose": ["Offer_*", "Pack_*", "Service", "Reroll", "Lock", "Leave", "BanBreaker", "SwapBoss"], &"e_raise": []}
+	if not by_step.has(id):
+		return
+	var names: Array = by_step[id]
+	var found: Array[Node] = []
+	for pattern in names:
+		found.append_array(_screen().find_children(pattern, "Control", true, false))
+	var raise := _screen().find_child("CardRaise", true, false)
+	if raise != null:
+		found.append_array(raise.find_children("*", "Button", true, false))
+	for node in found:
+		var control := node as Control
+		if control.is_visible_in_tree() and control.get_global_rect().intersection(SCREEN).intersects(box):
+			_covered.append("%s over %s %s" % [id, control.name, box])
 
 
 ## A read step: see it, Next.
@@ -230,13 +255,19 @@ func _test_steps() -> void:
 	var screen := _screen()
 	await _read(&"m_welcome")
 	await _read(&"m_relic")
+	_check_relic_words()
 	screen.find_child("PickScreen", true, false).take(0)
 	await _read(&"m_level")
+	await _read(&"m_level_pick")
+	var pick_words := _texts[-1]
+	t.check(pick_words.contains("PASSIVE") and pick_words.contains("no energy") and pick_words.contains("CARD")
+			and pick_words.contains("does not come back"), "tutorial_ui: m_level_pick compares the three kinds")
 	while _run.has_pending_level_up():
 		_run.choose_perk(0)
 	await _close("LevelUpPicker")
 	await _close("PickScreen")
 	await _read(&"m_fight")
+	await _test_elements(screen)
 	await _do(&"m_go", func() -> void: screen.call("_fight"))
 	screen = _screen()
 	var hero: CardInstance = _run.heroes()[0]
@@ -286,6 +317,65 @@ func _test_steps() -> void:
 	t.check(missing.is_empty(), "tutorial_ui: every step shows, missing %s" % [missing])
 	t.check(_bad_boxes.is_empty(), "tutorial_ui: the box is on screen and beside its target %s" % [_bad_boxes])
 	t.check(_stuck.is_empty(), "tutorial_ui: read steps have Next, do steps end by doing %s" % [_stuck])
+	t.check(_covered.is_empty(), "tutorial_ui: the box covers no choice %s" % [_covered])
+
+
+func _check_relic_words() -> void:
+	var words: String = _texts[-1]
+	var total: int = _run.draw_pile().size()
+	var counted := 0
+	var fact := words.get_slice("Your deck: ", 1).get_slice(".", 0)
+	for part in fact.split(", "):
+		counted += int(part)
+	t.check(words.contains("whole run") and words.contains("read what it asks for") and counted == total,
+			"tutorial_ui: m_relic says how to weigh it and counts the deck (%s)" % words)
+
+
+func _open_elements(screen: Node) -> void:
+	(screen.find_child("ElementsButton", true, false) as Button).pressed.emit()
+	await _frames()
+
+
+func _press_close(screen: Node) -> void:
+	var team := screen.find_child("Elements", true, false)
+	while team != null and not team.has_method("show_tab"):
+		team = team.get_parent()
+	if team != null:
+		(team.find_child("Close", true, false) as Button).pressed.emit()
+	await _frames()
+
+
+func _test_elements(screen: Node) -> void:
+	await _do(&"m_elements", _open_elements.bind(screen))
+	await _read(&"m_wheel")
+	var rules: Resource = t.root.get_node("CardDB").rules
+	t.check(_texts[-1].contains("x%s" % str(rules.element_strong)) and _texts[-1].contains("x%s" % str(rules.element_weak)),
+			"tutorial_ui: the wheel step has the game's numbers")
+	await _do(&"m_close", _press_close.bind(screen))
+
+
+func _close_raise(screen: Node) -> void:
+	var raise := screen.find_child("CardRaise", true, false)
+	if raise != null:
+		raise.queue_free()
+	await _frames()
+
+
+## Closing the Elements tab before its step is read never blocks.
+func _test_early_close() -> void:
+	_save.tutorial_done = false
+	_run.start_tutorial(9)
+	_run.pending_picks.clear()
+	_run.pending_level_ups.clear()
+	for id: StringName in [&"m_welcome", &"m_fight"]:
+		_run.tutorial.mark(id)
+	var screen := await _go("map")
+	await _see(&"m_elements")
+	await _open_elements(screen)
+	await _see(&"m_wheel")
+	await _press_close(screen)
+	await _see(&"m_go")
+	t.check(_run.tutorial.has_seen(&"m_wheel"), "tutorial_ui: closing early ends the wheel step")
 
 
 ## Lets the running turn play out.
@@ -322,6 +412,7 @@ func _test_rewards_and_shop() -> void:
 	_run.finish_battle("player", 100, none, {}, 10.0)
 	var screen := await _go("rewards")
 	await _read(&"r_take")
+	t.check(_texts[-1].contains("You may take nothing"), "tutorial_ui: r_take says you may pass")
 	await _quiet_rewards(screen)
 	await _read(&"r_class")
 	_run.leave_rewards()
@@ -341,6 +432,7 @@ func _test_rewards_and_shop() -> void:
 		screen.call("_buy", "heroes", index)
 		await _close("OfferPopup"))
 	await _read(&"s_keep")
+	await _read(&"s_choose")
 	await _read(&"s_relic")
 	await _read(&"s_extra")
 	await _read(&"s_spare")
@@ -365,6 +457,12 @@ func _test_later_steps() -> void:
 	_run.card_raise = false
 	var screen := await _go("rewards")
 	await _quiet_rewards(screen)
+	_run.card_raise = true
+	screen.call("_open_card_raise")
+	await _frames()
+	await _read(&"e_raise")
+	_run.card_raise = false
+	await _close_raise(screen)
 	await _read(&"e_world")
 	await _read(&"e_end")
 	t.check(not _run.tutorial.on and _save.tutorial_done and _run.active, "tutorial_ui: the last step ends it, the run goes on")

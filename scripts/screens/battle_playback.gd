@@ -154,6 +154,8 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 				screen._stage._float_note(event["unit"], "Can't die", UiKit.GOLD)
 				screen._fx.rise(screen._stage._token_center(event["unit"]), BattleFx.LIGHT_GLOW)
 				screen._write("[color=#ffd36b]%s can't die.[/color]" % screen._name_of(event["unit"]))
+			"perfect":
+				PerfectWord.show_on(screen, screen.speed)
 			"banner":
 				screen._fx.shake(5.0, 0.2)
 				_sound("recipe_boom", -8.0)
