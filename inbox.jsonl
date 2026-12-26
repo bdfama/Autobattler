@@ -79,3 +79,4 @@
 {"context":{"game_version":"","run":{"active":false},"screen":"deck_builder"},"message":"Heat Echaustion apply slow for 1 turn and remove block","screenshot":"screenshots/2026-12-26_10-45-14.png","status":"new","time":"2026-12-26 10:45:14"}
 {"context":{"game_version":"","run":{"active":false},"screen":"deck_builder"},"message":"Heat Sync give +3 burn per APT in a circle for 1 turn","screenshot":"screenshots/2026-12-26_10-46-08.png","status":"new","time":"2026-12-26 10:46:08"}
 {"context":{"game_version":"","run":{"active":false},"screen":"deck_builder"},"message":"Healing potion is alleen for YOU","screenshot":"screenshots/2026-12-26_10-46-36.png","status":"new","time":"2026-12-26 10:46:36"}
+{"context":{"game_version":"","run":{"active":false},"screen":"deck_builder"},"message":"Herbal Poultice heal heroes all heroes for 10 hp and apply regen 3 for 3 turns (epic denk)","screenshot":"screenshots/2026-12-26_10-49-33.png","status":"new","time":"2026-12-26 10:49:33"}
