@@ -1,6 +1,6 @@
 class_name DetailsPanel
 extends Control
-## Everything about one enemy, hero or David, right of the field over the hero rail; in the
+## Everything about one enemy, hero or David, right of the field (PanelDock moves it); in the
 ## middle of the equip screen. Long text scrolls. An enemy's content is EnemyInfo.
 
 ## The cross was clicked.

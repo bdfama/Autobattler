@@ -1197,6 +1197,8 @@ func set_preview(entry: Dictionary, hp: int = 0, max_hp: int = 1) -> void:
 		_preview.queue_free()
 		_preview = null
 		_preview_cut.visible = false
+	if _intent != null:
+		_intent.visible = entry.is_empty() and not _intent.parts.is_empty()
 	if entry.is_empty():
 		return
 	var effect: int = entry["effect"]
@@ -1248,7 +1250,9 @@ func set_intent(parts: Array[Dictionary]) -> void:
 		_intent = IntentTag.new()
 		_intent.name = "Intent"
 		_hud.add_child(_intent)
+	_intent.ally = not is_enemy()
 	_intent.show_parts(parts)
+	_intent.visible = _preview == null and not parts.is_empty() # The damage number stands there.
 	_place_hud()
 
 

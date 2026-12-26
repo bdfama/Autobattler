@@ -1,6 +1,6 @@
 extends RefCounted
 ## What your side loses this turn on screen (HeroLoss): the tag and blinking bar of a hero, the faces in the
-## enemy list, the list of the details and the chip of a fallen hero. Part of tests/run_tests.gd; UI scripts
+## enemy list, the list of the details and the words of a fallen hero. Part of tests/run_tests.gd; UI scripts
 ## need the autoloads, so they are loaded, not named by class.
 
 var t
@@ -28,8 +28,7 @@ func _test_words() -> void:
 	t.check(tag.size() == 1 and tag[0]["icon"] == "block", "Shield takes it all: a shield, no number")
 	var shows: GDScript = load("res://scripts/ui/fallen_show.gd")
 	var event := {"by": "Slime", "cause": "Attack", "amount": 24}
-	t.check(shows.chip_of("Bram", event) == "Bram: Slime, Attack, 24", "the chip says who, what and how much")
-	t.check(shows.line_of(event) == "Killed by Slime: Attack (24)", "and the line too")
+	t.check(shows.line_of(event) == "Killed by Slime: Attack (24)", "the words say who, what and how much")
 
 
 func _test_screen() -> void:

@@ -5,8 +5,7 @@ extends VBoxContainer
 
 const PLAN_RIGHT := 1268.0
 const PLAN_WIDTH := 380.0
-## Left of the hero tiles.
-const FIGHT_RIGHT := 1140.0
+const FIGHT_RIGHT := 1268.0
 ## A chip that gets wider puts its note on a second line.
 const LINE_WIDTH := 256.0
 const FONT := 15

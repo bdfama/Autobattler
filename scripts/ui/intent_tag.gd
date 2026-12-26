@@ -17,6 +17,12 @@ static var _icons: Dictionary = {} ## A picture that is only drawn has to be kep
 
 ## [{"icon", "text", "color"}], "alarm": the whole tag turns red (a hero that falls).
 var parts: Array[Dictionary] = []
+## Over one of yours: a green edge, so it never reads as the tag of an enemy next to it.
+var ally: bool = false:
+	set(value):
+		if value != ally:
+			ally = value
+			queue_redraw()
 
 
 func _init() -> void:
@@ -98,7 +104,10 @@ static func _part_width(part: Dictionary) -> float:
 func _draw() -> void:
 	var alarm := parts.any(func(part: Dictionary) -> bool: return part.get("alarm", false))
 	draw_rect(Rect2(Vector2.ZERO, size), Color("a81f1f") if alarm else Color(0.02, 0.05, 0.06, 0.88))
-	draw_rect(Rect2(Vector2.ZERO, size).grow(-0.5), Color(parts.back()["color"], 0.75) if not parts.is_empty() else UiKit.TRIM, false, 1.0)
+	if ally:
+		draw_rect(Rect2(Vector2.ZERO, size).grow(-1.0), AllyTile.EDGE, false, 2.0)
+	else:
+		draw_rect(Rect2(Vector2.ZERO, size).grow(-0.5), Color(parts.back()["color"], 0.75) if not parts.is_empty() else UiKit.TRIM, false, 1.0)
 	var x := 4.0
 	var font := UiKit.heading_font()
 	for part in parts:

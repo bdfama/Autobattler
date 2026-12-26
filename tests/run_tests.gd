@@ -180,6 +180,8 @@ func _initialize() -> void:
 	if _mine(): await _with_templates(func() -> void: await load("res://tests/field_notes_tests.gd").new(self).run()) # field notes
 	if _mine(): await load("res://tests/plate_merge_tests.gd").new(self).run() # plate and merge
 	if _mine(): await _with_templates(func() -> void: await load("res://tests/enemy_list_tests.gd").new(self).run()) # enemy_list: tiles, targets, details
+	if _mine(): await _with_templates(func() -> void: await load("res://tests/ally_list_tests.gd").new(self).run()) # ally_list: your heroes left of the field
+	if _mine(): await _with_templates(func() -> void: await load("res://tests/panel_dock_tests.gd").new(self).run()) # panel_dock: panels move and close
 	if _mine(): preload("res://tests/card_look_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/map_text_tests.gd").new(self).run() # map_text: no levels on the map, card names centered
 	if _mine(): await load("res://tests/player_setup_tests.gd").new(self).run()
@@ -200,7 +202,7 @@ func _initialize() -> void:
 	if _mine(): load("res://tests/call_tests.gd").new(self).run() # call_tests: enemies that call more enemies
 	if _mine(): await load("res://tests/call_ui_tests.gd").new(self).run() # call_ui: their tokens in the battle
 	if _mine(): await preload("res://tests/danger_ui_tests.gd").new(self).run() # danger_ui
-	if _mine(): await _with_templates(func() -> void: await load("res://tests/hero_loss_ui_tests.gd").new(self).run()) # hero_loss: tags over heroes, faces, fallen chip
+	if _mine(): await _with_templates(func() -> void: await load("res://tests/hero_loss_ui_tests.gd").new(self).run()) # hero_loss: tags over heroes, faces, fallen words
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/ban_trick_battle_tests.gd").new(self).run()) # ban battle, trick, hunters
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/mark_tests.gd").new(self).run()) # mark: enemies that go for You
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/ultimate_tests.gd").new(self).run()) # ultimate: meter, ultimates, signatures

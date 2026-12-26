@@ -42,10 +42,9 @@ func hover_target(control: Control) -> Dictionary:
 			return _clickable_token(node)
 		if node == screen._you_bar or node == screen._portrait:
 			return {"you": true}
-		if node is RailTile:
-			var tile := node as RailTile
-			var ready: bool = tile.in_hand and screen.sim.planning and screen._aim.can_play_skill.call(tile.unit)
-			return {"unit": tile.unit} if ready else {}
+		if node is AllyTile:
+			var tile := node as AllyTile
+			return {"unit": tile.unit} if tile.fallen == "" and not screen._busy() else {}
 		node = node.get_parent()
 	return {}
 
@@ -60,7 +59,7 @@ func _clickable_token(token: UnitToken) -> Dictionary:
 	return {"token": token}
 
 
-## Lights up what hover_target() names: the token and its rail tile together, or You.
+## Lights up what hover_target() names: the token and its tile together, or You.
 func light(target: Dictionary) -> void:
 	var nodes: Array[Node] = []
 	if target.get("you", false):
@@ -71,8 +70,8 @@ func light(target: Dictionary) -> void:
 		unit = screen._unit_by_id(token.unit_id)
 	if unit != null:
 		token = screen._board.token_on(unit.cell) if screen.preparing() else screen._tokens.get(unit.id)
-		if screen._rail.visible and screen._rail.tile_of(unit) != null:
-			nodes.append(screen._rail.tile_of(unit))
+		if screen._panels.allies.visible and screen._panels.allies.tile_of(unit.id) != null:
+			nodes.append(screen._panels.allies.tile_of(unit.id))
 		if screen._foe_list.tile_of(unit.id) != null:
 			nodes.append(screen._foe_list.tile_of(unit.id))
 	if token != null:
@@ -104,7 +103,7 @@ func _sync_hover() -> void:
 	var pointing := control if not target.is_empty() else null
 	if pointing == screen._hand_cursor:
 		return
-	if is_instance_valid(screen._hand_cursor) and not screen._hand_cursor is RailTile:
+	if is_instance_valid(screen._hand_cursor) and not screen._hand_cursor is AllyTile:
 		screen._hand_cursor.mouse_default_cursor_shape = Control.CURSOR_ARROW
 	screen._hand_cursor = pointing
 	if pointing != null:
@@ -178,7 +177,7 @@ func show_enemy(unit_id: String) -> void:
 
 
 ## A click on a tile of the enemy list.
-func open_tile(tile: EnemyTile) -> void:
+func open_tile(tile: UnitTile) -> void:
 	if screen.phase == BattleScreen.Phase.FIGHT:
 		show_enemy(tile.unit.id)
 	elif screen.preparing() and screen._team.held == null and _waiting != null:
@@ -186,11 +185,13 @@ func open_tile(tile: EnemyTile) -> void:
 		_open_info(_waiting, tile.unit, screen._board.token_on(tile.unit.cell), false)
 
 
-## The living enemies, their list and what each tile says.
+## The column left of the field: your heroes and under them the living enemies, and what each
+## tile says.
 func _sync_foes() -> void:
 	var list := screen._foe_list
 	list.visible = screen.phase == BattleScreen.Phase.PLACE or screen.phase == BattleScreen.Phase.FIGHT
 	if not list.visible:
+		screen._panels.allies.visible = false
 		return
 	var sim := screen.sim
 	if screen.preparing():
@@ -205,12 +206,16 @@ func _sync_foes() -> void:
 		# It leaves when its last hit has landed.
 		if screen.preparing() or (token != null and token.shown_hp() > 0 and (unit.is_alive() or not screen._shots.is_empty())):
 			units.append(unit)
-	list.refresh(units, func(unit: BattleUnit) -> Texture2D:
+	var allies := screen._panels.ally_units(units.size())
+	var layout := TileList.share(allies.size(), units.size())
+	screen._panels.show_allies(allies, layout, _loss)
+	var top := TileList.TOP + (0.0 if allies.is_empty() else TileList.height_of(allies.size(), layout) + TileList.BLOCK_GAP)
+	list.place(units, func(unit: BattleUnit) -> Texture2D:
 		var token: UnitToken = screen._board.token_on(unit.cell)
-		return token.body_picture().get("texture") if token != null else null)
+		return token.body_picture().get("texture") if token != null else null, layout, top)
 	var aim := screen._aim
 	var focus := aim.focus() if aim.active() else null
-	for tile in list.tiles():
+	for tile: EnemyTile in list.tiles():
 		var unit := tile.unit
 		var plan: Dictionary = {} if screen.preparing() else screen._plans.get(unit.id, {})
 		var marked := not plan.is_empty() and (DangerView.hits_you(sim, unit, plan) or DangerView.runs_to_you(sim, unit, plan))
@@ -303,7 +308,7 @@ func _show_intents() -> void:
 
 ## The faces in the enemy list: whom each one takes HP from this turn.
 func _show_aims() -> void:
-	for tile in screen._foe_list.tiles():
+	for tile: EnemyTile in screen._foe_list.tiles():
 		tile.set_aims(_loss.hit_by(tile.unit.id), _face_of_target)
 
 

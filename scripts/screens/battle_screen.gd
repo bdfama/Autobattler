@@ -8,7 +8,7 @@ extends Control
 ## End turn lets everyone fight for one turn, 10 BattleSim ticks per second.
 ## Clicking a hero on the board shows its stats and gear at any time.
 
-## The damage monitor and the log, left of the charge rail.
+## Where the bans stand when nothing is above them, and the width of the damage monitor and log.
 const MONITOR_AT := Vector2(626, 56)
 const MONITOR_WIDTH := 300.0
 enum Phase { EQUIP, PLACE, FIGHT, DONE }
@@ -76,10 +76,8 @@ var _glides: Dictionary = {} ## unit id -> the Tween moving its token
 ## The hand: deck cards and ready hero skills.
 var _hand_view: FightHand
 var _sort: SortPanel
-var _rail: ChargeRail
-## The rows of the rail as last shown, and whether it also has the tiles for aiming.
-var _rail_rows: Array[Dictionary] = []
-var _rail_aiming: bool = false
+## The skill rows (BattleSim.skill_cards) as last shown, for the hero tiles.
+var _skill_rows: Array[Dictionary] = []
 ## What is outlined under the pointer (hover_target) and the control with the pointing hand.
 var _lit: Array[Node] = []
 var _hand_cursor: Control
@@ -90,7 +88,7 @@ var _marks: FightMarks
 var _note: PanelContainer
 var _note_label: Label
 var _tag: Label
-## The hero whose rail tile the pointer is on.
+## The hero whose tile the pointer is on.
 var _hover_unit: BattleUnit
 var _plate: PlateArt
 var _meter: EnergyMeter
@@ -202,6 +200,7 @@ var _preview_key: Array = []
 var _play: BattlePlayback = BattlePlayback.new(self)
 var _stage: BattleStage = BattleStage.new(self)
 var _threat: BattleThreatShow = BattleThreatShow.new(self)
+var _panels: BattlePanels = BattlePanels.new(self)
 var _prep: BattlePreparation = BattlePreparation.new(self)
 var _slots: BattleSlot = BattleSlot.new(self)
 var _cards: BattleHandShow = BattleHandShow.new(self)
@@ -287,6 +286,7 @@ func _build_ui() -> void:
 	_hint.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	add_child(_hint)
 
+	_panels.add_allies()
 	_foe_list = EnemyList.new()
 	_foe_list.clicked.connect(_look.open_tile)
 	add_child(_foe_list)
@@ -297,14 +297,14 @@ func _build_ui() -> void:
 	_threat._place_threats()
 
 	_stats = FightStatsPanel.new().setup(MONITOR_WIDTH)
-	_stats.position = MONITOR_AT
+	_stats.position = BattlePanels.STATS_AT
 	_stats.z_index = 3
 	_stats.visible = false
 	add_child(_stats)
 	_log = RichTextLabel.new()
 	_log.bbcode_enabled = true
 	_log.scroll_following = true
-	_log.position = Vector2(MONITOR_AT.x, 320)
+	_log.position = BattlePanels.LOG_AT
 	_log.z_index = 3
 	_log.size = Vector2(MONITOR_WIDTH, 215)
 	_log.add_theme_stylebox_override("normal", UiKit.panel_style(Color(UiKit.INSET, 0.94), UiKit.TRIM, 2))
@@ -431,7 +431,7 @@ func _build_ui() -> void:
 		return phase == Phase.FIGHT and not _busy() and sim.skill_cards().any(func(e: Dictionary) -> bool:
 			return e["unit"] == unit and e["ready"] and e["playable"])
 	_aim.skill_requested.connect(cast_skill)
-	_aim.rail = _rail
+	_aim.allies = _panels.allies
 	_aim.foes = _foe_list
 	_aim.tiles = _player_tiles
 	_aim.put_back.connect(_slots._drop_slot_drag)
@@ -449,6 +449,7 @@ func _build_ui() -> void:
 			_cards._show_cards())
 	_aim.refused.connect(func(text: String) -> void: _hint.text = text)
 	add_child(_aim)
+	_panels.add_dock()
 
 
 ## Buttons right of the field, right aligned.
@@ -473,13 +474,6 @@ func _build_hand() -> void:
 	_player_tiles.pressed.connect(func(index: int, _at: Vector2) -> void: play_player_skill(index))
 	_player_tiles.hover_changed.connect(_cards._update_hint)
 	add_child(_player_tiles)
-	_rail = ChargeRail.new()
-	_rail.visible = false
-	_rail.pressed.connect(play_skill)
-	_rail.hover_changed.connect(func(unit: BattleUnit) -> void:
-		_hover_unit = unit
-		_sync_range())
-	add_child(_rail)
 	_sort = SortPanel.new()
 	var choice := SaveManager.hand_sort.split("|")
 	if choice.size() == 3 and not RunState.rules.recipes_enabled: # Without the panel nothing may stay filtered.
@@ -491,8 +485,8 @@ func _build_hand() -> void:
 	_hand_view.visible = false
 	_hand_view.set_sorting(_sort.sort_by, _sort.filter_element, _sort.filter_type)
 	_hand_view.fly_from = func(unit: BattleUnit) -> Vector2:
-		var tile := _rail.tile_of(unit)
-		return _rail.position + tile.position if tile != null else Vector2.INF
+		var tile := _panels.allies.tile_of(unit.id)
+		return tile.global_position if tile != null else Vector2.INF
 	_hand_view.card_clicked.connect(_on_card_clicked)
 	_hand_view.skill_pressed.connect(_slots._on_skill_card_pressed)
 	_hand_view.card_input.connect(func(event: InputEvent, view: HandCard) -> void:
@@ -537,7 +531,7 @@ func _on_sort_changed() -> void:
 	_cards._show_cards()
 
 
-## The range of the hero who aims, or whose card or rail tile the pointer is on.
+## The range of the hero who aims, or whose card or tile the pointer is on.
 func _sync_range() -> void:
 	if _range == null or _aim == null:
 		return
@@ -573,17 +567,12 @@ func _sync_range() -> void:
 	_tag.position = (_aim.point() - Vector2(_tag.get_combined_minimum_size().x / 2.0, 76)).round()
 
 
-## The Mult, the slot, and what the DetailsPanel lies over.
+## The Mult, the slot, and the panels.
 func _sync_left() -> void:
 	if _slot != null:
 		_slot.visible = phase == Phase.FIGHT
 	_mult_view.visible = phase != Phase.DONE
-	var open := _team.details.visible
-	if phase == Phase.FIGHT:
-		_rail.visible = not open
-	for panel: Control in [_boss_rule, _threats, _rounds.peek, _foes]:
-		if panel != null:
-			panel.modulate.a = 0.0 if open else 1.0
+	_panels.sync()
 
 
 func _outlined_label(font_size: int, color: Color) -> Label:
@@ -964,7 +953,7 @@ func _skips_show(event: InputEvent) -> bool:
 ## True on a panel or button that lies over the board.
 func _ui_covers(point: Vector2) -> bool:
 	var panels: Array[Control] = [_foe_list, _boss_rule, _threats, _stats, _log, _start_button, _equip_button, _heroes_button, _hand_button, _merge_button, _plate, _meter, _you_bar, _portrait, _mult_view, _slot, _turn, _bench_places, _rounds.peek]
-	return _team.covers(point) or _hand_view.covers(point) or _rail.covers(point) or _sort.covers(point) \
+	return _team.covers(point) or _hand_view.covers(point) or _panels.covers(point) or _sort.covers(point) \
 		or _player_tiles.covers(point) or TutorialGuide.covers(point) or panels.any(func(c: Control) -> bool:
 		return c != null and c.is_visible_in_tree() and c.get_global_rect().has_point(point))
 
@@ -1122,7 +1111,6 @@ func _start_fight() -> void:
 	_foes.visible = false
 	_bench_places.visible = false
 	_hand_view.visible = true
-	_rail.visible = true
 	_sort.visible = not RunState.rules.recipes_enabled # The slot has its place.
 	deck.start()
 	_turn.visible = true
@@ -1146,7 +1134,7 @@ func _start_fight() -> void:
 	deck.bind(sim)
 	_slots._add_slot()
 	_threats.show_fight(sim)
-	_threat._place_side_panels()
+	_threat._place_threats()
 	_marks.sim = sim
 	_own_marks.sim = sim
 	_board.clear_tokens()
@@ -1207,7 +1195,7 @@ func _process(delta: float) -> void:
 	if _boss_rule != null and sim.boss_rules != null:
 		_boss_rule.show_status(sim.boss_rules.status(sim))
 		_boss_rule.show_next(sim)
-	_threat._place_side_panels()
+	_threat._place_threats()
 	if not _boss_fx.holding(): # A seal shows at the impact and goes when the sim lifts it.
 		_mult_view.show_sealed(sim.mult.sealed_element)
 	_shown_left -= delta

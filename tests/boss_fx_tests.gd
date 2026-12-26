@@ -292,7 +292,8 @@ func _test_seen_texts() -> void:
 	_screen._process(0.05)
 	t.check(line.text == "This turn: %s" % next.display_name and line.tooltip_text == BossSkills.text(next), "a seen one by name")
 	await t.process_frame
-	t.check(panel.get_global_rect().end.x < _screen._rail.global_position.x, "the panel stays left of the hero tiles")
+	t.check(panel.get_global_rect().end.x <= 1280.0 and not panel.get_global_rect().intersects(_screen._panels.allies.get_global_rect()),
+		"the panel stays right of the hero tiles")
 	_screen.sim.boss_skills._done_turn = _screen.sim.turn
 	_screen._process(0.05)
 	t.check(not line.visible, "nothing when no skill comes")
