@@ -22,7 +22,7 @@ const PATIENCE := 1
 ## Plays the skill cards and your own skills worth playing now; call it while planning. Your own
 ## skills are paid from `deck`, if given.
 static func play_skills(sim: BattleSim, deck: FightDeck = null) -> void:
-	brew_slot(sim)
+	brew_slot(sim, deck)
 	var refused := {}
 	while not sim.finished and sim.planning:
 		var next := _next_skill(sim, refused)
@@ -85,22 +85,31 @@ static func _own_focus(sim: BattleSim, card: CardInstance) -> BattleUnit:
 	return best
 
 
-## Brews a full or sealed slot; a full one is first put in the order of the recipe its elements
-## make, if there is one.
-static func brew_slot(sim: BattleSim) -> void:
-	if sim.recipes.is_full() and sim.recipes.can_change():
+## Brews a sealed slot, or a full one when a Detonate is worth it; that one is first put in the order
+## of the recipe its elements make, if there is one. The brewed cards go to the discard of `deck`,
+## curses are burned.
+static func brew_slot(sim: BattleSim, deck: FightDeck = null) -> void:
+	var fresh := sim.recipes.can_brew() and _detonate_now(sim)
+	if not (fresh or sim.recipes.is_waiting()):
+		return
+	if fresh:
 		var key := RecipeData.key_of(sim.recipes.elements())
 		for recipe in sim.recipes.list():
 			if recipe.key() == key:
 				for i in RecipeRules.SIZE:
 					sim.recipes.move(sim.recipes.elements().find(recipe.order[i], i), i)
 				break
-	if sim.recipes.is_full() or sim.recipes.is_waiting():
-		sim.recipes.brew()
+	var entries := sim.recipes.carried()
+	if not sim.recipes.brew() or deck == null:
+		return
+	for entry in entries:
+		var card: CardInstance = entry["card"]
+		if card != null and card.data.kind != CardData.Kind.CURSE:
+			deck.put_away(card)
 
 
 ## One whole planning phase and End turn: skill cards, own skills, affordable cards of `deck`,
-## the leftovers into the recipe slot. The caller steps the sim until it plans again, handles the
+## one leftover into the recipe slot. The caller steps the sim until it plans again, handles the
 ## events and calls deck.new_hand() on "turn_start". Bans and tricks work on the deck too (FightDeck.bind).
 static func play_turn(sim: BattleSim, deck: FightDeck = null) -> void:
 	if sim.finished or not sim.planning:
@@ -122,14 +131,10 @@ static func play_turn(sim: BattleSim, deck: FightDeck = null) -> void:
 			sim.play_spell(card, pick_focus(sim, card))
 			deck.put_away(card)
 			play_skills(sim, deck)
-		while not sim.finished:
-			var card := pick_slot(sim, deck.hand)
-			if card == null or not sim.recipes.slot_card(card):
-				break
-			deck.take(card)
-			# A curse burns in the slot: it does not go back into the deck.
-			if card.data.kind != CardData.Kind.CURSE:
-				deck.put_away(card)
+		var slotted := pick_slot(sim, deck.hand)
+		if slotted != null and sim.recipes.slot_card(slotted):
+			# Out of the deck until the brew.
+			deck.take(slotted)
 			play_skills(sim, deck)
 		deck.end_turn()
 	sim.end_turn()
@@ -197,10 +202,14 @@ static func worth(sim: BattleSim, type: int, outlook: Dictionary) -> float:
 		CardData.ComboType.BRIDGE:
 			return 0.05 if sim.mult.last_element != CardData.Element.NEUTRAL and not sim.mult.bridged else 0.0
 		CardData.ComboType.DETONATE:
-			var answers: bool = (sim.boss_rules != null and sim.boss_rules.wants_detonate(sim)) \
-				or (sim.boss_skills != null and sim.boss_skills.wants_detonate(sim))
-			return 1.0 if sim.mult.value() >= DETONATE_FROM or answers else -1.0
+			return 1.0 if _detonate_now(sim) else -1.0
 	return outlook["gain"] + (0.1 if outlook["kind"] == &"bridge" else 0.0)
+
+
+## The Mult is high enough for a Detonate, or a boss wants one now.
+static func _detonate_now(sim: BattleSim) -> bool:
+	return sim.mult.value() >= DETONATE_FROM or (sim.boss_rules != null and sim.boss_rules.wants_detonate(sim)) \
+		or (sim.boss_skills != null and sim.boss_skills.wants_detonate(sim))
 
 
 ## The skill card to play next: the highest gain; else one that does not hurt the combo; else one

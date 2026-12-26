@@ -1,7 +1,9 @@
 class_name RecipeRules
 extends RefCounted
-## The recipe slot of a fight (`BattleSim.recipes`): four cards go in and can be reordered or taken
-## out until seal() fixes the plan; brew() carries it out. Four elements of a recipe (RecipeData,
+## The recipe slot (`BattleSim.recipes`): one card or hero skill per turn goes in, four places in all,
+## and it stays across turns and fights until brewed (load_slot() / carried()). Only the entry of
+## this turn can be taken out again; reordering always works. seal() fixes the plan of a full slot,
+## brew() carries it out; a right order at `rules.recipe_perfect_mult` is PERFECT. Four elements of a recipe (RecipeData,
 ## any order) make its super skill, always a Detonate; in the wrong order it does half the damage.
 ## Anything else is a miss, a small hit. The only rng is the
 ## wheel, rolled once in seal(). A curse can go in while the Mult is high (can_burn) and is burned by
@@ -21,7 +23,8 @@ const MIDDLE := Vector2((BattleSim.BOARD_WIDTH - 1) / 2.0, (BattleSim.PLAYER_FIR
 const FUSION_HITS: Array[String] = ["damage_power", "blast_power", "hit_power", "shot_power", "shard_power", "arrow_power"]
 
 ## The cards in the slot: {"name", "element", "worth", "art": Texture2D or null,
-## "card": CardInstance or null for a hero skill}.
+## "card": CardInstance or null for a hero skill (or a card the run no longer has),
+## "turn": the turn it went in, 0 = carried over from an earlier fight}.
 var slot: Array[Dictionary] = []
 
 ## The recipes you found, set by the battle screen (the bot: all of them).
@@ -30,6 +33,8 @@ var known: Array[StringName] = []
 var eaten: Array[StringName] = []
 
 var _last_brewed: StringName = &""
+## The turn that has had its entry; -1 = none.
+var _slotted_turn: int = -1
 
 ## Weak, so that the sim and its slot don't keep each other alive.
 var _sim_ref: WeakRef
@@ -95,7 +100,48 @@ func can_change() -> bool:
 
 
 func can_slot() -> bool:
-	return can_change() and slot.size() < SIZE and _sim().slot_refusal(null) == ""
+	return can_change() and slot.size() < SIZE and _slotted_turn != _sim().turn and _sim().slot_refusal(null) == ""
+
+
+## Not full, but this turn's entry is used.
+func slot_wait() -> bool:
+	return _active and not _sim().finished and slot.size() < SIZE and _slotted_turn == _sim().turn
+
+
+## The entry at `index` is a card that went in this turn.
+func can_take_back(index: int) -> bool:
+	return can_change() and index >= 0 and index < slot.size() and slot[index]["card"] != null \
+			and slot[index].get("turn", 0) == _sim().turn
+
+
+## A full slot that brew() would carry out now.
+func can_brew() -> bool:
+	return is_full() and can_change() and _sim().slot_refusal(null) == ""
+
+
+## A brew is still to come: the fight is not just waiting (BattleSim.nothing_left_to_do).
+func holds_fight() -> bool:
+	return is_waiting() or (slot.size() == SIZE and _sim().slot_refusal(null) == "")
+
+
+## Puts the slot of earlier fights back; call before start().
+func load_slot(entries: Array[Dictionary]) -> void:
+	slot.clear()
+	_slotted_turn = -1
+	for entry in entries:
+		var copy := entry.duplicate()
+		copy["turn"] = 0
+		if copy["card"] != null:
+			copy["worth"] = card_worth(copy["card"])
+		slot.append(copy)
+
+
+## A copy of the slot, for the next fight.
+func carried() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for entry in slot:
+		result.append(entry.duplicate())
+	return result
 
 
 ## A curse can be burned in the slot from `rules.recipe_burn_mult` on.
@@ -119,13 +165,14 @@ func slot_card(card: CardInstance) -> bool:
 	return true
 
 
-## Takes the card at `index` out again and returns it; null for a hero skill (it is used up)
-## or when the slot can't change (turn running, sealed).
+## Takes the card of this turn out again and returns it, so another can go in; null for an older
+## entry, a hero skill (it is used up) or when the slot can't change (turn running, sealed).
 func take_back(index: int) -> CardInstance:
-	if not can_change() or index < 0 or index >= slot.size() or slot[index]["card"] == null:
+	if not can_take_back(index):
 		return null
 	var card: CardInstance = slot[index]["card"]
 	slot.remove_at(index)
+	_slotted_turn = -1
 	_sim().command_log.append({"tick": _sim().tick, "turn": _sim().turn, "take_back": index})
 	return card
 
@@ -142,7 +189,7 @@ func move(from: int, to: int) -> bool:
 
 ## Fixes the plan of a full slot (the wheel is rolled here); nothing can change after it.
 func seal() -> bool:
-	if not is_full() or not can_change():
+	if not can_brew():
 		return false
 	_sim().command_log.append({"tick": _sim().tick, "turn": _sim().turn, "seal": true})
 	_plan = _make_plan()
@@ -205,7 +252,7 @@ func skill_worth(unit: BattleUnit) -> int:
 ## The plan of a sealed slot; empty before seal() and after the fight.
 ## {"recipe": RecipeData or null, "elements", "worth", "right" (cards in order, from the first),
 ## "order" (1, or the share left in the wrong order), "mult", "wheel", "part", "factor",
-## "damage" (one target, before Block), "burned" (curses in the slot), "respun"}.
+## "damage" (one target, before Block), "burned" (curses in the slot), "respun", "perfect"}.
 func pending() -> Dictionary:
 	return {} if _sim().finished else _plan.duplicate()
 
@@ -244,9 +291,8 @@ func wheel_now() -> PackedFloat32Array:
 	return rules.recipe_wheels[index]
 
 
-## Empties the slot without doing anything (the fight is over).
-func drop() -> void:
-	slot.clear()
+## Forgets the plan (the fight is over); the slot stays.
+func drop_plan() -> void:
 	_plan = {}
 
 
@@ -254,14 +300,15 @@ func drop() -> void:
 func brew() -> bool:
 	var sim := _sim()
 	if sim.finished or sim.living(BattleSim.Team.ENEMY).is_empty():
-		drop()
+		drop_plan()
 		return false
 	seal()
 	if _plan.is_empty():
 		return false
 	var plan := _plan
 	var brewed := slot.duplicate()
-	drop()
+	slot.clear()
+	drop_plan()
 	sim.command_log.append({"tick": sim.tick, "brew": true})
 	var recipe: RecipeData = plan["recipe"]
 	if recipe != null:
@@ -269,7 +316,7 @@ func brew() -> bool:
 	var targets := _targets(sim, recipe)
 	var id: StringName = recipe.id if recipe != null else MISS
 	sim._emit("recipe", {"id": recipe.id if recipe != null else &"",
-		"right": plan["right"], "damage": plan["damage"], "burned": plan["burned"],
+		"right": plan["right"], "damage": plan["damage"], "burned": plan["burned"], "perfect": plan["perfect"],
 		"targets": targets.map(func(u: BattleUnit) -> String: return u.id), "elements": plan["elements"]})
 	sim.gold_rules.on_brew(plan, brewed)
 	var you := sim.commander
@@ -284,8 +331,8 @@ func brew() -> bool:
 	# The hit gets the amount before the Mult, so healing and reflects from it stay without it.
 	sim._mult_override = plan["mult"]
 	sim.blows.open()
-	if recipe != null and plan["right"] == SIZE:
-		sim.blows.skip_perfect()
+	if plan["perfect"]:
+		sim.blows.say_perfect(sim, targets[0])
 	var outer_skill := sim.begin_skill()
 	for foe in targets:
 		sim.deal_damage(you, foe, plan["base"])
@@ -317,7 +364,8 @@ func _sim() -> BattleSim:
 
 
 func _add(display_name: String, element: int, worth: int, art: Texture2D, card: CardInstance = null) -> void:
-	slot.append({"name": display_name, "element": element, "worth": worth, "art": art, "card": card})
+	slot.append({"name": display_name, "element": element, "worth": worth, "art": art, "card": card, "turn": _sim().turn})
+	_slotted_turn = _sim().turn
 
 
 func _make_plan() -> Dictionary:
@@ -333,11 +381,12 @@ func _make_plan() -> Dictionary:
 			break
 	var plan := {"recipe": recipe, "elements": found, "worth": worth, "right": 0, "order": 1.0, "mult": sim.mult.value(),
 		"wheel": PackedFloat32Array(), "part": -1, "factor": 1.0, "burned": burned(),
-		"respun": false, "base": roundi(worth * sim.rules.recipe_miss_share)}
+		"respun": false, "perfect": false, "base": roundi(worth * sim.rules.recipe_miss_share)}
 	if recipe != null:
 		plan["right"] = recipe.right_count(found)
 		plan["order"] = 1.0 if plan["right"] == SIZE else sim.rules.recipe_wrong_order
 		plan["mult"] = sim.mult.value() + sim.rules.recipe_mult
+		plan["perfect"] = plan["right"] == SIZE and plan["mult"] >= sim.rules.recipe_perfect_mult - BattleSim.AIM_EPSILON
 		plan["wheel"] = wheel_now()
 		_roll(plan)
 	else:

@@ -87,6 +87,8 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	if "damage_taken" in sim: sim.damage_taken = run.player_class.damage_taken
 	if OS.get_environment("RECIPES") != "0": sim.use_recipes(run.recipes())
 	sim.recipes.known.assign(sim.recipes.list().map(func(r): return r.id))
+	sim.recipes.load_slot(RunRecipes.entries(run))
+	var curses := slot_curses(sim)
 	sim.use_gold(run.player_class.recipe_gold, run.player_class.recipe_gold_per_right)
 	sim.hold_skills = true
 	sim.ultimates = MeterLog.new()
@@ -116,7 +118,6 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	var broken := 0
 	var biggest := 0
 	bites = []
-	var brewed_before := brewed
 	var planned := 0 # the last turn whose cards were played
 	while not sim.finished:
 		for e in ev:
@@ -160,7 +161,7 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 				if bite > 0.0: bites.append(snappedf(bite, 0.001))
 				deck.put_away(next)
 				if order >= 1.0 and not sim.finished: BattleBot.play_skills(sim, deck)
-			if not sim.finished: brewed += slot_leftovers(sim, deck)
+			if not sim.finished: slot_leftovers(sim, deck, curses)
 			if order >= 1.0 and not sim.finished: BattleBot.play_skills(sim, deck)
 			elif order > 0.0 and not sim.finished:
 				for card in sim.ready_skills():
@@ -185,6 +186,8 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 		print("M ", JSON.stringify({"seed": run_seed, "act": run.act, "kind": enc.kind, "floor": run.floor_number(), "turns": sim.turn, "log": sim.ultimates.log,
 			"before": meter, "after": sim.ultimate_charge, "used": sim.command_log.filter(func(c): return sim.player_skills[0].data.id == StringName(c.get("card", ""))).size()}))
 	meter = sim.ultimate_charge
+	var set_off: int = sim.command_log.filter(func(c): return c.has("brew")).size()
+	brewed += set_off
 	mults.append([run.act, sim.mult.best])
 	if final: plan.final_left = PlayerHp.to_hp(sim.commander.hp) if sim.winner == "player" else 0
 	if plan != null and sim.winner != "player": plan.lost = "w%dk%dt%d" % [run.act, enc.kind, sim.turn]
@@ -213,7 +216,7 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 			else: team += row["damage"]
 		for u in sim.units: if u.team == 1: pool += u.max_hp
 		print("D %d %d %d %d %.1f %d %d %d %d %.1f %d %d" % [run.act, run.floor_number(), enc.kind, int(sim.winner == "player"), sim.tick / 10.0, you, team, pool, biggest, sim.mult.best, run.board.values().reduce(func(a, h): return a + h.level, 0), fallen.size()])
-	if OS.get_environment("RUNLOG") == "1": print_fight(sim, enc, played, brewed - brewed_before, biggest, fallen)
+	if OS.get_environment("RUNLOG") == "1": print_fight(sim, enc, played, set_off, biggest, fallen)
 	for k in ["a%d k%d" % [run.act, enc.kind]] + (["first fight"] if run.act == 1 and run.floor_number() == 1 else []):
 		if not stat.has(k): stat[k] = {"t": [], "turns": [], "w": 0, "n": 0, "p": 0, "hit": []}
 		stat[k].turns.append(sim.turn)
@@ -223,6 +226,11 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	var earned: int = sim.gold_earned() if sim.has_method(&"gold_earned") else 0
 	if sim.winner == "player": run.roll_battle_gold(earned)
 	if sim.winner == "player": run.note_pace(sim.turn, sim.turn * 25.0) # A player takes about 25 s a turn.
+	if sim.winner == "player": # The slot goes on to the next fight; curses it burned leave the run.
+		var left := slot_curses(sim)
+		for curse in curses:
+			if not left.has(curse) and run.deck.has(curse): run.remove_card(curse)
+		RunRecipes.keep(run, sim.recipes.carried())
 	var held: int = run.gold
 	var next: String = run.finish_battle(sim.winner, sim.commander.hp, fallen, wounds, sim.tick / 10.0)
 	if plan != null: plan.earned += maxi(run.gold - held, 0)
@@ -290,25 +298,20 @@ func print_hits() -> void:
 func freeze(sim, deck: FightDeck) -> void:
 	if sim.trick_rules != null:
 		sim.trick_rules.freeze(typed_hand(deck.hand))
-## The cards left in the hand go in the recipe slot while they keep a recipe possible (RECIPES=0: never).
-## This player knows the whole book, so a new one is weaker. Returns the recipes set off.
-func slot_leftovers(sim, deck: FightDeck) -> int:
-	while true:
-		var card := BattleBot.pick_slot(sim, typed_hand(deck.hand))
-		if card == null or sim.slot_refusal(card) != "": return 0
+## One card per turn goes from the hand in the recipe slot while it keeps a recipe possible (RECIPES=0: never); the
+## bot brews when a Detonate is worth it. This player knows the whole book, so a new one is weaker.
+func slot_leftovers(sim, deck: FightDeck, curses: Array) -> void:
+	var card := BattleBot.pick_slot(sim, typed_hand(deck.hand))
+	if card != null and sim.slot_refusal(card) == "":
 		var elements: Array[int] = sim.recipes.elements()
 		elements.append(int(card.data.element))
-		if not sim.recipes.list().any(func(r): return r.missing(elements) != null and not sim.recipes.eaten.has(r.id)): return 0
-		if not sim.recipes.slot_card(card): return 0
-		deck.take(card)
-		# A curse burns in the slot: it leaves the run with the brew, not into the discard.
-		if card.data.kind != CardData.Kind.CURSE: deck.put_away(card)
-		if sim.recipes.is_full():
-			var curses: Array = sim.recipes.slot.filter(func(e): return e["card"] != null and e["card"].data.kind == CardData.Kind.CURSE)
-			BattleBot.brew_slot(sim)
-			for entry in curses: run.remove_card(entry["card"])
-			return 1
-	return 0
+		if sim.recipes.list().any(func(r): return r.missing(elements) != null and not sim.recipes.eaten.has(r.id)) \
+				and sim.recipes.slot_card(card):
+			deck.take(card) # Out of the deck until the brew.
+			if card.data.kind == CardData.Kind.CURSE: curses.append(card)
+	BattleBot.brew_slot(sim, deck)
+func slot_curses(sim) -> Array:
+	return sim.recipes.slot.map(func(e): return e["card"]).filter(func(c): return c != null and c.data.kind == CardData.Kind.CURSE)
 ## Every pending level-up: the first option, or what the build likes best.
 func level_ups():
 	while run.has_pending_level_up():

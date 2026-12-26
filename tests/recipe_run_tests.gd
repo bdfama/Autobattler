@@ -28,6 +28,7 @@ func run() -> void:
 	_test_offers_and_shop()
 	_test_flags()
 	_test_run_save()
+	_test_slot()
 	rules.recipes_enabled = had
 	if old_save == "":
 		DirAccess.remove_absolute(save_file)
@@ -209,5 +210,69 @@ func _test_run_save() -> void:
 		data["state"][key] = {"a": [{"r": "res://data/buff_tiles/gone.tres"}]}
 	FileAccess.open(SAVE, FileAccess.WRITE).store_string(JSON.stringify(data))
 	t.check(saver.resume() == "map", "old runs load")
+	saver.clear()
+	saver.file_path = real_path
+
+
+func _entry(card: CardInstance, name: String, art: Texture2D = null) -> Dictionary:
+	return {"name": name, "element": 2, "worth": 7, "art": art, "card": card, "turn": 3}
+
+
+func _test_slot() -> void:
+	var saver: GDScript = load("res://scripts/autoload/run_save.gd")
+	var real_path: String = saver.file_path
+	saver.file_path = SAVE
+	run_state.start_run(t.lib.classes[&"warrior"], 5)
+	t.check(RunRecipes.entries(run_state).is_empty(), "a new run has an empty slot")
+	var cards: Array[CardInstance] = run_state.draw_pile()
+	var first: CardInstance = cards[0]
+	var merged := CardInstance.new(CardData.merge_of(cards[1].data, cards[2].data))
+	run_state.deck.append(merged)
+	var stray := CardInstance.new(first.data) # A hero's or a fight-only card: not in the deck.
+	var art: Texture2D = load("res://art/backgrounds/main_menu.png")
+	var made: Array[Dictionary] = [_entry(first, "First"), _entry(null, "Skill", art), _entry(merged, "Merged"), _entry(stray, "Stray")]
+	RunRecipes.keep(run_state, made)
+	var kept := RunRecipes.entries(run_state)
+	t.check(kept.size() == 4 and kept[0]["card"] == first and kept[2]["card"] == merged and not kept[0].has("turn"), "the slot is kept in order")
+	t.check(kept[0]["name"] == first.get_display_name() and kept[0]["element"] == int(first.data.element), "an entry follows its card")
+	t.check(kept[3]["card"] == null and kept[3]["name"] == "Stray" and kept[3]["element"] == 2 and kept[3]["worth"] == 7,
+			"a card outside the deck stays as an entry without a card")
+	var deck: FightDeck = run_state.fight_deck()
+	var drawn: Array = deck.hand + deck.pile
+	t.check(not drawn.has(first) and not drawn.has(merged) and drawn.has(cards[1]), "slotted cards are not in the fight deck")
+	t.check(run_state.draw_pile().has(first), "they stay in the draw pile of the run")
+
+	saver.checkpoint("map")
+	run_state.recipe_slot.clear()
+	t.check(saver.resume() == "map", "a run with a filled slot resumes")
+	var back := RunRecipes.entries(run_state)
+	var pile: Array[CardInstance] = run_state.draw_pile()
+	t.check(back.size() == 4 and pile.any(func(c: CardInstance) -> bool: return is_same(c, back[0]["card"]))
+			and pile.any(func(c: CardInstance) -> bool: return is_same(c, back[2]["card"])), "the saved cards are those of the deck")
+	t.check(back[1]["card"] == null and back[1]["name"] == "Skill" and back[1]["element"] == 2 and back[1]["worth"] == 7
+			and back[1]["art"] == art, "a hero skill entry comes back")
+	t.check(back[2]["card"].data.is_merged_spell() and back[2]["art"] == back[2]["card"].data.art, "a merged spell comes back")
+
+	var removed: CardInstance = back[0]["card"]
+	run_state.remove_card(removed)
+	back = RunRecipes.entries(run_state)
+	t.check(back.size() == 4 and back[0]["card"] == null and back[0]["name"] == "First", "a removed card keeps its entry")
+
+	# The data of the merged spell's card leaves the game: the card and its entry go.
+	saver.checkpoint("map")
+	var half: String = cards[2].data.resource_path
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+	for object: Dictionary in data["objects"]:
+		var saved: Variant = object["f"].get("data")
+		if saved is Dictionary and saved.has("m"):
+			saved["m"][1] = half.get_base_dir().path_join("gone.tres")
+	FileAccess.open(SAVE, FileAccess.WRITE).store_string(JSON.stringify(data))
+	t.check(saver.resume() == "map" and RunRecipes.entries(run_state).size() == 3, "a card that left the game leaves the slot")
+
+	run_state.end_run(false)
+	t.check(run_state.recipe_slot.is_empty(), "the end of a run empties the slot")
+	RunRecipes.keep(run_state, made)
+	run_state.start_run(t.lib.classes[&"warrior"], 5)
+	t.check(run_state.recipe_slot.is_empty(), "so does a new run")
 	saver.clear()
 	saver.file_path = real_path

@@ -57,9 +57,11 @@ func note(sim: BattleSim, unit: BattleUnit, loss: int) -> void:
 		sim._emit("perfect", {"target": unit.id})
 
 
-## A recipe in the right order says PERFECT itself.
-func skip_perfect() -> void:
-	_told = true
+## A PERFECT recipe says so itself, also without a limit; the open blow tells it once.
+func say_perfect(sim: BattleSim, unit: BattleUnit) -> void:
+	if not _told:
+		_told = true
+		sim._emit("perfect", {"target": unit.id})
 
 
 ## Whether the open blow is not part of another one.
