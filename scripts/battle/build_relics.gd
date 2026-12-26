@@ -1,0 +1,199 @@
+class_name BuildRelics
+extends RefCounted
+## Relics for builds that miss something; RelicRules and the rules around the sim call these.
+## State of the fight is in RelicRules.build_state. No rng. Thin Ice and Grave Dust are flat
+## points (RelicPoints), Blank Page is in RecipeRules.
+
+const SPIRIT_CALL := "res://data/hero_moves/spirit_call.tres"
+
+
+static func on_start(sim: BattleSim, relics: RelicRules) -> void:
+	_empty_chair(sim, relics)
+	if relics.has(&"spirit_bell"):
+		_spirit_bell(sim, relics)
+
+
+static func _empty_chair(sim: BattleSim, relics: RelicRules) -> void:
+	if not relics.has(&"empty_chair"):
+		return
+	var places := int(sim.counts.of(FightCounts.Kind.OPEN_PLACES, sim, null))
+	if places <= 0:
+		return
+	var previous := sim.use_relic(relics.relic_of(&"empty_chair"))
+	for i in places:
+		sim.gain_block(sim.commander)
+	for unit in _heroes(sim):
+		relics.add_timed(sim, unit, "str", places * relics.val(&"empty_chair", "strength"), -1.0)
+	sim.restore_source(previous)
+	relics.flash(sim, &"empty_chair")
+
+
+static func _spirit_bell(sim: BattleSim, relics: RelicRules) -> void:
+	var heroes := _heroes(sim).filter(func(u: BattleUnit) -> bool: return u.is_alive())
+	if heroes.is_empty() or sim.fusion_rules == null:
+		return
+	var previous := sim.use_relic(relics.relic_of(&"spirit_bell"))
+	sim.fusion_rules.moves.call_spirits(sim.fusion_rules, sim, heroes[0], load(SPIRIT_CALL),
+		int(relics.val(&"spirit_bell", "count")))
+	sim.restore_source(previous)
+	relics.flash(sim, &"spirit_bell")
+
+
+## Turns a Spirit stays on top of its own.
+static func spirit_turns(sim: BattleSim) -> int:
+	var relics := sim.relic_rules
+	return int(relics.val_or(&"spirit_bell", "turns")) if relics != null else 0
+
+
+## Smoke Screen: the first Burn your side gives an enemy each turn.
+static func on_burn(sim: BattleSim, target: BattleUnit) -> void:
+	var relics := sim.relic_rules
+	if relics == null or not relics.has(&"smoke_screen") or target.team != BattleSim.Team.ENEMY \
+			or (sim._caster != null and sim._caster.team != BattleSim.Team.PLAYER) \
+			or relics.build_state.get("smoke", 0) == sim.turn:
+		return
+	relics.build_state["smoke"] = sim.turn
+	_you_shield(sim, relics, &"smoke_screen")
+
+
+## Rain Gauge: every SKILL of a hero.
+static func on_cast(sim: BattleSim, relics: RelicRules, unit: BattleUnit) -> void:
+	if relics.has(&"rain_gauge") and not unit.is_commander:
+		_you_shield(sim, relics, &"rain_gauge")
+
+
+## Static Cloak: after a card was counted in FightCounts.cards_this_turn.
+static func on_card(sim: BattleSim) -> void:
+	var relics := sim.relic_rules
+	if relics == null or not relics.has(&"static_cloak") \
+			or sim.counts.cards_this_turn % maxi(int(relics.val(&"static_cloak", "every")), 1) != 0:
+		return
+	var previous := sim.use_relic(relics.relic_of(&"static_cloak"))
+	sim.gain_block(sim.commander)
+	sim.restore_source(previous)
+	relics.flash(sim, &"static_cloak")
+
+
+## Cooling Valve: the Rage of a unit was counted down to nothing.
+static func on_rage_over(sim: BattleSim, unit: BattleUnit) -> void:
+	var relics := sim.relic_rules
+	if relics == null or not relics.has(&"cooling_valve") or not _is_hero(unit):
+		return
+	var previous := sim.use_relic(relics.relic_of(&"cooling_valve"))
+	sim.gain_block(unit)
+	sim.restore_source(previous)
+	relics.flash(sim, &"cooling_valve")
+
+
+## Overflowing Cup: whether healing a full `unit` still does something.
+static func takes_overheal(sim: BattleSim, unit: BattleUnit) -> bool:
+	return sim.relic_rules != null and sim.relic_rules.has(&"overflowing_cup") \
+		and (unit.is_commander or _is_hero(unit))
+
+
+## `over` is the part of a heal that did not fit.
+static func on_overheal(sim: BattleSim, target: BattleUnit, over: int) -> void:
+	if over <= 0 or sim.finished or not takes_overheal(sim, target):
+		return
+	_shield(sim, sim.relic_rules, &"overflowing_cup", target, over)
+
+
+## Deep Roots: Strength for the Regen a hero holds now (part of the relic stats).
+static func stats(relics: RelicRules, unit: BattleUnit, total: Dictionary) -> void:
+	if relics.has(&"deep_roots") and _is_hero(unit):
+		total["str"] = float(total.get("str", 0.0)) \
+			+ unit.get_status(BattleUnit.Status.REGEN) * relics.val(&"deep_roots", "strength")
+
+
+static func on_regen(sim: BattleSim, unit: BattleUnit) -> void:
+	var relics := sim.relic_rules
+	if relics == null or not relics.has(&"deep_roots") or not _is_hero(unit):
+		return
+	relics.refresh(sim)
+	relics.flash(sim, &"deep_roots")
+
+
+## Cold Iron: Block of `target` stopped the skill that resolves now.
+static func on_blocked(sim: BattleSim, target: BattleUnit) -> void:
+	var relics := sim.relic_rules
+	var foe := sim._caster
+	if relics == null or not relics.has(&"cold_iron") or target.team != BattleSim.Team.PLAYER \
+			or foe == null or foe.team != BattleSim.Team.ENEMY or not foe.is_alive():
+		return
+	var previous := sim.use_relic(relics.relic_of(&"cold_iron"))
+	sim._caster = sim.commander
+	# Statuses count down when the turn ends, so one more than it lasts.
+	sim.add_status(foe, BattleUnit.Status.SLOW, int(relics.val(&"cold_iron", "turns")) + 1)
+	sim._caster = foe
+	sim.restore_source(previous)
+	relics.flash(sim, &"cold_iron")
+
+
+## Red Ledger: a card took HP of You.
+static func on_hp_cost(sim: BattleSim) -> void:
+	var relics := sim.relic_rules
+	if relics == null or not relics.has(&"red_ledger") or sim._source.get("kind", &"") != &"spell":
+		return
+	var previous := sim.use_relic(relics.relic_of(&"red_ledger"))
+	for unit in _heroes(sim):
+		relics.add_timed(sim, unit, "str", relics.val(&"red_ledger", "strength"), -1.0)
+	sim.restore_source(previous)
+	relics.flash(sim, &"red_ledger")
+
+
+## The turn ends: Shield made from here on waits until the old Shield is gone.
+static func turn_ends(sim: BattleSim) -> void:
+	if sim.relic_rules != null:
+		sim.relic_rules.build_state["waiting"] = []
+
+
+## The next turn starts: the waiting Shield is given, and Third Eye draws on top of the new hand.
+static func on_turn_start(sim: BattleSim) -> void:
+	var relics := sim.relic_rules
+	if relics == null:
+		return
+	var waiting: Array = relics.build_state.get("waiting", [])
+	relics.build_state.erase("waiting")
+	for entry: Array in waiting:
+		_shield(sim, relics, entry[0], entry[1], entry[2])
+	if not relics.has(&"third_eye"):
+		return
+	# Crits since the last turn start: once per turn by itself.
+	var crits: int = sim.counts.crits - int(relics.build_state.get("crits", 0))
+	relics.build_state["crits"] = sim.counts.crits
+	if crits >= int(relics.val(&"third_eye", "crits")):
+		var previous := sim.use_relic(relics.relic_of(&"third_eye"))
+		sim.request_draw(int(relics.val(&"third_eye", "draw")))
+		sim.restore_source(previous)
+		relics.flash(sim, &"third_eye")
+
+
+static func _you_shield(sim: BattleSim, relics: RelicRules, rule: StringName) -> void:
+	_shield(sim, relics, rule, sim.commander, PlayerHp.to_points(int(relics.val(rule, "shield"))))
+
+
+## `points` are fight points: the amount is what lands, also during a reaction or a repeat.
+static func _shield(sim: BattleSim, relics: RelicRules, rule: StringName, target: BattleUnit, points: int) -> void:
+	if relics.build_state.has("waiting"):
+		relics.build_state["waiting"].append([rule, target, points])
+		return
+	var reacting := sim._reacting
+	var repeat := sim._repeat_factor
+	sim._reacting = false
+	sim._repeat_factor = 1.0
+	var previous := sim.use_relic(relics.relic_of(rule))
+	ShieldRules.give(sim, target, points)
+	sim.restore_source(previous)
+	sim._reacting = reacting
+	sim._repeat_factor = repeat
+	relics.flash(sim, rule)
+
+
+static func _is_hero(unit: BattleUnit) -> bool:
+	return unit.team == BattleSim.Team.PLAYER and not unit.is_commander and not unit.summoned \
+		and not unit.companion and not unit.is_totem()
+
+
+## Every hero of the fight, fallen ones too.
+static func _heroes(sim: BattleSim) -> Array[BattleUnit]:
+	return sim.units.filter(func(u: BattleUnit) -> bool: return _is_hero(u))

@@ -658,6 +658,7 @@ func step() -> Array[Dictionary]:
 
 ## The turn is over: WISPHALO, then skills charge and the player plays again.
 func _next_turn() -> void:
+	BuildRelics.turn_ends(self)
 	_end_of_turn()
 	_check_end()
 	if finished:
@@ -684,6 +685,7 @@ func _next_turn() -> void:
 		marks.draw()
 	EnemyPlans.draw_targets(self)
 	_emit("turn_start", {"turn": turn})
+	BuildRelics.on_turn_start(self)
 	if trick_rules != null:
 		trick_rules.on_turn(self)
 	if round_rules != null:
