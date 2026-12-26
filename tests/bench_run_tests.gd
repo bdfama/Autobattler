@@ -25,7 +25,7 @@ func run() -> void:
 	t.check(run_state.heroes().size() == 3 and not run_state.can_acquire(extra), "a full bench takes no new hero")
 	run_state.acquire(extra)
 	t.check(run_state.heroes().size() == 3, "nor does acquire")
-	var own: CardInstance = run_state.heroes()[0]
+	var own: CardInstance = run_state.heroes()[1] # Not the starter: its shop level is taken.
 	t.check(run_state.can_acquire(own.data), "one of yours can still level up")
 	run_state.pending_next_act = true
 	t.check(run_state.board_limit() == 3 and run_state.roster_limit() == 5 and run_state.can_acquire(extra), "a beaten boss makes room")

@@ -1,8 +1,8 @@
 class_name DetonateSayFx
 extends "res://scripts/ui/fx/wisp_line.gd"
 ## Detonate line (DUMMY, the HaloWisp figure and a line in pixels): HaloWisp says what a Detonate did.
-## In full the first FULLS times of a run, then only a shout for the first one of a fight or a new best.
-## Real time, holds nothing, takes no clicks. PERFECT and the cheer go before him.
+## In full until it was shown FULLS times in a run, then only a shout for the first one of a fight or a new
+## best. WispStage decides whether he comes. Real time, holds nothing, takes no clicks.
 
 const FULLS := 3
 const MOST_IN_A_ROW := 34
@@ -72,8 +72,8 @@ static func filled(text: String, facts: Dictionary, factor: float) -> String:
 	return said
 
 
-## What he says about a Detonate that did damage, {"line", "full"}; {} = he keeps quiet. With "quiet"
-## in the facts it only counts for the best of the fight.
+## What he would say about a Detonate that did damage, {"line", "full"}; {} = he keeps quiet.
+## A full one only counts once told().
 static func choose(run_seed: int, fight: int, facts: Dictionary, factor: float) -> Dictionary:
 	if facts["damage"] <= 0:
 		return {}
@@ -89,14 +89,18 @@ static func choose(run_seed: int, fight: int, facts: Dictionary, factor: float) 
 	_heard += 1
 	_best = maxi(_best, facts["damage"])
 	var long := _fulls < FULLS
-	if facts.get("quiet", false) or not (long or news):
+	if not (long or news):
 		return {}
-	if long:
-		_fulls += 1
 	var from := texts(long, facts["mult"], facts.get("what", "")).duplicate()
 	from.erase(_last_text)
 	_last_text = from[_rng.randi_range(0, from.size() - 1)]
 	return {"line": filled(_last_text, facts, factor), "full": long}
+
+
+## The line is on screen now.
+static func told(p_full: bool) -> void:
+	if p_full:
+		_fulls += 1
 
 
 ## Every event of the battle screen passes here, before it is shown. The damage is read where the
@@ -124,7 +128,6 @@ static func hear(screen: BattleScreen, events: Array[Dictionary], index: int) ->
 				return # The card goes off again: the first time counted it all.
 			facts["damage"] = DetonateFacts.damage(events, index, end, is_enemy)
 			facts["what"] = DetonateFacts.what_of(CardDB.get_card(StringName(event.get("card_id", ""))))
-			facts["quiet"] = DetonateFacts.others_speak(events)
 			facts["end"] = events[end]
 			# Without a `mult` event he speaks when the last hit is shown.
 			var at := end
@@ -138,7 +141,6 @@ static func hear(screen: BattleScreen, events: Array[Dictionary], index: int) ->
 			var facts := _skill
 			_skill = {}
 			facts["damage"] = DetonateFacts.damage(events, index, DetonateFacts.skill_end(events, index), is_enemy)
-			facts["quiet"] = DetonateFacts.others_speak(events)
 			_say(screen, facts)
 	if _card.get("sim", 0) == sim.get_instance_id() and _card.has("at") and is_same(_card["at"], event):
 		_card.erase("at")
@@ -146,25 +148,9 @@ static func hear(screen: BattleScreen, events: Array[Dictionary], index: int) ->
 
 
 static func _say(screen: BattleScreen, facts: Dictionary) -> void:
-	if _others_on(screen):
-		facts["quiet"] = true
 	var said := choose(RunState.seed_value, facts["sim"], facts, screen.sim.mult.detonate_factor())
 	if said.is_empty():
 		return
-	for old in screen.find_children("DetonateSayFx*", "", false, false):
-		old.free()
-	var fx := DetonateSayFx.new(said["line"], said["full"])
-	fx.covered = func() -> bool:
-		return screen._info != null or screen._popup_open() or screen._ultimate.active() or is_instance_valid(screen._recipe_fx)
-	screen.add_child(fx)
-
-
-static func _others_on(screen: Node) -> bool:
-	return not (screen.find_children("PerfectFx*", "", false, false) + screen.find_children("CheerFx*", "", false, false)).is_empty()
-
-
-func advance(delta: float) -> void:
-	if get_parent() != null and _others_on(get_parent()):
-		queue_free()
-		return
-	super(delta)
+	screen._wisp.request(WispStage.Kind.DETONATE, func() -> Node:
+		told(said["full"])
+		return DetonateSayFx.new(said["line"], said["full"]))

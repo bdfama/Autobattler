@@ -64,6 +64,7 @@ func _test_why() -> void:
 func _test_fallen() -> void:
 	_start()
 	state.pending_picks.clear()
+	var starter: CardData = state.heroes()[0].data
 	var ids := ["aegis_01", "pyroclast", "briarwyn", "emberroot", "mosswarden"]
 	var heroes: Array[CardInstance] = []
 	for i in 4:
@@ -80,8 +81,8 @@ func _test_fallen() -> void:
 	t.check(not state.can_acquire(heroes[0].data) and not state.can_acquire(t.card(ids[4])), "offered nowhere else")
 	for i in 20:
 		var offers: Dictionary = state.shop_offers()
-		t.check(offers["fallen"] == [heroes[1], heroes[0]] and offers["heroes"].size() == maxi(state.rules.shop_heroes - 2, 0),
-			"highest first, in place of new heroes")
+		t.check(offers["fallen"] == [heroes[1], heroes[0]] and offers["heroes"] == [starter],
+			"highest first, in place of new heroes; the starter keeps one place")
 		var cards: Array = offers["heroes"] + state.open_pack(&"heroes") + state.random_cards(8)
 		t.check(not cards.has(heroes[0].data) and not cards.has(t.card(ids[4])), "never a fallen one")
 
