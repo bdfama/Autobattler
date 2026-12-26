@@ -14,9 +14,9 @@ signal brew_requested
 ## The book was opened from the slot's "Recipes" button.
 signal book_opened(view: RecipeBookView)
 
-const SIZE := Vector2(338, 170)
-const CELL := Vector2(72, 54)
-const CELLS_AT := Vector2(13, 60)
+const SIZE := Vector2(340, 170)
+const CELL := Vector2(58, 58)
+const CELLS_AT := Vector2(21, 56)
 const CELL_GAP := 80.0
 const BREW_AT := Rect2(13, 141, 312, 24)
 ## The pointer moves this far before a press on a place becomes a drag.
@@ -299,11 +299,8 @@ func _add_cell(index: int, best: RecipeData, right: int, filled: int) -> void:
 	cell.size = CELL
 	cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var gold := index < right
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("0c1418")
-	style.border_color = UiKit.TRIM_LIGHT if gold else (UiKit.TRIM if index < filled else
-			(Color("5f8f8c") if _open else Color("45504f")))
-	style.set_border_width_all(4 if gold else 2)
+	var style := UiKit.panel_style(UiKit.INSET, UiKit.TRIM).picture("slot",
+			Color(1.7, 1.45, 0.8) if gold else (Color.WHITE if index < filled or _open else Color(0.65, 0.65, 0.65)))
 	cell.add_theme_stylebox_override("panel", style)
 	cell.set_meta(&"gold", gold)
 	_content.add_child(cell)
@@ -387,8 +384,8 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var full := _rules.slot.size() >= RecipeRules.SIZE
 	var lit := is_highlighted()
-	var border := UiKit.TRIM_LIGHT if full or lit else (UiKit.GLOW if _open else Color("55605f"))
-	draw_style_box(UiKit.panel_style(UiKit.INSET, border), Rect2(Vector2.ZERO, SIZE))
+	# The plain brass frame; bright while it is full or a card is over it.
+	draw_style_box(UiKit.panel_style(UiKit.INSET, UiKit.GOLD if full or lit else UiKit.TRIM), Rect2(Vector2.ZERO, SIZE))
 	if lit:
 		var pulse := 0.5 + 0.5 * sin(_time * 7.0)
 		draw_rect(Rect2(Vector2(-4, -4), SIZE + Vector2(8, 8)), Color(UiKit.GLOW, 0.5 + 0.5 * pulse), false, 5.0)

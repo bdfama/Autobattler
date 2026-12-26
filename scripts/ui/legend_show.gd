@@ -5,8 +5,6 @@ extends Control
 ## and Army of the Fallen's count over its card. A child of the battle screen (of()).
 
 const LegendFx := preload("res://scripts/ui/fx/legend_fx.gd")
-## Below the Mult and its trail.
-const PRISM_AT := Vector2(16, 210)
 const STOLEN_GREY := 0.45
 ## A unit names a passive at most this often.
 const PASSIVE_EVERY_MS := 1000
@@ -88,7 +86,7 @@ func on_event(event: Dictionary, with_shots: bool) -> void:
 		"prism_night":
 			_prism_until = event["until"]
 			if _prism_until > 0 and with_shots:
-				_play(LegendFx.Kind.PRISM_NIGHT, [PRISM_AT + Vector2(60, -60)])
+				_play(LegendFx.Kind.PRISM_NIGHT, [_prism_at() + Vector2(60, -60)])
 		"reckoning":
 			if with_shots:
 				_play(LegendFx.Kind.RECKONING, (event["targets"] as Array).map(_screen._stage._token_center))
@@ -139,7 +137,7 @@ func refresh() -> void:
 	var hero := sim.legends.shared.hero(sim) if fighting else null
 	if hero != null and _screen._tokens.has(hero.id):
 		_links.append(_screen._tokens[hero.id].over_bars() + Vector2(34, 4))
-		_links.append(_screen._you_figure.chest() + Vector2(30, -34))
+		_links.append(_screen._you_bar.twin.chest() + Vector2(30, -34))
 	_count()
 	queue_redraw()
 
@@ -159,7 +157,13 @@ func _count() -> void:
 	_count_text = "%d will rise" % sim.legends.army.count(sim)
 	var shown := _screen._hand_view.card_of(card)
 	_count_at = shown.global_position + Vector2(shown.size.x * shown.scale.x / 2.0, -4.0) if shown != null \
-		else _screen._you_figure.chest() - Vector2(0, 112)
+		else _screen._you_bar.twin.chest() - Vector2(0, 112)
+
+
+## Right of the round socket of the Mult, over the enemy tiles.
+func _prism_at() -> Vector2:
+	var socket: Control = _screen._mult_view.get_node("Last")
+	return Vector2(socket.get_global_rect().end.x + 10.0, socket.global_position.y + 14.0)
 
 
 func _grey(on: bool) -> void:
@@ -184,10 +188,11 @@ func _draw() -> void:
 			draw_arc(at + Vector2(side, 0), 6.0, 0.0, TAU, 16, UiKit.OUTLINE, 4.0)
 			draw_arc(at + Vector2(side, 0), 6.0, 0.0, TAU, 16, LINK, 2.0)
 	if _prism_text != "":
-		var middle := PRISM_AT + Vector2(18, 20)
+		var at := _prism_at()
+		var middle := at + Vector2(18, 20)
 		for i in LegendFx.RAINBOW.size():
 			draw_arc(middle, 17.0 - i * 2.5, PI, TAU, 20, LegendFx.RAINBOW[i], 2.5)
-		_box(PRISM_AT + Vector2(42, 2), "Prism: %s" % _prism_text, Color.WHITE)
+		_box(at + Vector2(42, 2), "Prism: %s" % _prism_text, Color.WHITE)
 	if _count_text != "":
 		var font := UiKit.heading_font()
 		var width := font.get_string_size(_count_text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x + 14.0

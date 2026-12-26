@@ -37,7 +37,7 @@ func _wisp(kind: HaloWispEffect.Kind) -> CardInstance:
 	data.combo_type = CardData.ComboType.BRIDGE
 	data.cost = 1
 	data.fixed_level = true
-	data.once_per_run = kind == Kind.SEXY
+	data.once_per_battle = kind == Kind.SEXY
 	var effect := HaloWispEffect.new()
 	effect.kind = kind
 	data.effects = [effect]
@@ -231,8 +231,7 @@ func _test_charm() -> void:
 		var events := sim.take_events()
 		deck.put_away(wisp)
 		t.check(mob.team == BattleSim.Team.PLAYER and not sim.living(BattleSim.Team.ENEMY).has(mob), "the mob changed sides")
-		t.check(events.any(func(e: Dictionary) -> bool: return e["type"] == "card_gone" and e["card"] == wisp.uid)
-				and not deck.all_cards().has(wisp), "once per run")
+		t.check(not deck.all_cards().has(wisp), "once per fight")
 		t.check(events.any(func(e: Dictionary) -> bool: return e["type"] == "halowisp" and e["target"] == mob.id), "the event names the mob")
 		var attacked := false
 		for turn in 6:

@@ -174,7 +174,7 @@ func _update_hint() -> void:
 	elif screen._team.held == null:
 		screen._hint.text = "Drag a hero card onto the field." if screen.phase == BattleScreen.Phase.PLACE and screen._prep._has_placeable() else ""
 	elif screen._team.held.data.is_gear():
-		screen._hint.text = "Click a hero, You or a skill to fuse." if BattleSim.hero_pairs else "Click a hero or You."
+		screen._hint.text = ("Click a hero, %s or a skill to fuse." if BattleSim.hero_pairs else "Click a hero or %s.") % PlayerClassData.you_name()
 	elif screen._prep._hero_cost(screen._team.held) > screen.energy:
 		screen._hint.text = "%d energy needed." % screen._prep._hero_cost(screen._team.held)
 	else:
@@ -184,10 +184,8 @@ func _update_hint() -> void:
 ## The energy meter and the hand count.
 func _update_energy_label() -> void:
 	screen._meter.set_energy(screen.energy, screen.deck.energy_per_hand)
-	var full := screen.deck.held() >= screen.deck.hand_limit
-	screen._hand_count.text = "Hand %d/%d" % [screen.deck.held(), screen.deck.hand_limit]
-	screen._hand_count.add_theme_color_override("font_color", Color("ff8a5c") if full else UiKit.INK)
-	screen._hand_count.visible = screen.phase != BattleScreen.Phase.DONE
+	if screen.phase != BattleScreen.Phase.DONE:
+		screen._plate.show_hand(screen.deck.held(), screen.deck.hand_limit)
 
 
 ## "No energy" / "Needs 2 energy" for a hand card you can't pay in your turn, else "".

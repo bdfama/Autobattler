@@ -179,6 +179,7 @@ func _initialize() -> void:
 	if _mine(): await load("res://tests/bench_ui_tests.gd").new(self).run() # bench ui
 	if _mine(): await _with_templates(func() -> void: await load("res://tests/field_notes_tests.gd").new(self).run()) # field notes
 	if _mine(): await load("res://tests/plate_merge_tests.gd").new(self).run() # plate and merge
+	if _mine(): await _with_templates(func() -> void: await load("res://tests/enemy_list_tests.gd").new(self).run()) # enemy_list: tiles, targets, details
 	if _mine(): preload("res://tests/card_look_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/map_text_tests.gd").new(self).run() # map_text: no levels on the map, card names centered
 	if _mine(): await load("res://tests/player_setup_tests.gd").new(self).run()
@@ -280,7 +281,7 @@ func _initialize() -> void:
 	if _mine(): await _test_victory_tabs()
 	if _mine(): _test_sound_setting()
 	if _mine(): await _test_menu_buttons()
-	if _mine(): await _test_player_figure()
+	if _mine(): await preload("res://tests/portrait_ui_tests.gd").new(self).run() # portrait_ui: David on the plate
 	if _mine(): _test_run_save()
 	if _mine(): _test_card_locks()
 	if _mine(): _test_shelved_cards()
@@ -3692,10 +3693,10 @@ func _test_rarity_marks() -> void:
 		check(ui.RARITY_GRADE[rarity] == i + 1, "Epic ranks below Legendary")
 		for side: int in [11, 16, 22]:
 			var picture: Image = ui.rarity_texture(rarity, side).get_image()
-			check(picture.get_width() == side, "gem of %d px" % side)
-			var shape := "%d:" % side
-			for y in side:
-				for x in side:
+			check(picture.get_width() == 32, "gem of %d px comes from the 32 px picture" % side)
+			var shape := ""
+			for y in 32:
+				for x in 32:
 					shape += "#" if picture.get_pixel(x, y).a > 0.5 else "."
 			shapes[shape] = true
 		for id: String in ["fire_nova", "swift_strikes", "battle_hymn"]:
@@ -3718,7 +3719,7 @@ func _test_rarity_marks() -> void:
 		_check_gem(popup.find_child("Tile_gem", true, false), rarity, "relic tile")
 		check(popup.find_child("RarityName", true, false).text == CardData.rarity_name(rarity), "the relic detail names its grade")
 		popup.free()
-	check(shapes.size() == 15, "every grade has its own shape at every size")
+	check(shapes.size() == 5, "every grade has its own shape")
 	for id: String in ["hex", "emberroot"]:
 		var plain: Control = view_script.new().setup(card(id))
 		check(plain.find_child("RarityGem", true, false) == null and plain.find_child("RarityName", true, false) == null, "%s has no grade" % id)
@@ -4043,7 +4044,7 @@ func _test_battle_steps() -> void:
 	check(screen.phase == screen.Phase.PLACE and not equip.visible, "a fight opens on the field")
 	(screen.find_child("Equip", true, false) as Button).pressed.emit()
 	check(screen.phase == screen.Phase.EQUIP and equip.visible, "Equip opens the equip screen")
-	check(not (team.get("summary") as Control).visible and not (team.get("hero_panel") as Control).visible, "no summary by default")
+	check(not (team.get("details") as Control).visible, "no details by default")
 	(screen.find_child("EquipStart", true, false) as Button).pressed.emit()
 	check(screen.phase == screen.Phase.FIGHT and not equip.visible, "with nothing to do it starts in one click")
 	screen.free()
@@ -4067,12 +4068,10 @@ func _test_battle_steps() -> void:
 	screen.get("_team").call("put_down")
 	token = screen.get("_board").token_on(Vector2i(3, 6))
 
-	var summary: Control = team.get("summary")
-	var details: Control = team.get("hero_panel")
+	var details: Control = team.get("details")
 	for dismiss in ["field", "right", "esc"]:
 		await _click(_center(screen, Vector2i(3, 6)))
-		team.call("show_details", true)
-		check(summary.visible and details.visible, "clicking a hero shows it (%s)" % dismiss)
+		check(details.visible, "clicking a hero shows it (%s)" % dismiss)
 		if dismiss == "field":
 			await _click(_center(screen, Vector2i(6, 9)))
 		elif dismiss == "right":
@@ -4083,54 +4082,51 @@ func _test_battle_steps() -> void:
 			escape.pressed = true
 			root.push_input(escape)
 			await process_frame
-		check(not summary.visible and not details.visible, "%s closes summary and Details" % dismiss)
+		check(not details.visible, "%s closes the details" % dismiss)
 	screen.call("_start_fight")
-	check(not row.visible and not equip.visible and not summary.visible, "no row or summary in the fight")
+	check(not row.visible and not equip.visible and not details.visible, "no row or details in the fight")
 	token = screen.get("_tokens").values()[0]
 	check(screen.get("_board").token_on(Vector2i(3, 6)).find_child("Origin", true, false) == null, "no origin badge in the fight")
 	await _click(_center(screen, Vector2i(3, 6)))
-	check(summary.visible, "clicking a hero in the fight shows it")
+	check(details.visible, "clicking a hero in the fight shows it")
 	await _click(_center(screen, Vector2i(6, 7)))
 	screen._process(1.0)
-	check(not summary.visible, "a click on the field closes it in the fight too")
+	check(not details.visible, "a click on the field closes it in the fight too")
 	screen.free()
 
 
-## The Details panel lies over the front cells; it must not block placing or moving a hero.
+## The Details panel lies right of the field: it covers no cell, and closes while a piece is carried.
 func _test_placement_under_details() -> void:
 	root.size = Vector2i(1280, 720)
 	var other := CardInstance.new(card("aegis_01"))
 	var screen := await _battle_screen(0, {Vector2i(6, 9): other})
 	var team: Node = screen.get("_team")
-	var details: Control = team.get("hero_panel")
+	var details: Control = team.get("details")
 	var run: Node = root.get_node("RunState")
 	var moss: CardInstance = run.bench()[0]
 	screen.get("_prep").call("open_place")
-	for cell: Vector2i in [Vector2i(0, 5), Vector2i(1, 5), Vector2i(2, 5)]:
-		team.call("select", other)
-		team.call("show_details", true)
-		check(details.get_global_rect().has_point(_center(screen, cell)), "Details covers %s" % cell)
-		# Click-hold.
-		team.call("pick_up", moss)
-		team.call("show_details", true)
-		check(not details.visible, "Details stays closed while a piece is held")
-		await _click(_center(screen, cell))
-		check(run.board.get(cell) == moss, "click places on %s" % cell)
-		# Drag from the board to the neighbour and back.
-		team.call("select", other)
-		team.call("show_details", true)
-		var from := _center(screen, Vector2i(6, 9))
-		var to := _center(screen, Vector2i(0, 6))
-		_mouse(from, true)
-		_mouse(from + Vector2(-30, -10), null, MOUSE_BUTTON_LEFT, from)
-		await process_frame
-		check(not details.visible, "Details closes when a drag starts")
-		_mouse(to, null, MOUSE_BUTTON_LEFT, from + Vector2(-30, -10))
-		_mouse(to, false)
-		await process_frame
-		check(run.board.get(Vector2i(0, 6)) == other, "drag moves a hero under the panel")
-		run.move_hero(Vector2i(0, 6), Vector2i(6, 9))
-		screen.get("_prep").call("_bench_hero", moss)
+	team.call("open", other)
+	for y in range(5, BattleSim.BOARD_HEIGHT):
+		for x in BattleSim.BOARD_WIDTH:
+			check(not details.get_global_rect().has_point(_center(screen, Vector2i(x, y))), "Details leaves %s free" % Vector2i(x, y))
+	# Click-hold.
+	team.call("pick_up", moss)
+	team.call("show_details", true)
+	check(not details.visible, "Details stays closed while a piece is held")
+	await _click(_center(screen, Vector2i(1, 5)))
+	check(run.board.get(Vector2i(1, 5)) == moss, "click places it")
+	# Drag from the board to the neighbour.
+	team.call("open", other)
+	var from := _center(screen, Vector2i(6, 9))
+	var to := _center(screen, Vector2i(0, 6))
+	_mouse(from, true)
+	_mouse(from + Vector2(-30, -10), null, MOUSE_BUTTON_LEFT, from)
+	await process_frame
+	check(not details.visible, "Details closes when a drag starts")
+	_mouse(to, null, MOUSE_BUTTON_LEFT, from + Vector2(-30, -10))
+	_mouse(to, false)
+	await process_frame
+	check(run.board.get(Vector2i(0, 6)) == other, "drag moves a hero")
 	screen.free()
 
 
@@ -4146,7 +4142,7 @@ func _test_battle_speed() -> void:
 	check(save.battle_speed == 4.0, "the fight speed is saved")
 	screen = await _battle_screen(0)
 	var fast := screen.find_child("Speed4", true, false) as Button
-	check(screen.speed == 4.0 and fast.button_pressed and fast.theme_type_variation == &"PrimaryButton",
+	check(screen.speed == 4.0 and fast.button_pressed,
 		"the next fight keeps 4x and shows it selected")
 	check(not (screen.find_child("Speed1", true, false) as Button).button_pressed, "only one speed is selected")
 	screen.free()
@@ -5868,87 +5864,6 @@ func _check_menu(menu: Control, names: Array) -> void:
 		menu.reparent(root, false)
 		frame.free()
 	cards[0].grab_focus()
-
-
-func _test_player_figure() -> void:
-	root.size = Vector2i(1280, 720)
-	var run: Node = root.get_node("RunState")
-	for id: StringName in [&"warrior", &"mage"]:
-		var screen := await _battle_screen(0)
-		if id == &"mage":
-			screen.free()
-			run.player_class = lib.classes[id]
-			screen = load("res://scenes/screens/battle.tscn").instantiate()
-			root.add_child(screen)
-			await process_frame
-		check(lib.classes[id].figure != null, "%s has a figure picture" % id)
-		var figure: Control = screen.get("_you_figure")
-		var area := figure.get_global_rect()
-		check(Rect2(0, 360, 150, 220).encloses(area), "%s figure stays left of the island, above the You bar: %s" % [id, area])
-		var rect := PackedVector2Array([area.position, Vector2(area.end.x, area.position.y), area.end, Vector2(area.position.x, area.end.y)])
-		var covered := 0
-		for y in BattleSim.BOARD_HEIGHT:
-			for x in BattleSim.BOARD_WIDTH:
-				var top: Vector2 = load("res://scripts/ui/board_view.gd").cell_top(Vector2i(x, y))
-				var half: Vector2 = load("res://scripts/ui/board_view.gd").CELL_SIZE / 2.0
-				var diamond := PackedVector2Array([top, top + half, top + Vector2(0, half.y * 2.0), top + Vector2(-half.x, half.y)])
-				covered += Geometry2D.intersect_polygons(rect, diamond).size()
-		check(covered == 0, "%s figure covers no board cell" % id)
-		screen.get("_prep").call("open_place")
-		screen.get("_team").call("put_down")
-		await _click(area.get_center())
-		check((screen.get("_team").get("summary") as Control).visible, "a click on the figure selects You (%s)" % id)
-		screen.get("_prep").call("_deselect")
-		screen.call("_start_fight")
-		figure.animation = &""
-		figure.advance(1.0)
-		screen.get("_play").call("_apply_events", [{"type": "attack", "unit": "player", "target": ""}] as Array[Dictionary])
-		check(figure.animation == &"attack", "the figure attacks")
-		figure.hurt()
-		check(figure.animation == &"attack", "a hit does not cut off the attack")
-		figure.cast()
-		figure.attack()
-		check(figure.animation == &"cast", "an attack does not cut off a cast")
-		figure.advance(1.0)
-		screen.get("_play").call("_apply_events", [{"type": "lose_hp", "target": "player", "hp": 1, "amount": 1}] as Array[Dictionary])
-		check(figure.animation == &"hurt", "damage to the player hurts the figure")
-		figure.advance(0.31)
-		figure.hurt()
-		check(figure.animation == &"" or figure.get("_time") > 0.3, "hurt is not restarted right away")
-		var chest: Vector2 = screen.get("_fx").to_global(screen.get("_stage").call("_token_center", "player"))
-		check(area.has_point(chest), "projectiles aim at the figure")
-		check(screen.get("_stage").call("_cell_of", "player") == BattleSim.PLAYER_CELL, "enemies turn to the player's cell")
-		figure.die()
-		figure.advance(1.0)
-		figure.cast()
-		check(figure.dead and figure.animation == &"", "a fallen player stays down")
-		screen.free()
-	# Sheets are optional, and each may have its own cell size.
-	var bar: Control = load("res://scripts/ui/you_bar.gd").new().setup()
-	var figure: Control = load("res://scripts/ui/player_figure.gd").new().setup(null, bar)
-	root.add_child(bar)
-	root.add_child(figure)
-	figure.set("_sheets", {&"cast": ImageTexture.create_from_image(Image.create(8 * 64, 64, false, Image.FORMAT_RGBA8))})
-	for anim: StringName in [&"attack", &"hurt"]:
-		figure.call(anim)
-		check(figure.animation == anim, "the figure moves without a %s sheet" % anim)
-		figure.advance(1.0)
-	figure.cast(2.0)
-	figure.advance(0.1)
-	var body: TextureRect = figure.get("_body")
-	check((body.texture as AtlasTexture).region == Rect2(3 * 64, 0, 64, 64), "the sheet plays at the battle speed")
-	figure.free()
-	bar.free()
-	# A sword held out to one side does not push the body off the rock.
-	bar = load("res://scripts/ui/you_bar.gd").new().setup()
-	var image := Image.create(80, 80, false, Image.FORMAT_RGBA8)
-	image.fill_rect(Rect2i(10, 10, 20, 70), Color.WHITE) # Body, feet around x = 20.
-	image.fill_rect(Rect2i(30, 50, 40, 6), Color.WHITE) # Sword.
-	figure = load("res://scripts/ui/player_figure.gd").new().setup(ImageTexture.create_from_image(image), bar)
-	body = figure.get("_body")
-	check(is_equal_approx(body.position.x + 20.0 * 2.0, figure.feet().x), "the feet stand on the rock, not the middle of the sword")
-	figure.free()
-	bar.free()
 
 
 func _balance_report() -> void:

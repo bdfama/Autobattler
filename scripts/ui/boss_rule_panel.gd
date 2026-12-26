@@ -15,7 +15,7 @@ var _passives: Label ## The names; the texts are in the tooltip.
 
 
 ## Width of the passive names once the fight has narrowed the panel.
-const FIGHT_NAMES := 228.0
+const FIGHT_NAMES := 196.0
 
 
 ## Null for an encounter without a rule. `width` in pixels, `act` picks the form; `passives` as
@@ -120,6 +120,10 @@ func show_status(status: Dictionary) -> void:
 		custom_minimum_size.x = 0
 		if _passives != null:
 			_passives.custom_minimum_size.x = FIGHT_NAMES
+		# Wrapped labels know their height only once laid out.
+		minimum_size_changed.connect(reset_size)
+		_gain.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_gain.custom_minimum_size.x = FIGHT_NAMES
 		reset_size()
 	var line := _line_of(status)
 	var gain := gain_line(status.get("next", {}))

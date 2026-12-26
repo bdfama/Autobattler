@@ -68,12 +68,13 @@ static func start(run: Node, p_seed: int) -> void:
 	run.changed.emit()
 
 
-## The class's own starting deck with START_HERO as its hero.
+## The class's own starting deck with START_HERO as its hero, and a card that can go on the Player.
 static func deck(player_class: PlayerClassData) -> Array[CardData]:
 	var cards: Array[CardData] = []
 	for card in player_class.starting_deck:
 		var is_hero := card.kind == CardData.Kind.HERO and not card.is_totem()
 		cards.append(CardDB.get_card(START_HERO) if is_hero else card)
+	cards.append(CardDB.get_card(TutorialPlan.CARD_FOR_YOU))
 	return cards
 
 

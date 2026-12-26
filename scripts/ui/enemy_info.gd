@@ -1,10 +1,10 @@
 class_name EnemyInfo
-extends PanelContainer
-## What an enemy is and does, left of the field: stats, element strengths, ability and statuses.
-## The fight waits while it is open.
+extends VBoxContainer
+## What an enemy is and does, the content of the DetailsPanel: face and stats on top; below,
+## scrolling, this turn, element strengths, ability and statuses.
 
-const WIDTH := 320.0
-const TEXT := WIDTH - 24.0
+const TEXT := DetailsPanel.CONTENT.size.x - 14.0
+const PICTURE := DetailsPanel.PICTURE
 
 var unit_id: String = ""
 
@@ -13,38 +13,49 @@ var unit_id: String = ""
 func setup(sim: BattleSim, unit: BattleUnit, picture: Texture2D, fighting: bool) -> EnemyInfo:
 	name = "EnemyInfo"
 	unit_id = unit.id
-	add_theme_stylebox_override("panel", UiKit.big_panel_style())
-	mouse_filter = Control.MOUSE_FILTER_STOP
-	custom_minimum_size.x = WIDTH
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 6)
-	add_child(column)
+	add_theme_constant_override("separation", 5)
 
-	var top := _row(column, 10)
-	var portrait: Control = PortraitView.create(unit.data, Vector2(96, 96))
-	if portrait == null and picture != null:
-		var rect := TextureRect.new()
-		rect.texture = picture
-		rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		rect.custom_minimum_size = Vector2(96, 96)
-		portrait = rect
-	if portrait != null:
-		top.add_child(portrait)
+	var top := _row(self, 12)
+	var frame := PanelContainer.new()
+	frame.add_theme_stylebox_override("panel", UiKit.panel_style(UiKit.INSET, UiKit.TRIM, 1))
+	frame.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	frame.add_child(EnemyTile.face_of(unit, picture, PICTURE - 4.0))
+	top.add_child(frame)
 	var head := VBoxContainer.new()
+	head.add_theme_constant_override("separation", 1)
 	top.add_child(head)
-	var title := UiKit.heading(unit.display_name, 19, UiKit.GOLD)
-	UiKit.fit_label(title, TEXT - 106.0, 15)
+	var title := UiKit.heading(unit.display_name, 22, UiKit.GOLD)
+	UiKit.fit_label(title, TEXT - PICTURE - 20.0, 15)
 	head.add_child(title)
-	var kind := _row(head, 6)
-	kind.add_child(HeroPanel.element_icon(unit.element, 22))
-	kind.add_child(UiKit.label("%s · Lv %d" % [CardData.element_name(unit.element), unit.level], 15))
-	head.add_child(UiKit.stat("heart", "%s/%s" % [UiKit.number(unit.hp), UiKit.number(unit.max_hp)], 17, UiKit.INK, "HP"))
+	var kind := _row(head, 4)
+	kind.add_child(HeroPanel.element_icon(unit.element, 18))
+	kind.add_child(UiKit.label("%s · Lv %d" % [CardData.element_name(unit.element), unit.level], 15, UiKit.MUTED))
+	var grid := GridContainer.new()
+	grid.name = "Stats"
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 9)
+	head.add_child(grid)
+	grid.add_child(UiKit.stat("heart", "%s/%s" % [UiKit.number(unit.hp), UiKit.number(unit.max_hp)], 15, UiKit.INK, "HP"))
+	grid.add_child(UiKit.stat("sword", UiKit.number(unit.attack), 15, UiKit.INK, "Attack"))
+	grid.add_child(UiKit.stat("speed", HeroPanel.hits_text(unit.hits_per_turn()), 15, UiKit.INK, "APT: attacks per turn. " + HeroPanel.STEP_TIP))
+	grid.add_child(UiKit.stat("range", str(unit.attack_range), 15, UiKit.INK, "Range"))
 	var block := unit.block if fighting else UnitToken.start_block(unit)
 	if block > 0:
-		head.add_child(UiKit.stat("block", UiKit.number(block), 15, UiKit.INK,
+		grid.add_child(UiKit.stat("block", UiKit.number(block), 15, UiKit.INK,
 			"Block" if fighting else "Block at the start"))
+	if unit.strength_total() != 0:
+		grid.add_child(UiKit.stat("up", str(unit.strength_total()), 15, UiKit.INK, "Strength"))
+	add_child(HSeparator.new())
+
+	var scroll := ScrollContainer.new()
+	scroll.name = "Body"
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	add_child(scroll)
+	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.add_theme_constant_override("separation", 6)
+	scroll.add_child(column)
 
 	var bomb := unit.flags.has(TrickRules.BOMB)
 	if sim.trick_rules != null and (bomb or sim.trick_rules.leader == unit):
@@ -58,14 +69,6 @@ func setup(sim: BattleSim, unit: BattleUnit, picture: Texture2D, fighting: bool)
 		hunt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		hunt.custom_minimum_size.x = TEXT
 		column.add_child(hunt)
-
-	var stats := _row(column, 18)
-	stats.add_child(UiKit.stat("sword", UiKit.number(unit.attack), 17, UiKit.INK, "Attack"))
-	if unit.strength_total() != 0:
-		stats.add_child(UiKit.stat("up", str(unit.strength_total()), 17, UiKit.INK, "Strength"))
-	stats.add_child(UiKit.stat("speed", "%s APT" % HeroPanel.hits_text(unit.hits_per_turn()), 17, UiKit.INK, "APT: attacks per turn. " + HeroPanel.STEP_TIP))
-	stats.add_child(UiKit.stat("range", str(unit.attack_range), 17, UiKit.INK, "Range"))
-	column.add_child(UiKit.label(HeroPanel.STEP_TIP, 15))
 
 	if unit.team == BattleSim.Team.PLAYER: # Charmed or taken over: it plans nothing against you.
 		var yours := UiKit.label("Fights for you.", 16, UiKit.BETTER)
@@ -83,6 +86,13 @@ func setup(sim: BattleSim, unit: BattleUnit, picture: Texture2D, fighting: bool)
 			var runs := UiKit.label("Runs to %s this turn." % PlayerClassData.you_name(), 15, ThreatPanel.BAN_INK)
 			runs.name = "Marked"
 			column.add_child(runs)
+
+	var badges := UnitToken.badges_of(unit)
+	for status: int in badges:
+		var line := RulesText.create("%s: %s" % [UnitToken.status_label(status, badges[status]),
+			status_text(sim.rules, status, badges[status], sim, unit)], CardData.Element.NEUTRAL, TEXT, 15)
+		line.name = "Status%d" % status
+		column.add_child(line)
 
 	_elements(column, "Strong against", strong_against(sim, unit.element))
 	_elements(column, "Weak to", Matchup.weak_to(sim, unit))
@@ -109,15 +119,7 @@ func setup(sim: BattleSim, unit: BattleUnit, picture: Texture2D, fighting: bool)
 	for effect in unit.data.on_hit_effects:
 		if effect != null:
 			column.add_child(RulesText.create("On hit: %s." % effect.describe(0), unit.element, TEXT, 15))
-
-	var badges := UnitToken.badges_of(unit)
-	if not badges.is_empty():
-		column.add_child(HSeparator.new())
-		for status: int in badges:
-			var line := RulesText.create("%s: %s" % [UnitToken.status_label(status, badges[status]),
-				status_text(sim.rules, status, badges[status], sim, unit)], CardData.Element.NEUTRAL, TEXT, 15)
-			line.name = "Status%d" % status
-			column.add_child(line)
+	column.add_child(UiKit.label(HeroPanel.STEP_TIP, 15, UiKit.MUTED))
 	return self
 
 
@@ -161,22 +163,17 @@ static func extra_skills(sim: BattleSim, unit: BattleUnit) -> Array[BossSkillDat
 	return BossSkills.of(unit.data.id, RunState.act)
 
 
-## Signature and extra skills of a boss; one you never saw is a "?". Scrolls when it gets too long.
+## Signature and extra skills of a boss; one you never saw is a "?".
 func _skill_list(parent: Control, unit: BattleUnit, ability: Dictionary, ready_line: String, extra: Array[BossSkillData]) -> void:
-	var scroll := ScrollContainer.new()
-	scroll.name = "Skills"
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	parent.add_child(scroll)
 	var list := VBoxContainer.new()
+	list.name = "Skills"
 	list.add_theme_constant_override("separation", 2)
-	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(list)
-	_passives(list, unit, TEXT - 12.0)
+	parent.add_child(list)
+	_passives(list, unit, TEXT)
 	var signature := StringName("%s_signature" % unit.data.id)
 	_skill(list, unit, signature, ability["name"], ability["text"], ready_line)
 	for skill in extra:
 		_skill(list, unit, skill.id, skill.display_name, BossSkills.text(skill), "")
-	list.resized.connect(_fit.bind(scroll, list), CONNECT_DEFERRED)
 
 
 func _skill(list: Control, unit: BattleUnit, id: StringName, title: String, text: String, note: String) -> void:
@@ -187,21 +184,11 @@ func _skill(list: Control, unit: BattleUnit, id: StringName, title: String, text
 	list.add_child(box)
 	box.add_child(UiKit.heading(title if seen else "?", 16, UiKit.SKILL_COLOR.lightened(0.3)))
 	if seen:
-		box.add_child(RulesText.create(text, unit.element, TEXT - 12.0, 15))
+		box.add_child(RulesText.create(text, unit.element, TEXT, 15))
 	else:
 		box.add_child(UiKit.label("Not seen yet", 15, UiKit.MUTED))
 	if note != "":
 		box.add_child(UiKit.label(note, 15, UiKit.GOLD))
-
-
-## The list takes what the screen has left under the panel.
-func _fit(scroll: ScrollContainer, list: Control) -> void:
-	if not is_inside_tree():
-		return
-	var others := get_combined_minimum_size().y - scroll.get_combined_minimum_size().y
-	var room := get_viewport_rect().size.y - global_position.y - 8.0 - others
-	scroll.custom_minimum_size.y = clampf(list.get_combined_minimum_size().y, 0.0, maxf(room, 80.0))
-	reset_size()
 
 
 ## Whom it goes for this turn, how often and how hard.
@@ -241,7 +228,7 @@ static func turn_lines(plan: Dictionary) -> PackedStringArray:
 
 
 static func _called(unit: BattleUnit) -> String:
-	return "You" if unit.is_commander else unit.display_name
+	return PlayerClassData.you_name() if unit.is_commander else unit.display_name
 
 
 ## Elements this attack element is strong against.

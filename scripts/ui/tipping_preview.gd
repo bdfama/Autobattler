@@ -7,7 +7,7 @@ const HELPS := Color("7fd69c")
 const HURTS := Color("ff6b5a")
 const HEIGHT := 22.0
 const FONT_SIZE := 16
-const ABOVE_YOU := 112.0 ## Over your figure's head and the skills coming for you.
+const ABOVE_YOU := 100.0 ## Over your portrait.
 
 var _screen: BattleScreen
 var _text: String = ""
@@ -75,7 +75,7 @@ func refresh() -> void:
 	# Every frame: letting go of the card clears all light.
 	if unit.is_commander:
 		_screen._you_bar.set_highlight(true)
-		_at = _screen._you_figure.chest() - Vector2(0, ABOVE_YOU)
+		_at = _screen._portrait.chest() - Vector2(0, ABOVE_YOU)
 	else:
 		var token: UnitToken = _screen._tokens.get(unit.id)
 		if token == null:

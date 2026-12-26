@@ -23,6 +23,7 @@ const TUTORIAL := {
 	&"p_merge": "Two heroes, one body. Don't make it weird.",
 	&"b_start": "Ready? You don't look ready.",
 	&"f_cards": "Cards. You play them. Groundbreaking, I know.",
+	&"f_david": "He can use a hand. Yes, you. Him. Whatever.",
 	&"f_plans": "They tell you what they'll do. And people still lose.",
 	&"f_skills": "Two buttons just for you. Try not to lose them.",
 	&"f_end": "Done already? Bold.",

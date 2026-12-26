@@ -151,7 +151,13 @@ func _finish(words: String, deck_before: Array[CardInstance]) -> void:
 	var pays: int = screen._finish._interest_after() + state.roll_battle_gold() if won else 0
 	state.finish_battle(sim.winner, sim.commander.hp, screen._finish._fallen_heroes(), screen._finish._hero_wounds(), 1.0)
 	t.check(state.gold == gold - lost + pays, "%s: gold %d - %d + %d = %d" % [words, gold, lost, pays, state.gold])
-	t.check(state.deck.all(func(c: CardInstance) -> bool: return deck_before.has(c)), "%s: no card of this fight in the deck" % words)
+	# A curse an enemy's own skill gives (Hollow Queen, Goblin) stays in the deck by its rule.
+	var lasting: Array[CardData] = []
+	for unit: BattleUnit in sim.units:
+		for effect: Effect in unit.data.ability_effects + unit.data.on_hit_effects:
+			if effect is AddCurseCardEffect:
+				lasting.append(effect.curse)
+	t.check(state.deck.all(func(c: CardInstance) -> bool: return deck_before.has(c) or lasting.has(c.data)), "%s: no card of this fight in the deck" % words)
 	screen.free()
 	await t.process_frame
 
@@ -279,10 +285,10 @@ func _test_marks() -> void:
 	var arrows: Array = load("res://scripts/ui/intent_lines.gd").arrows_for(screen._plans, unit.id, screen._stage._token_point)
 	t.check(not arrows.is_empty() and arrows[0]["to"] == screen._stage._token_point("player"), "and the arrow points at You")
 	screen._look.show_enemy(unit.id)
-	t.check(screen._info != null and (screen._info.find_child("Hunt", true, false) as Label).text == UnitData.HUNT_TEXTS[UnitData.Hunt.PLAYER],
+	t.check(screen._team.details.enemy_info() != null and (screen._team.details.enemy_info().find_child("Hunt", true, false) as Label).text == UnitData.HUNT_TEXTS[UnitData.Hunt.PLAYER],
 		"the panel says how it hunts")
 	screen._look.show_enemy(sim.leader.id)
-	t.check(screen._info.find_child("Trick", true, false) != null, "the panel of the leader has its trick")
+	t.check(screen._team.details.enemy_info().find_child("Trick", true, false) != null, "the panel of the leader has its trick")
 	screen.free()
 
 
@@ -295,7 +301,7 @@ func _test_bomb() -> void:
 	var token = screen._tokens.get(bomb.id)
 	t.check(token != null and token.countdown() == 3 and token.cell == bomb.cell, "a bomb with 3 turns stands on the field")
 	screen._look.show_enemy(bomb.id)
-	t.check(screen._info != null and screen._info.find_child("Trick", true, false) != null, "it can be looked at")
+	t.check(screen._team.details.enemy_info() != null and screen._team.details.enemy_info().find_child("Trick", true, false) != null, "it can be looked at")
 	screen._look.close_enemy()
 	await _turn()
 	t.check(token.countdown() == 2 or not bomb.is_alive(), "it counts down")

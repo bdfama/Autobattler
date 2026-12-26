@@ -30,7 +30,7 @@ const TITLE_BESIDE := 330.0
 
 var board: BoardView
 var tokens: Dictionary = {} ## unit id -> UnitToken (the screen's own).
-var figure: PlayerFigure
+var figure: PlayerPortrait
 var mult: MultView
 var fx: BattleFx
 ## Set by the screen before an extra skill: the recipe slot and the closed hands of the queen.
@@ -71,7 +71,7 @@ func _init() -> void:
 var _shown: Dictionary = {} ## Bosses whose skill was seen in this fight.
 
 
-func setup(p_board: BoardView, p_tokens: Dictionary, p_figure: PlayerFigure, p_mult: MultView, p_fx: BattleFx) -> BossFx:
+func setup(p_board: BoardView, p_tokens: Dictionary, p_figure: PlayerPortrait, p_mult: MultView, p_fx: BattleFx) -> BossFx:
 	board = p_board
 	tokens = p_tokens
 	figure = p_figure

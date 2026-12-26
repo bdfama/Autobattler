@@ -122,7 +122,7 @@ func _test_order(id: String) -> void:
 	_screen._play._apply_events([_cast(), {"type": "damage", "source": _boss.id, "target": hero.id, "amount": 40000, "blocked": 0, "hp": 60000}] as Array[Dictionary])
 	t.check(bar.size.x == full, "%s: the damage waits" % id)
 	_screen._look.show_enemy(_boss.id)
-	t.check(_screen._info == null, "%s: no panel opens over the skill" % id)
+	t.check(_screen._team.details.shown() != &"enemy", "%s: no panel opens over the skill" % id)
 	_frames(80)
 	_screen.sim.take_events()
 	_screen.sim.cast_all(_boss)
@@ -260,7 +260,7 @@ func _test_seen_texts() -> void:
 	_screen._look.show_enemy(_boss.id)
 	await t.process_frame
 	await t.process_frame
-	var info: Control = _screen._info
+	var info: Control = _screen._team.details.enemy_info()
 	var box := func(id: StringName) -> String:
 		var texts := PackedStringArray()
 		for node: Node in info.find_child("Skill_%s" % id, true, false).get_children():
@@ -269,7 +269,7 @@ func _test_seen_texts() -> void:
 	t.check(box.call(skills[0].id).begins_with(skills[0].display_name), "a seen skill has its name: %s" % box.call(skills[0].id))
 	t.check(box.call(skills[1].id) == "?|Not seen yet", "an unseen one is a ?: %s" % box.call(skills[1].id))
 	t.check(box.call(&"first_champion_signature").begins_with("?|Not seen yet"), "so is an unseen signature")
-	t.check(info.get_global_rect().end.y <= 720.0, "the panel fits: %s" % info.get_global_rect())
+	t.check(_screen._team.details.get_global_rect().end.y <= 420.0, "the panel keeps its size")
 	_screen._look.close_enemy()
 	# Everything seen: still on the screen.
 	for skill in skills:
@@ -278,7 +278,7 @@ func _test_seen_texts() -> void:
 	_screen._look.show_enemy(_boss.id)
 	await t.process_frame
 	await t.process_frame
-	t.check(_screen._info.get_global_rect().end.y <= 720.0, "the full panel fits: %s" % _screen._info.get_global_rect())
+	t.check(_screen._team.details.get_global_rect().end.y <= 420.0, "with everything seen it still does")
 	_screen._look.close_enemy()
 
 	# The line in the planning.

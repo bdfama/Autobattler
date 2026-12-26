@@ -40,7 +40,7 @@ func _end_battle(event: Dictionary) -> void:
 	screen._look.close_enemy()
 	screen._look._clear_preview()
 	screen._cards._clear_queued()
-	screen._hand_count.visible = false
+	screen._plate.hide_hand()
 	for token: UnitToken in screen._tokens.values():
 		token.set_intent([])
 	screen._you_intent.show_parts([])
@@ -50,7 +50,7 @@ func _end_battle(event: Dictionary) -> void:
 	screen._plans.clear()
 	screen._intent_lines.show_arrows([])
 	if event["player_hp"] <= 0:
-		screen._you_figure.die(screen.pace())
+		screen._portrait.die(screen.pace())
 		screen._play._sound("you_die", -4.0)
 	var team := screen.sim.team_stats()
 	screen._stats.show_rows(team)
@@ -139,7 +139,7 @@ func _advance_outro(delta: float) -> void:
 	var playing := screen._fx_hold or screen._number_left > 0.0 or screen._fx.get_child_count() > 0 or is_instance_valid(screen._recipe_fx) \
 		or screen._fusion.playing() or screen._boss_fx.playing() or screen._ultimate.playing() or wisp_speaks()
 	screen._outro_quiet = 0.0 if playing else screen._outro_quiet + delta
-	var least := maxf(screen.OUTRO_MIN, DEATH_SOUND) if screen._you_figure.dead else screen.OUTRO_MIN
+	var least := maxf(screen.OUTRO_MIN, DEATH_SOUND) if screen._portrait.dead else screen.OUTRO_MIN
 	if (screen._outro_quiet >= screen.OUTRO_HOLD and screen._outro_time >= least) or screen._outro_time >= screen.OUTRO_MAX:
 		skip_outro()
 

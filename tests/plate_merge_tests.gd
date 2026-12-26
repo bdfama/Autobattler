@@ -134,7 +134,7 @@ func _test_badges() -> void:
 	team.click_equip_hero(_card_of(screen, p.nature))
 	t.check(team.held == null, "and puts it back")
 	team.click_equip_portrait(_card_of(screen, p.nature))
-	t.check(team.hero_panel.visible, "the portrait shows details")
+	t.check(team.details.visible, "the portrait shows details")
 	team.close_details()
 
 	t.check(equip.tiles.size() == 2 and equip.tiles[0].badge == null, "two loose skills don't fuse")

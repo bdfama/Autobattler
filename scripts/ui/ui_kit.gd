@@ -224,7 +224,8 @@ static func icon_texture(id: String, side: int = 22) -> Texture2D:
 	return load(ICON % ["small" if side < 22 else "icon", id])
 
 
-## A small picture from art/ui (heart, coin, sword, ...): drawn at 16 and 22 px, so use those sizes.
+## A small picture from art/ui (heart, coin, sword, ...). The pictures are 32 px and are drawn
+## at the asked size.
 static func icon(id: String, side: int = 22) -> TextureRect:
 	return _icon_rect(icon_texture(id, side), side)
 
@@ -232,13 +233,29 @@ static func icon(id: String, side: int = 22) -> TextureRect:
 static func _icon_rect(texture: Texture2D, side: int) -> TextureRect:
 	var rect := TextureRect.new()
 	rect.texture = texture
-	rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	rect.texture_filter = picture_filter(texture, side)
 	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	rect.custom_minimum_size = Vector2(side, side)
 	rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return rect
+
+
+## Smooth for a picture drawn smaller than it is, sharp pixels otherwise.
+static func picture_filter(texture: Texture2D, side: float) -> CanvasItem.TextureFilter:
+	if texture != null and texture.get_width() > side:
+		return CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	return CanvasItem.TEXTURE_FILTER_NEAREST
+
+
+## Puts an icon of art/ui before a button's text, drawn at `side` pixels.
+static func button_icon(b: Button, id: String, side: int = 16) -> Button:
+	b.icon = icon_texture(id, side)
+	b.texture_filter = picture_filter(b.icon, side)
+	b.add_theme_constant_override("icon_max_width", side)
+	b.add_theme_constant_override("h_separation", 5)
+	return b
 
 
 ## An icon with a number; `tip` says in words what it is.
@@ -571,9 +588,7 @@ static func run_header(parent: Control, keep_free: float = 0.0, recipes: bool = 
 static func _draw_header_strip(bar: Control) -> void:
 	var at := -bar.position
 	var width := bar.get_viewport_rect().size.x
-	bar.draw_rect(Rect2(at, Vector2(width, HEADER_HEIGHT)), INSET)
-	bar.draw_rect(Rect2(at + Vector2(0, HEADER_HEIGHT), Vector2(width, 2)), TRIM)
-	bar.draw_rect(Rect2(at + Vector2(0, HEADER_HEIGHT + 2), Vector2(width, 2)), TRIM_DARK)
+	bar.draw_style_box(panel_style(INSET, TRIM, 2), Rect2(at, Vector2(width, HEADER_HEIGHT + 4)))
 
 
 const NATURAL_COLOR := Color("3f8f3a")

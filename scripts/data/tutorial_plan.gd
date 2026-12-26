@@ -14,6 +14,8 @@ const BOSS := &"moth_empress"
 const BAN := &"toll"
 ## The mild passive of the lead per node, in place of the random one: "main" / "opening" -> id.
 const PASSIVES: Array[Dictionary] = [{}, {"main": &"sharp_eyes"}, {"main": &"clear_mind"}]
+## Added to the start deck: the tutorial shows with it that a card can go on the Player.
+const CARD_FOR_YOU := &"dewdrop_mend"
 
 ## Start relic pick: relic -> the two cards that come with it.
 const START_RELICS := {
@@ -48,7 +50,7 @@ const MERGED_PASSIVES: Array[StringName] = [&"thick_bark", &"rising_tide"]
 ## The order the draw pile is in, per node: these first, every other card after them.
 const DRAW_ORDER: Array[Array] = [
 	[&"fire_strike", &"water_strike", &"fire_strike", &"tidal_guard", &"strike",
-		&"war_cry", &"water_strike", &"tidal_surge", &"fireball", &"war_cry",
+		&"dewdrop_mend", &"war_cry", &"water_strike", &"tidal_surge", &"fireball", &"war_cry",
 		&"berserk", &"plasma_bolt", &"tidal_surge", &"tidal_surge", &"fireball"],
 	[&"fire_strike", &"water_strike", &"fire_strike", &"water_strike", &"strike",
 		&"war_cry", &"tidal_guard", &"fireball", &"tidal_surge", &"berserk",

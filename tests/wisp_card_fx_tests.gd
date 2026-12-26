@@ -90,7 +90,7 @@ func _card(kind: int) -> CardInstance:
 	data.element = CardData.Element.LIGHT
 	data.combo_type = CardData.ComboType.BRIDGE
 	data.cost = 1
-	data.once_per_run = kind == HaloWispEffect.Kind.SEXY
+	data.once_per_battle = kind == HaloWispEffect.Kind.SEXY
 	var effect := HaloWispEffect.new()
 	effect.kind = kind
 	data.effects.append(effect)
@@ -185,9 +185,11 @@ func _test_sexy_on_screen() -> void:
 	t.check(screen.cast(card, mob), "charmed")
 	var token = screen._tokens[mob.id]
 	t.check(token.is_charmed() and token._hp_bar.color == Color("7fd69c") and token.tooltip_text.contains("fights for you"), "heart, your bar, your side")
-	t.check(not run.deck.has(card), "once per run: it left the deck")
+	t.check(run.deck.has(card) and not screen.deck.all_cards().has(card), "gone for this fight, still in the run's deck")
+	var next := FightDeck.new(t.lib.rules, run.deck, 5, 3, RandomNumberGenerator.new())
+	t.check(next.all_cards().has(card), "back in the next fight")
 	screen._look.show_enemy(mob.id)
-	t.check(screen._info != null and screen._info.find_child("Yours", true, false) != null, "its panel says it is yours")
+	t.check(screen._team.details.enemy_info() != null and screen._team.details.enemy_info().find_child("Yours", true, false) != null, "its panel says it is yours")
 	screen._look.close_enemy()
 	_close(screen)
 
