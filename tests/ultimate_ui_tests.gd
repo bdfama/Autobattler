@@ -112,7 +112,7 @@ func _test_meter() -> void:
 	run.ultimate_charge = 62.0
 	_screen = await t._battle_screen(0, {Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
 	run.ultimate_charge = 62.0
-	_screen._show_cards()
+	_screen._cards._show_cards()
 	var tiles: Control = _screen._player_tiles
 	tiles.advance(5.0)
 	t.check(tiles.meter(0).is_equal_approx(Vector2(0.62, 0.62)) and tiles.meter(1).x < 0.0, "the kept meter shows while preparing: %s" % tiles.meter(0))
@@ -199,18 +199,18 @@ func _test_show_order() -> void:
 			if line.contains("Curse! "):
 				found += line.get_slice("Curse! ", 1).left(1)
 		return found
-	_screen._apply_events(events)
+	_screen._play._apply_events(events)
 	t.check(seen.call() == "AB", "before the first hit: %s" % seen.call())
 	while not _screen._ultimate.steps[0]["hit"]:
 		_frames(1)
 	t.check(seen.call() == "ABC", "the first hit brings its own: %s" % seen.call())
 	_play_out()
 	t.check(seen.call() == "ABCDE", "then the rest: %s" % seen.call())
-	_screen._apply_events(events)
+	_screen._play._apply_events(events)
 	_frames(3)
 	_screen._ultimate.skip()
 	t.check(seen.call() == "ABCDEABCDE" and not _screen._busy(), "skipping loses nothing: %s" % seen.call())
-	_screen._apply_events(events, false)
+	_screen._play._apply_events(events, false)
 	t.check(seen.call() == "ABCDEABCDEABCDE" and not _screen._ultimate.active(), "a skipped fight has no show")
 	_close()
 
@@ -326,7 +326,7 @@ func _test_marks() -> void:
 	_frames(1)
 	t.check(marks.mirror, "the moon hangs around You")
 	var foe := _foes()[0]
-	_screen._apply_events([{"type": "mirror", "step": &"returned", "caster": foe.id}] as Array[Dictionary])
+	_screen._play._apply_events([{"type": "mirror", "step": &"returned", "caster": foe.id}] as Array[Dictionary])
 	t.check(marks._beams.size() == 1, "and flashes back at the caster")
 	_frames(20)
 	t.check(marks._beams.is_empty(), "for a moment")
@@ -338,13 +338,13 @@ func _test_marks() -> void:
 	t.check(marks.taunting and _screen.get_node("Banner").text == "COME AT ME!", "David calls them")
 	var hero: BattleUnit = _sim.living(BattleSim.Team.PLAYER)[0]
 	_sim.lose_hp(hero, 9999999, "Test", null, false)
-	_screen._apply_events(_sim.take_events())
+	_screen._play._apply_events(_sim.take_events())
 	_screen.play_player_skill(0)
 	t.check(_screen._ultimate.steps[0]["kind"] == &"rise" and _screen._tokens[hero.id].modulate.a < 1.01, "the fallen rises")
 	_play_out()
 	_frames(1)
 	t.check(marks.undying.has(hero.id) and marks.undying.has("player"), "nobody can die now, and it shows")
-	_screen._apply_events([{"type": "undying", "unit": hero.id}, {"type": "undying", "unit": "player"}] as Array[Dictionary])
+	_screen._play._apply_events([{"type": "undying", "unit": hero.id}, {"type": "undying", "unit": "player"}] as Array[Dictionary])
 	_close()
 
 

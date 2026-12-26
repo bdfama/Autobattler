@@ -1497,8 +1497,8 @@ func _test_victory_screen() -> void:
 		var listen := func(screen_name: String) -> void: seen.append(screen_name)
 		bus.screen_requested.connect(listen)
 		var gold_before: int = run.gold
-		screen._end_battle({"winner": "player" if won else "enemies", "player_hp": run.hp if won else 0, "seconds": 3.0})
-		screen.skip_outro()
+		screen._finish._end_battle({"winner": "player" if won else "enemies", "player_hp": run.hp if won else 0, "seconds": 3.0})
+		screen._finish.skip_outro()
 		var panel: Control = screen.get_node_or_null("VictoryPanel")
 		check(panel != null, "the victory screen opens after a %s fight" % ("won" if won else "lost"))
 		check(run.gold == gold_before and seen.is_empty(), "nothing is paid before OK")
@@ -3658,16 +3658,16 @@ func _test_placement_spots() -> void:
 	var screen: Control = await _battle_screen(1, {at: CardInstance.new(card("mosswarden"))})
 	var board: Control = screen._board
 	var free: Vector2 = board.cell_center(other)
-	screen.open_place()
-	screen._update_spots({}, free)
+	screen._prep.open_place()
+	screen._prep._update_spots({}, free)
 	check(board.show_spots and board.landing == Vector2i(-1, -1), "placing shows the dots, nothing lights up")
-	screen.open_equip()
-	screen._update_spots({}, free)
+	screen._prep.open_equip()
+	screen._prep._update_spots({}, free)
 	check(not board.show_spots, "no dots on the equip screen")
-	screen.open_place()
-	screen._update_spots({"hero_cell": at}, free)
+	screen._prep.open_place()
+	screen._prep._update_spots({"hero_cell": at}, free)
 	check(board.show_spots and board.landing == other, "carrying a hero shows the dots and where it lands")
-	screen._update_spots({"hero_cell": at}, board.cell_center(Vector2i(3, 1)))
+	screen._prep._update_spots({"hero_cell": at}, board.cell_center(Vector2i(3, 1)))
 	check(board.landing == Vector2i(-1, -1), "a hero can't land on the enemy side")
 	screen._start_fight()
 	check(not board.show_spots and board.landing == Vector2i(-1, -1), "no dots in the fight")
@@ -3693,7 +3693,7 @@ func _test_missing_cells_on_screen() -> void:
 	var layout: BoardLayout = screen._board.layout
 	var cell: Vector2i = run.hero_cell(hero)
 	check(layout.id == &"verdant_steps" and run.board.size() == 1 and layout.has_cell(cell), "a hero on a missing cell moves to an existing one")
-	check(not screen._can_drop(Vector2i(0, 9), {"hero_cell": cell}) and screen._can_drop(Vector2i(3, 9), {"hero_cell": cell}),
+	check(not screen._prep._can_drop(Vector2i(0, 9), {"hero_cell": cell}) and screen._prep._can_drop(Vector2i(3, 9), {"hero_cell": cell}),
 		"heroes can't be put on missing cells")
 	screen._start_fight()
 	check(screen.sim.layout == layout, "the fight uses the layout of the screen")
@@ -3943,7 +3943,7 @@ func _test_battle_steps() -> void:
 	team = screen.get("_team")
 	equip = team.get("equip_screen")
 	var row: Control = team.get("row")
-	screen.open_equip()
+	screen._prep.open_equip()
 	var token: Node = screen.get("_board").token_on(Vector2i(3, 6))
 	check(equip.get("tiles").size() == 2 and not row.visible, "the loose skills lie in the tray")
 	check(token.find_child("Origin", true, false) != null, "origin badge in preparation")
@@ -3952,7 +3952,7 @@ func _test_battle_steps() -> void:
 	check(screen.phase == screen.Phase.PLACE and not equip.visible and row.visible, "Place heroes leads to the field")
 	(screen.find_child("Equip", true, false) as Button).pressed.emit()
 	check(screen.phase == screen.Phase.EQUIP and equip.visible, "Equip returns to the first step")
-	screen.open_place()
+	screen._prep.open_place()
 	screen.get("_team").call("put_down")
 	token = screen.get("_board").token_on(Vector2i(3, 6))
 
@@ -3994,7 +3994,7 @@ func _test_placement_under_details() -> void:
 	var details: Control = team.get("hero_panel")
 	var run: Node = root.get_node("RunState")
 	var moss: CardInstance = run.bench()[0]
-	screen.call("open_place")
+	screen.get("_prep").call("open_place")
 	for cell: Vector2i in [Vector2i(0, 5), Vector2i(1, 5), Vector2i(2, 5)]:
 		team.call("select", other)
 		team.call("show_details", true)
@@ -4019,7 +4019,7 @@ func _test_placement_under_details() -> void:
 		await process_frame
 		check(run.board.get(Vector2i(0, 6)) == other, "drag moves a hero under the panel")
 		run.move_hero(Vector2i(0, 6), Vector2i(6, 7))
-		screen.call("_bench_hero", moss)
+		screen.get("_prep").call("_bench_hero", moss)
 	screen.free()
 
 
@@ -4050,7 +4050,7 @@ func _test_hero_row() -> void:
 	var team: Node = screen.get("_team")
 	var row: Control = team.get("row")
 	var board: Control = screen.get("_board")
-	screen.call("open_place")
+	screen.get("_prep").call("open_place")
 	await process_frame
 	check(row.visible, "placing opens with the heroes below the field")
 	check(not board.show_zones, "no zone stripes with nothing carried")
@@ -4071,7 +4071,7 @@ func _test_hero_row() -> void:
 	check(run.board.get(Vector2i(5, 8)) == on_board and not run.board.has(Vector2i(3, 6)),
 		"a placed hero moves when dragged out of the row")
 	run.move_hero(Vector2i(5, 8), Vector2i(3, 6))
-	screen.call("_refresh_team")
+	screen.get("_prep").call("_refresh_team")
 	team.call("select", null)
 	var energy: int = screen.energy
 	team.call("pick_up", moss)
@@ -5341,7 +5341,7 @@ func _test_skill_aiming() -> void:
 	var hand_view: Control = screen.get("_hand_view")
 	var hero := sim.units[0]
 	sim.gain_mana(hero, 1000)
-	screen._apply_events(sim.take_events())
+	screen._play._apply_events(sim.take_events())
 	var view: Control = hand_view.card_for_unit(hero)
 	var key := InputEventKey.new()
 	key.keycode = KEY_1
@@ -5359,12 +5359,12 @@ func _test_skill_aiming() -> void:
 	check(not aimer.active() and not sim.is_holding(hero) and sim.command_log[-1]["aim"] == best, "a second press casts at the best aim")
 	sim._queue_ready = 0 # It casts when the turn runs.
 	sim._release_queued()
-	screen._apply_events(sim.take_events())
+	screen._play._apply_events(sim.take_events())
 	check(screen.find_child("SkillFlash", true, false) != null, "its area flashes")
 
 	# Click the card, then click the field.
 	_fill(sim, hero)
-	screen._apply_events(sim.take_events())
+	screen._play._apply_events(sim.take_events())
 	var at := Vector2.INF
 	var cell := Vector2i(-1, -1)
 	for foe in sim.living(BattleSim.Team.ENEMY):
@@ -5389,7 +5389,7 @@ func _test_skill_aiming() -> void:
 	sim._release_queued()
 	# Dragging the card onto the field.
 	_fill(sim, hero)
-	screen._apply_events(sim.take_events())
+	screen._play._apply_events(sim.take_events())
 	hand_view.card_for_unit(hero).pressed_down.emit(on_card)
 	screen._input(_motion(at, MOUSE_BUTTON_MASK_LEFT))
 	screen._input(_button(at, false))
@@ -5399,7 +5399,7 @@ func _test_skill_aiming() -> void:
 	sim._release_queued()
 	# The card goes away while aiming.
 	_fill(sim, hero)
-	screen._apply_events(sim.take_events())
+	screen._play._apply_events(sim.take_events())
 	screen.play_skill(hero)
 	hero.stun_ticks = 10
 	aimer._process(0.1)
@@ -5412,7 +5412,7 @@ func _test_skill_aiming() -> void:
 		if not HeroSkill.TEMPLATES[index].has("damage"):
 			entry["index"] = index
 			break
-	screen._apply_events(sim.take_events())
+	screen._play._apply_events(sim.take_events())
 	check(sim.skill_aim(hero).is_empty() and screen.play_skill(hero) and not aimer.active() and not sim.is_holding(hero),
 			"a skill without a shape plays at once")
 	screen.free()
@@ -5776,15 +5776,15 @@ func _test_player_figure() -> void:
 				var diamond := PackedVector2Array([top, top + Vector2(60, 30), top + Vector2(0, 60), top + Vector2(-60, 30)])
 				covered += Geometry2D.intersect_polygons(rect, diamond).size()
 		check(covered == 0, "%s figure covers no board cell" % id)
-		screen.call("open_place")
+		screen.get("_prep").call("open_place")
 		screen.get("_team").call("put_down")
 		await _click(area.get_center())
 		check((screen.get("_team").get("summary") as Control).visible, "a click on the figure selects You (%s)" % id)
-		screen.call("_deselect")
+		screen.get("_prep").call("_deselect")
 		screen.call("_start_fight")
 		figure.animation = &""
 		figure.advance(1.0)
-		screen.call("_apply_events", [{"type": "attack", "unit": "player", "target": ""}] as Array[Dictionary])
+		screen.get("_play").call("_apply_events", [{"type": "attack", "unit": "player", "target": ""}] as Array[Dictionary])
 		check(figure.animation == &"attack", "the figure attacks")
 		figure.hurt()
 		check(figure.animation == &"attack", "a hit does not cut off the attack")
@@ -5792,14 +5792,14 @@ func _test_player_figure() -> void:
 		figure.attack()
 		check(figure.animation == &"cast", "an attack does not cut off a cast")
 		figure.advance(1.0)
-		screen.call("_apply_events", [{"type": "lose_hp", "target": "player", "hp": 1, "amount": 1}] as Array[Dictionary])
+		screen.get("_play").call("_apply_events", [{"type": "lose_hp", "target": "player", "hp": 1, "amount": 1}] as Array[Dictionary])
 		check(figure.animation == &"hurt", "damage to the player hurts the figure")
 		figure.advance(0.31)
 		figure.hurt()
 		check(figure.animation == &"" or figure.get("_time") > 0.3, "hurt is not restarted right away")
-		var chest: Vector2 = screen.get("_fx").to_global(screen.call("_token_center", "player"))
+		var chest: Vector2 = screen.get("_fx").to_global(screen.get("_stage").call("_token_center", "player"))
 		check(area.has_point(chest), "projectiles aim at the figure")
-		check(screen.call("_cell_of", "player") == BattleSim.PLAYER_CELL, "enemies turn to the player's cell")
+		check(screen.get("_stage").call("_cell_of", "player") == BattleSim.PLAYER_CELL, "enemies turn to the player's cell")
 		figure.die()
 		figure.advance(1.0)
 		figure.cast()

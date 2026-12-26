@@ -84,19 +84,19 @@ func _test_places(state: Node) -> void:
 	state.board.clear()
 	var screen := await _open("res://scenes/screens/battle.tscn")
 	var energy: int = screen.energy
-	screen.open_place()
+	screen._prep.open_place()
 	var bench: Array = state.bench()
 	for i in state.board_limit():
-		screen.auto_place(bench[i])
+		screen._prep.auto_place(bench[i])
 	var extra: CardInstance = state.bench()[0]
-	t.check(state.board.size() == state.board_limit() and not screen.auto_place(extra), "no hero beyond the limit")
+	t.check(state.board.size() == state.board_limit() and not screen._prep.auto_place(extra), "no hero beyond the limit")
 	t.check(screen.energy == energy, "heroes are free")
 	var title := "Heroes %d/%d" % [state.board_limit(), state.board_limit()]
 	t.check(screen._heroes_button.text == title, "the places are counted: %s" % screen._heroes_button.text)
 	var cell: Vector2i = state.board.keys()[0]
 	var other: CardInstance = state.board[cell]
 	if not state.can_merge_heroes(other, extra):
-		screen._on_drop(cell, {"card": extra})
+		screen._prep._on_drop(cell, {"card": extra})
 		t.check(state.board.get(cell) == extra and not state.is_on_board(other), "a bench hero swaps with one on the board")
 	# No merge before the first fight: a pair that could merge only swaps, and the screen says why.
 	extra = state.bench()[0]
@@ -104,7 +104,7 @@ func _test_places(state: Node) -> void:
 	extra.origin = CardInstance.Origin.NATURE
 	other.origin = CardInstance.Origin.MECH
 	state.merges_left = 0
-	screen._on_drop(cell, {"card": extra})
+	screen._prep._on_drop(cell, {"card": extra})
 	await t.process_frame
 	await t.process_frame
 	t.check(state.board.get(cell) == extra and extra.part == null and screen._hint.text == state.NO_MERGE_LEFT, "no merge left: %s" % screen._hint.text)

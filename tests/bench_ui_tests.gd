@@ -24,7 +24,7 @@ func run() -> void:
 	var unit: BattleUnit = screen.sim.units[0]
 	ShieldRules.give(screen.sim, unit, 20)
 	ShieldRules.give(screen.sim, screen.sim.commander, 30)
-	screen._apply_events(screen.sim.take_events())
+	screen._play._apply_events(screen.sim.take_events())
 	t.check(screen._tokens[unit.id].shield_shown() == unit.shield and unit.shield > 0, "Shield on a hero")
 	t.check(screen._you_bar.find_children("*", "Panel", true, false).size() > 0, "Shield on David")
 	screen.free()

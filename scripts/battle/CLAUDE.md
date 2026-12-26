@@ -1,7 +1,7 @@
 # Battle (BattleSim)
 
 `BattleSim` is pure logic: 10 ticks per second, seeded RNG, `step()` returns events that
-`scenes/screens/battle_screen.gd` animates. Spells go through `play_spell()`. `run_to_end()` runs a fight headless.
+`scripts/screens/battle_playback.gd` animates. Spells go through `play_spell()`. `run_to_end()` runs a fight headless.
 Battle changes: run the sim with a fixed seed and compare results; keep `tests/run_tests.gd` green.
 
 ## Details (`docs/areas/`, read only the one the job is about)

@@ -17,7 +17,7 @@ func run() -> void:
 	screen.set_process(false)
 	var sim: BattleSim = screen.sim
 	var you := sim.commander
-	screen._show_intents()
+	screen._look._show_intents()
 	var danger: Control = screen.find_child("Danger", true, false)
 	var bar: Control = screen.find_child("You", true, false)
 	var named := PlayerClassData.you_name()
@@ -28,32 +28,32 @@ func run() -> void:
 		"the line counts them: %s" % danger.line())
 	t.check(bar.losing() > 0 and not danger.edge_on(), "the drop blinks, no edge at full HP")
 	var id: String = danger.marked()[0]
-	screen.show_enemy(id)
+	screen._look.show_enemy(id)
 	t.check(screen.find_child("Marked", true, false) != null, "the enemy panel says it goes for %s" % named)
-	screen.close_enemy()
+	screen._look.close_enemy()
 
 	var before: int = bar.losing()
 	you.shield = 100000
-	screen._show_intents()
+	screen._look._show_intents()
 	t.check(bar.losing() < before, "Shield lowers the loss")
 	you.shield = 0
 
 	you.hp = 1
-	screen._show_intents()
+	screen._look._show_intents()
 	t.check(danger.line() == "%s dies this turn!" % named, "deadly: %s" % danger.line())
 	t.check(danger.edge_on(), "the edge pulses when low")
 
 	for foe: BattleUnit in sim.living(BattleSim.Team.ENEMY):
 		foe.stun_ticks = sim.turn_ticks()
-	screen._show_intents()
+	screen._look._show_intents()
 	t.check(danger.marked().is_empty() and danger.arrows().is_empty() and danger.line() == "" and bar.losing() == 0,
 		"stunned enemies lose badge, arrow and line")
 
 	sim.planning = false
-	screen._show_intents()
+	screen._look._show_intents()
 	t.check(danger.edge_on(), "the edge stays while the turn runs")
 	sim.marks = null
-	screen._show_intents()
+	screen._look._show_intents()
 	t.check(not danger.edge_on() and danger.line() == "", "nothing without marks")
 	screen.queue_free()
 	await t.process_frame

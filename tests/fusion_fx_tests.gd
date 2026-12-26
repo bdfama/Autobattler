@@ -134,10 +134,10 @@ func _test_revived_token() -> void:
 	screen.set_process(false)
 	var unit: BattleUnit = screen.sim.units[0]
 	var token = screen._tokens[unit.id]
-	screen._apply_events([{"type": "died", "unit": unit.id}] as Array[Dictionary])
+	screen._play._apply_events([{"type": "died", "unit": unit.id}] as Array[Dictionary])
 	await t.create_timer(0.5).timeout
 	t.check(token.modulate.a < 0.1, "a fallen hero fades")
-	screen._apply_events([{"type": "revived", "unit": unit.id, "cell": unit.cell, "hp": 30}] as Array[Dictionary])
+	screen._play._apply_events([{"type": "revived", "unit": unit.id, "cell": unit.cell, "hp": 30}] as Array[Dictionary])
 	await t.create_timer(0.5).timeout
 	t.check(token.visible and token.modulate.a > 0.9, "and its token comes back")
 	screen.free()
@@ -166,21 +166,21 @@ func _test_spirit_token() -> void:
 	var id := spirit.id
 	var early: Array[Dictionary] = [{"type": "move", "unit": id, "cell": spirit.cell}, {"type": "attack", "unit": id, "target": id},
 		{"type": "damage", "source": id, "target": id, "amount": 1, "hp": 29}, {"type": "died", "unit": id}]
-	screen._apply_events(early)
+	screen._play._apply_events(early)
 	t.check(not screen._tokens.has(id), "events before its token do nothing")
 	var sprout := {"type": "fusion_step", "unit": sim.units[0].id, "id": "sporeveil", "step": "sprout",
 		"targets": [id], "cells": [spirit.cell]}
-	screen._apply_events([sprout, sprout] as Array[Dictionary])
+	screen._play._apply_events([sprout, sprout] as Array[Dictionary])
 	var token = screen._tokens.get(id)
 	t.check(token != null and token.cell == spirit.cell and token.get_parent() == screen._board, "a spirit gets a token")
 	t.check(screen._board._tokens().filter(func(other) -> bool: return other.unit_id == id).size() == 1, "only one")
 	sim.place_unit(spirit, spirit.cell + Vector2i(0, -1))
 	sim.lose_hp(spirit, 15, "Burn")
-	screen._apply_events(sim.take_events())
+	screen._play._apply_events(sim.take_events())
 	t.check(token.cell == spirit.cell and is_equal_approx(token._hp_bar.size.x, token.BAR_WIDTH * 0.5), "it walks and is hurt")
 	sim.lose_hp(spirit, 999, "Burn")
-	screen._apply_events(sim.take_events())
+	screen._play._apply_events(sim.take_events())
 	await t.create_timer(0.5).timeout
 	t.check(token.modulate.a < 0.1, "and disappears when it dies")
-	screen._apply_events(early)
+	screen._play._apply_events(early)
 	screen.free()

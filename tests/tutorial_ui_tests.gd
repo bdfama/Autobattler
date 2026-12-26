@@ -153,7 +153,7 @@ func _test_steps() -> void:
 	await _do(&"m_go", func() -> void: screen.call("_fight"))
 	screen = _screen()
 	var hero: CardInstance = _run.heroes()[0]
-	await _do(&"b_place", func() -> void: screen.auto_place(hero))
+	await _do(&"b_place", func() -> void: screen._prep.auto_place(hero))
 	await _read(&"b_stats")
 	var deck: Array = _run.deck.duplicate()
 	for gear: CardInstance in _run.bag():
@@ -163,7 +163,7 @@ func _test_steps() -> void:
 	_run.deck.assign(deck)
 	_guide.update()
 	await _do(&"b_item", func() -> void:
-		screen.open_equip()
+		screen._prep.open_equip()
 		await _frames()
 		screen.get("_team").equip(_run.bag()[0], hero))
 	await _do(&"b_start", func() -> void: screen.call("_start_fight"))

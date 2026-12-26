@@ -88,7 +88,7 @@ func expected() -> Dictionary:
 	return ids
 
 
-## The effect of a spell card, as BattleScreen._spell_fx picks it; "" for other cards.
+## The effect of a spell card, as BattleStage._spell_fx picks it; "" for other cards.
 func spell_id(card: CardData) -> String:
 	if not card.is_castable():
 		return ""
