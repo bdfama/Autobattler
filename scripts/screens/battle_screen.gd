@@ -665,6 +665,7 @@ func _show_turn() -> void:
 	_turn.show_turn(sim.turn, running, 1.0 - float(sim.turn_ticks_left()) / sim.turn_ticks() if running else 0.0,
 		not running and not _busy() and not _has_play())
 	_rounds.sync()
+	_turn.show_cards(ElementGlow.cards_played(sim, deck), ElementGlow.of_element(sim, CardData.Element.LIGHTNING))
 	_turn.show_hero_mult(0.0 if running or sim.living(BattleSim.Team.PLAYER).is_empty() else sim.mult.value())
 
 

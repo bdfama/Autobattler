@@ -106,7 +106,7 @@ func _test_codes() -> void:
 func _test_ready_decks() -> void:
 	save.saved_decks.clear()
 	var list: Array = save.ready_decks(warrior)
-	t.check(list.size() == 6 and save.ready_decks(db.library.classes[&"mage"]).is_empty(), "six ready decks for David")
+	t.check(list.size() == 7 and save.ready_decks(db.library.classes[&"mage"]).is_empty(), "seven ready decks for David")
 	for entry: Dictionary in list:
 		var deck: Array[CardData] = save.ready_deck(warrior, entry["name"])
 		t.check(db.library.validate_deck(deck, warrior) == "" and entry["text"] != "" and entry["cards"].size() == 9,
