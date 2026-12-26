@@ -305,19 +305,19 @@ func _draw_lasting(effect: Dictionary) -> void:
 		"mosswarden": # Thick bark ring, the enemies pulled in.
 			if shown:
 				var foot := _cell(token.cell)
-				_ellipse(foot, Vector2(52, 26), Color(THORN, 0.9), 7.0)
+				_ellipse(foot, Vector2(52, 26) * BoardView.CAMERA, Color(THORN, 0.9), 7.0)
 				var pull := 1.0 - fposmod(age * 0.9, 1.0)
-				_ellipse(foot, Vector2(60, 30) * (1.0 + pull), Color(THORN.lightened(0.4), 1.0 - pull), 3.0)
+				_ellipse(foot, Vector2(60, 30) * BoardView.CAMERA * (1.0 + pull), Color(THORN.lightened(0.4), 1.0 - pull), 3.0)
 				for i in 6:
-					var spot := foot + Vector2.from_angle(TAU * i / 6.0 + age * 0.4) * Vector2(52, 26)
+					var spot := foot + Vector2.from_angle(TAU * i / 6.0 + age * 0.4) * Vector2(52, 26) * BoardView.CAMERA
 					draw_colored_polygon(PackedVector2Array([spot + Vector2(-5, 2), spot + Vector2(0, -16), spot + Vector2(5, 2)]),
 						THORN.lightened(0.25))
 		"pyroclast": # Dug in: a glowing reticle under it.
 			if shown:
 				var foot := _cell(token.cell)
-				_ellipse(foot, Vector2(50, 25), Color(FLAME, 0.6 + 0.4 * beat), 4.0)
+				_ellipse(foot, Vector2(50, 25) * BoardView.CAMERA, Color(FLAME, 0.6 + 0.4 * beat), 4.0)
 				for i in 4:
-					var out := Vector2.from_angle(TAU * i / 4.0 + age) * Vector2(50, 25)
+					var out := Vector2.from_angle(TAU * i / 4.0 + age) * Vector2(50, 25) * BoardView.CAMERA
 					draw_line(foot + out * 0.65, foot + out * 1.35, Color(1.0, 0.8, 0.4), 4.0)
 		"nullwing": # A see-through copy on the cell next to it.
 			if shown and not (effect["cells"] as Array).is_empty():
@@ -330,7 +330,7 @@ func _draw_lasting(effect: Dictionary) -> void:
 
 func _draw_twin(token: UnitToken, cell: Vector2i, age: float, beat: float) -> void:
 	var foot := _cell(cell)
-	_ellipse(foot, Vector2(34, 17), Color(VOID, 0.5 + 0.3 * beat), 3.0)
+	_ellipse(foot, Vector2(34, 17) * BoardView.CAMERA, Color(VOID, 0.5 + 0.3 * beat), 3.0)
 	var body := token.body_picture()
 	if body.is_empty():
 		return
@@ -370,7 +370,7 @@ func _draw_floor() -> void:
 					diamond.append(diamond[0])
 					_floor.draw_polyline(diamond, Color(THORN.lightened(0.3), 0.9), 2.0)
 					for offset: Vector2 in [Vector2(-28, -2), Vector2(0, -13), Vector2(4, 12), Vector2(28, 2)]:
-						var base := at + offset
+						var base := at + offset * BoardView.CAMERA
 						var tall := (18.0 + 2.0 * sin(_clock * 3.0 + n + offset.x)) * grow
 						_floor.draw_colored_polygon(PackedVector2Array([base + Vector2(-6, 3), base + Vector2(3, -tall),
 							base + Vector2(6, 3)]), THORN)

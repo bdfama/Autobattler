@@ -149,11 +149,8 @@ static func move_hero(run: Node, from: Vector2i, to: Vector2i) -> void:
 	run.changed.emit()
 
 
-## Why this hero (or You) can't wear this item at all, "" if it can. `slot`: the one it would go in.
-static func gear_refusal(run: Node, gear: CardInstance, hero: CardInstance, slot: int = -1) -> String:
-	var reason := ItemRules.legendary_refusal(gear, hero, slot, run.holder_of(gear))
-	if reason != "":
-		return reason
+## Why this hero (or You) can't wear this item at all, "" if it can.
+static func gear_refusal(run: Node, gear: CardInstance, hero: CardInstance) -> String:
 	var pieces: Array[CardData] = [gear.data]
 	if gear.part != null:
 		pieces.append(gear.part)
@@ -168,7 +165,7 @@ static func gear_refusal(run: Node, gear: CardInstance, hero: CardInstance, slot
 ## Gear that was in `slot` (or the first unlocked one when full) swaps places with it.
 ## Locked gear can't be moved or replaced.
 static func equip(run: Node, gear: CardInstance, hero: CardInstance, slot: int = -1) -> bool:
-	if not gear.data.is_gear() or hero.item_slots() <= 0 or hero.items.has(gear) or run.gear_refusal(gear, hero, slot) != "":
+	if not gear.data.is_gear() or hero.item_slots() <= 0 or hero.items.has(gear) or run.gear_refusal(gear, hero) != "":
 		return false
 	var from: CardInstance = run.holder_of(gear)
 	if from != null and gear.locked:
@@ -185,7 +182,7 @@ static func equip(run: Node, gear: CardInstance, hero: CardInstance, slot: int =
 				break
 		if index < 0:
 			return false
-	if index >= 0 and run.gear_refusal(gear, hero, index) != "": # The swapped item has to fit too.
+	if index >= 0 and run.gear_refusal(gear, hero) != "": # The swapped item has to fit too.
 		return false
 	var from_index: int = from.items.find(gear) if from != null else -1
 	if from != null:

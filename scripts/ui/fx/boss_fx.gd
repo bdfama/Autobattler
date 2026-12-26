@@ -275,7 +275,7 @@ func center(id: String) -> Vector2:
 		return to_local(token.get_global_transform() * (token.size / 2.0))
 	if figure != null and figure.is_inside_tree():
 		return to_local(figure.chest())
-	return Vector2(730, 300)
+	return BoardView.zoomed(Vector2(730, 300))
 
 
 func feet(id: String) -> Vector2:
