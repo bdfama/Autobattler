@@ -191,3 +191,6 @@ Davy lets several AI models test the balance. They get one spreadsheet and `docs
   dark 8 -> 40, light 33 -> 77, lightning 21 -> 44, duo 23 -> 58, mixed 35 -> 63, heroes 23 -> 44, spells 19 -> 23, gold 13 -> 38, merge 15 -> 38% (about 14 points of noise per
   cell). Causes: First Champion sent all 6 random hits to David, and Tidal Guard was the only common Block for him (same deck 25% without, 60% with it). Winners of the final keep
   about 35-90 HP, not the 25 Davy wants: more boss attack costs the weak builds first. The bot picks cards by Mult, so it can't judge buff cards.
+- 2026-12-26, second round (192 good runs per style, seeds from 21000, before -> after): light 73 -> 55, water 69 -> 66, fire 28 -> 32, spells 25 -> 19, merge 41 -> 37, gold 40 -> 36%;
+  noise about 7 points, so only Light really moved. It had Block for David on a common of a pool of only 5 (often 2 copies); that Block is now on the Rare Shielded Patch. Damage of cards
+  (+20 to 30%) and `card_power_per_act` (+13%) did not move Fire or the one-hero spell build; Block and healing for David do.

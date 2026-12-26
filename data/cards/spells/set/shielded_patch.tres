@@ -6,6 +6,8 @@
 [ext_resource type="Script" path="res://scripts/data/effects/shield_effect.gd" id="shield_effect"]
 [ext_resource type="Script" path="res://scripts/data/effects/heal_effect.gd" id="heal_effect"]
 
+[ext_resource type="Script" path="res://scripts/data/effects/block_effect.gd" id="x_block"]
+
 [sub_resource type="Resource" id="E0"]
 script = ExtResource("shield_effect")
 amount = 16.0
@@ -18,6 +20,10 @@ amount = 36
 per_level = 12
 target = 5
 
+[sub_resource type="Resource" id="You_Block"]
+script = ExtResource("x_block")
+target = 11
+
 [resource]
 script = ExtResource("c")
 id = &"shielded_patch"
@@ -28,5 +34,5 @@ cost = 1
 art = ExtResource("a")
 flavor_text = "Heals an ally and grants a protective Shield."
 spell_group = 2
-effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1")])
+effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1"), SubResource("You_Block")])
 aim_radius = 2.6

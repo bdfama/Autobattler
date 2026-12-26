@@ -6,12 +6,10 @@
 [ext_resource type="Texture2D" path="res://art/cards/spells/nano_repair.png" id="a"]
 [ext_resource type="Script" path="res://scripts/data/effects/heal_effect.gd" id="heal_effect"]
 
-[ext_resource type="Script" path="res://scripts/data/effects/block_effect.gd" id="x_block"]
-
 [sub_resource type="Resource" id="Spec_1"]
 script = ExtResource("heal_effect")
-amount = 36
-per_level = 12
+amount = 30
+per_level = 10
 target = 5
 
 [sub_resource type="Resource" id="Spec_2"]
@@ -20,10 +18,6 @@ status = 2
 stacks = 2
 per_level = 1
 target = 5
-
-[sub_resource type="Resource" id="You_Block"]
-script = ExtResource("x_block")
-target = 11
 
 [resource]
 script = ExtResource("c")
@@ -35,5 +29,5 @@ cost = 1
 art = ExtResource("a")
 flavor_text = "Deploys micro-bots to patch hull damage."
 spell_group = 2
-effects = Array[ExtResource("e")]([SubResource("Spec_1"), SubResource("Spec_2"), SubResource("You_Block")])
+effects = Array[ExtResource("e")]([SubResource("Spec_1"), SubResource("Spec_2")])
 aim_radius = 2.6
