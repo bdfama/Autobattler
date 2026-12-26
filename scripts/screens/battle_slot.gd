@@ -17,6 +17,7 @@ func _add_slot() -> void:
 	for recipe in RunState.recipes(): # What a boss can tear out of your book.
 		if RecipeKit.book().known(recipe.id):
 			screen.sim.recipes.known.append(recipe.id)
+	screen.sim.recipes.load_slot(RunRecipes.entries(RunState)) # What earlier fights left in it.
 	if RunState.player_class != null:
 		screen.sim.use_gold(RunState.player_class.recipe_gold, RunState.player_class.recipe_gold_per_right)
 	screen._slot = RecipeSlot.new().setup(screen.sim.recipes, RecipeKit.book())
@@ -57,6 +58,8 @@ func _curse_hint(card: CardInstance) -> String:
 	if screen.sim != null and screen.sim.slot_refusal(card) != "":
 		return "%s: you can't burn it now." % screen.sim.slot_refusal(card)
 	if screen.sim != null and screen.sim.recipes.can_burn(card):
+		if screen.sim.recipes.slot_wait():
+			return "You can burn it in the recipe slot next turn."
 		return "Drag it into the recipe slot to burn it for good."
 	return "At Mult %s you can burn it in the recipe slot." % RecipeKit.factor_text(rules.recipe_burn_mult)
 
@@ -65,7 +68,6 @@ func slot_card(card: CardInstance) -> bool:
 	if not _can_slot_card(card) or not screen.sim.recipes.slot_card(card):
 		return false
 	screen.deck.take(card)
-	screen._slotted.append(card)
 	_after_slot()
 	return true
 
@@ -83,14 +85,13 @@ func slot_skill(unit: BattleUnit) -> bool:
 	return true
 
 
-## A click on a filled place gives the card back to the hand.
+## A click on the card of this turn gives it back to the hand.
 func take_back(index: int) -> bool:
 	if not _slot_changeable():
 		return false
 	var card := screen.sim.recipes.take_back(index)
 	if card == null:
 		return false
-	screen._slotted.erase(card)
 	screen.deck.give_back(card)
 	Sfx.play("card")
 	screen._refresh_hand()
@@ -106,9 +107,8 @@ func move_slot(from: int, to: int) -> bool:
 	return true
 
 
-## The Brew button: the full slot is sealed and becomes its super skill. `then_end` ends the turn
-## after it, unless the fight is over.
-func brew_slot(then_end: bool = false) -> bool:
+## The Brew button: the full slot is sealed and becomes its super skill.
+func brew_slot() -> bool:
 	if not _slot_changeable() or not screen.sim.recipes.is_full():
 		return false
 	screen._aim.cancel()
@@ -116,8 +116,20 @@ func brew_slot(then_end: bool = false) -> bool:
 	_drop_slot_drag()
 	if not screen.sim.recipes.seal():
 		return false
-	screen._brew(then_end)
+	screen._brew()
 	return true
+
+
+## After a brew the cards go to this fight's discard; a burned curse leaves the run.
+func _put_away(used: Array[Dictionary]) -> void:
+	for entry in used:
+		var card: CardInstance = entry["card"]
+		if card == null:
+			continue
+		if card.data.kind != CardData.Kind.CURSE:
+			screen.deck.put_away(card)
+		elif RunState.deck.has(card): # Not a curse of this fight only.
+			RunState.remove_card(card)
 
 
 func _after_slot() -> void:

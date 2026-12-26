@@ -151,9 +151,8 @@ var _fx: BattleFx
 var _boss_fx: BossFx ## The attacks of the final bosses.
 var _fusion: FusionFx ## Fusion skills, their zones and rule perks.
 var _mult_view: MultView
-## The recipe slot (null while preparing or without recipes) and the deck cards in it.
+## The recipe slot (null while preparing or without recipes).
 var _slot: RecipeSlot
-var _slotted: Array[CardInstance] = []
 ## A leftover card that is being dragged to the slot, and its picture under the pointer.
 var _slot_drag: CardInstance
 ## The same for a hero skill card.
@@ -674,12 +673,10 @@ func _has_play() -> bool:
 
 
 ## Everyone fights for one turn. The hand stays; only its curses are thrown away. A full recipe
-## slot is brewed first.
+## slot waits for Brew.
 func end_turn() -> bool:
 	if phase != Phase.FIGHT or _busy() or not sim.planning or sim.finished:
 		return false
-	if _slot != null and sim.recipes.is_full():
-		return _slots.brew_slot(true)
 	_aim.cancel()
 	_look.close_enemy()
 	_slots._drop_slot_drag()
@@ -1019,7 +1016,7 @@ func _busy() -> bool:
 
 
 ## Four cards are in: the show, the picture on the field, then the sim does the damage.
-func _brew(then_end: bool = false) -> void:
+func _brew() -> void:
 	_brewing = true
 	_refresh_hand()
 	var recipes := sim.recipes
@@ -1051,22 +1048,14 @@ func _brew(then_end: bool = false) -> void:
 		add_child(fx)
 		fx.play(recipe, plan["elements"], points, true)
 		await fx.hit
-	var brewed := recipes.brew()
-	for card in _slotted:
-		if card.data.kind != CardData.Kind.CURSE:
-			deck.put_away(card)
-		elif brewed and RunState.deck.has(card): # Not a curse of this fight only.
-			RunState.remove_card(card) # Burned: it leaves the run.
-	_slotted.clear()
+	var used := recipes.slot.duplicate()
+	if recipes.brew():
+		_slots._put_away(used)
 	_brewing = false
 	_brew_events = true
 	_play._apply_events(sim.take_events())
 	_brew_events = false
 	_refresh_hand()
-	if then_end:
-		while _fx_hold:
-			await get_tree().process_frame
-		end_turn() # Does nothing when the fight is over.
 
 
 ## New cards have come into the hand: they slide in, and the curses among them strike.
@@ -1267,7 +1256,7 @@ func _time_play(delta: float) -> void:
 
 
 func _nothing_left() -> bool:
-	return _slotted.is_empty() and sim.nothing_left_to_do(deck.all_cards())
+	return sim.nothing_left_to_do(deck.all_cards())
 
 
 func _is_player_unit(unit_id: String) -> bool:

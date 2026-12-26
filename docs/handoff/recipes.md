@@ -1,5 +1,7 @@
 # Secret recipes (take the place of the charms)
 
+Newest rules (26 Dec, Davy) win over the text below: one card per turn, the slot stays the whole run until you brew, End turn never brews, PERFECT from Mult x10 in the right order. See `docs/areas/battle-mult.md`.
+
 Davy, 2026-12-23. Playable example of the look and the flow: /mnt/project-files/ui_review/recipes (site/extra.js),
 https://claude.ai/artifact/7237WeqpQv1PxDHuhGEPbg
 

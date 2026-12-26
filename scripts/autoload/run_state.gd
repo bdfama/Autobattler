@@ -22,6 +22,8 @@ var hp: int = 0
 var max_hp: int = 0
 var gold: int = 0
 var deck: Array[CardInstance] = []
+## The recipe slot between fights, only through RunRecipes.
+var recipe_slot: Array[Dictionary] = []
 ## Heroes and gear from your deck that you don't have yet. Hero and skill picks come from
 ## here; rewards keep offering the gear.
 var reserve: Array[CardData] = []
@@ -583,9 +585,11 @@ func draw_pile() -> Array[CardInstance]:
 	return deck.filter(func(c: CardInstance) -> bool: return c.data.is_combat_card())
 
 
-## The hands, pile and energy of the fight that starts now.
+## The hands, pile and energy of the fight that starts now. Cards in the recipe slot stay out.
 func fight_deck() -> FightDeck:
-	var fight := FightDeck.new(rules, draw_pile(), hand_size(), energy_per_hand(), rng, _first_hand_less())
+	var held := RunRecipes.held(self)
+	var cards := draw_pile().filter(func(c: CardInstance) -> bool: return not held.has(c))
+	var fight := FightDeck.new(rules, cards, hand_size(), energy_per_hand(), rng, _first_hand_less())
 	fight.set_granted(granted_cards())
 	return fight
 

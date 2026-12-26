@@ -197,7 +197,7 @@ static func _fight() -> Array[Dictionary]:
 			"when": func(s: Node) -> bool: return _planning(s) and s.sim.turn >= 2,
 			"target": func(s: Node) -> Array: return [s.get("_mult_view")]},
 		{"id": &"f_recipe", "on": ["battle"], "title": "Recipes",
-			"text": func(_s: Node) -> String: return "Drag cards into this slot; that costs no energy. With %d in it, Brew makes one big Detonate of them. The elements and their order decide which recipe it is: try things out, your book keeps what you find." \
+			"text": func(_s: Node) -> String: return "Drag one card per turn into this slot; that costs no energy. It stays until you brew, also after the fight. With %d in it, Brew makes one big Detonate. Elements and order decide the recipe: your book keeps what you find." \
 				% RecipeRules.SIZE,
 			"when": func(s: Node) -> bool: return _planning(s) and s.sim.turn >= 2 and s.sim.recipes.can_slot(),
 			"target": func(s: Node) -> Array: return [s.get("_slot")]},

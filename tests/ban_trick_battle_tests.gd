@@ -152,6 +152,12 @@ func _test_no_bridge_and_book() -> void:
 	t.check(sim.slot_refusal(null) == "Closed Book" and not sim.recipes.can_slot() and not sim.recipes.slot_card(_spell(FIRE)), "no recipes")
 	t.check(BattleBot.pick_card(sim, [bridge] as Array[CardInstance]) == null and BattleBot.pick_slot(sim, [bridge] as Array[CardInstance]) == null,
 		"the bot leaves them alone")
+	var full: Array[Dictionary] = []
+	for i in RecipeRules.SIZE:
+		full.append({"name": "", "element": FIRE, "worth": 100, "art": null, "card": null})
+	sim.recipes.load_slot(full)
+	t.check(not sim.recipes.can_brew() and not sim.recipes.seal() and not sim.recipes.brew() and sim.recipes.slot.size() == 4
+		and not sim.recipes.holds_fight(), "a full slot can't be brewed under Closed Book")
 	var status := sim.ban_rules.status()
 	t.check(status.size() == 2 and status[0]["name"] == "Broken Bridges" and not status[0]["off"], "the screen can show both")
 	t.check(sim.nothing_left_to_do([] as Array[CardInstance]) == false, "own skills keep it going")
