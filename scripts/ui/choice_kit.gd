@@ -5,7 +5,7 @@ extends RefCounted
 ## The choices named on the map itself and shown in gold.
 const HEADLINE: Array[StringName] = [&"slot", &"spells"]
 const TEXTS := {&"spells": "Extra spell", &"totem": "Totem", &"relic": "Relic"}
-const ICONS := {&"slot": "hero", &"raise": "skill", &"spells": "skill", &"totem": "magic", &"reward": "skill"}
+const ICONS := {&"slot": "hero", &"spells": "skill", &"totem": "magic", &"reward": "skill"}
 const RELIC_ICON := "res://art/map/node_treasure.png"
 
 
@@ -26,8 +26,6 @@ static func text(choice: Dictionary) -> String:
 			return "Cards from the chest" # How many depends on its class.
 		var count: int = choice.get("count", 1)
 		return "1 skill or card" if count == 1 else "%d skills or cards" % count
-	if choice["id"] == &"raise":
-		return "Free level-up or %d gold" % RunState.rules.card_raise_skip_gold
 	return TEXTS[choice["id"]]
 
 
@@ -52,8 +50,6 @@ static func sentence(choice: Dictionary) -> String:
 	match choice["id"]:
 		&"slot":
 			said = "after you beat the boss you can place %s." % ("%d more heroes" % new_slots() if new_slots() > 1 else "one more hero")
-		&"raise":
-			said = "after you beat the boss a hero or spell gains a level, or you take the gold."
 		&"spells":
 			said = "you choose an extra spell and can merge one more spell."
 		&"totem":

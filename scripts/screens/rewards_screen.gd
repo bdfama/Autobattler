@@ -1,8 +1,8 @@
 extends Control
 ## After a won fight, before the shop: what the fight gave away, one thing after another. After
-## a boss the chest, then each free offer and the free level (classes that place no heroes: the
-## level first), then the hero, spell and skill picks; a level-up comes before the next one. Each is taken or passed for good. When all is
-## handed out "To the shop" shows. Without anything to give or tell, straight to the shop.
+## a boss the chest, then each free offer, then the hero, spell and skill picks; a level-up comes
+## before the next one. Each is taken or passed for good. When all is handed out "To the shop"
+## shows. Without anything to give or tell, straight to the shop.
 
 ## Width of the after-fight line and the list below it.
 const LINE_WIDTH := 1100.0
@@ -54,8 +54,7 @@ func _ready() -> void:
 
 
 func _has_gifts() -> bool:
-	return not _free.is_empty() or not RunState.next_pick().is_empty() or RunState.has_pending_level_up() \
-			or RunState.has_card_raise()
+	return not _free.is_empty() or not RunState.next_pick().is_empty() or RunState.has_pending_level_up()
 
 
 func _has_news() -> bool:
@@ -68,12 +67,6 @@ func _advance() -> void:
 		return
 	if _note_gains():
 		_build()
-	# The boss's free level waits until used or skipped, also after a reload. Classes that place
-	# heroes take their chest relic first.
-	_sync_free()
-	if not _chest_waits and RunState.has_card_raise() and (not RunState.places_heroes() or _free.is_empty()):
-		_open_card_raise()
-		return
 	if _chest_waits:
 		_chest_waits = false
 		_open_chest(false)
@@ -176,7 +169,7 @@ func _to_shop() -> void:
 
 static func _is_reward(node: Node) -> bool:
 	return node is FreeChoice or node is RecipePagePicker or node is PickScreen \
-			or node is LevelUpPicker or node.name == &"ChestShade" or node.name == &"CardRaise"
+			or node is LevelUpPicker or node.name == &"ChestShade"
 
 
 func _note_free() -> void:
@@ -374,26 +367,6 @@ func _open_chest(again: bool) -> void:
 	shade.add_child(view)
 	if again:
 		(view.find_child("TakeRewards", true, false) as Button).text = "Back"
-
-
-## After the boss chest: a spell or hero gains a level for free, or skipping pays gold.
-func _open_card_raise() -> void:
-	var picker := DeckPicker.new()
-	picker.name = "CardRaise"
-	picker.close_text = "Skip: +%d gold" % RunState.rules.card_raise_skip_gold
-	picker.note = "Free: the hero or spell you pick gains one level, a spell in all its copies."
-	picker.esc_closes = false
-	picker.setup(DeckPicker.Mode.RAISE, "Boss reward: one free level")
-	picker.picked.connect(func(card: CardInstance) -> void:
-		if RunState.raise_card(card) != "":
-			Sfx.play("relic")
-		_build()
-		LevelUpPicker.open_if_pending(self, _build))
-	picker.cancelled.connect(func() -> void:
-		RunState.skip_card_raise()
-		Sfx.play("coin")
-		_build())
-	add_child(picker)
 
 
 ## How fast this fight was: the better the class, the better its cards.

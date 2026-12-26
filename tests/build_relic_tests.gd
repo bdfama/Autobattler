@@ -291,7 +291,7 @@ func _test_soil() -> void:
 		full.play_spell(CardInstance.new(t.card("ghost_light")))
 	var oldest: BattleUnit = _spirits(full)[0]
 	_kill(full, _foe(full))
-	t.check(_spirits(full).size() == HeroMoves.MAX_SPIRITS and not oldest.is_alive(), "Restless Soil: at most 8 Spirits")
+	t.check(_spirits(full).size() == 5 and not oldest.is_alive(), "Restless Soil alone: at most 5 Spirits")
 
 
 func _test_whisper() -> void:
@@ -340,7 +340,7 @@ func _test_spirit_chain() -> void:
 		foe.hp = 1
 	_kill(sim, foes[0])
 	t.check(sim.living(BattleSim.Team.ENEMY).is_empty(), "the chain clears the field: %d left" % sim.living(BattleSim.Team.ENEMY).size())
-	t.check(_spirits(sim).size() <= HeroMoves.MAX_SPIRITS and not sim.relic_rules.build_state.has("sliding"), "the chain ends")
+	t.check(_spirits(sim).size() <= 7 and not sim.relic_rules.build_state.has("sliding"), "the chain ends")
 
 
 func _test_chair() -> void:

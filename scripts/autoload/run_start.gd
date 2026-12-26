@@ -89,7 +89,6 @@ static func start_run(run: Node, p_class: PlayerClassData, p_seed: int = 0, p_de
 	run.floor_offset = 0
 	run.cleared_all_acts = false
 	run.pending_next_act = false
-	run.card_raise = false
 	run.final_boss_id = SaveManager.next_boss()
 	run.boss_ids.clear()
 	RunMap.draw_bosses(run)

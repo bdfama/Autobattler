@@ -253,7 +253,7 @@ func _check_wisp(id: StringName, box: Rect2) -> void:
 func _check_options(id: StringName, box: Rect2) -> void:
 	var by_step := {&"m_relic": ["Pick_*"], &"m_level": ["Option_*"],
 		&"m_level_pick": ["Option_*"], &"r_take": ["Reward_*", "Relic_*", "Totem_*"],
-		&"s_choose": ["Offer_*", "Pack_*", "Service", "Reroll", "Lock", "Leave", "BanBreaker", "SwapBoss"], &"e_raise": []}
+		&"s_choose": ["Offer_*", "Pack_*", "Service", "Reroll", "Lock", "Leave", "BanBreaker", "SwapBoss"]}
 	if not by_step.has(id):
 		return
 	var names: Array = by_step[id]
@@ -263,9 +263,6 @@ func _check_options(id: StringName, box: Rect2) -> void:
 		from = load("res://scripts/ui/tutorial_steps.gd")._find_class(from, "FreeChoice")
 	for pattern in names:
 		found.append_array(from.find_children(pattern, "Control", true, false))
-	var raise := _screen().find_child("CardRaise", true, false)
-	if raise != null:
-		found.append_array(raise.find_children("*", "Button", true, false))
 	for node in found:
 		var control := node as Control
 		if control.is_visible_in_tree() and control.get_global_rect().intersection(SCREEN).intersects(box):
@@ -405,13 +402,6 @@ func _test_elements(screen: Node) -> void:
 	await _do(&"m_close", _press_close.bind(screen))
 
 
-func _close_raise(screen: Node) -> void:
-	var raise := screen.find_child("CardRaise", true, false)
-	if raise != null:
-		raise.queue_free()
-	await _frames()
-
-
 func _next_turn(screen: Node) -> void:
 	screen.sim.commander.hp = screen.sim.commander.max_hp
 	screen.end_turn()
@@ -477,7 +467,6 @@ func _quiet_rewards(screen: Node) -> void:
 	screen.set("_chest_waits", false)
 	screen.set("_giving", false)
 	screen.set("_done", true)
-	_run.card_raise = false
 	_run.pending_picks.clear()
 	_run.pending_level_ups.clear()
 	for type: String in ["FreeChoice", "PickScreen", "LevelUpPicker"]:
@@ -545,15 +534,8 @@ func _test_later_steps() -> void:
 	_run.enter_node(_run.available_nodes()[0])
 	_run.note_pace(5, 30.0)
 	_run.finish_battle("player", 100, none, {}, 10.0)
-	_run.card_raise = false
 	var screen := await _go("rewards")
 	await _quiet_rewards(screen)
-	_run.card_raise = true
-	screen.call("_open_card_raise")
-	await _frames()
-	await _read(&"e_raise")
-	_run.card_raise = false
-	await _close_raise(screen)
 	await _read(&"e_world")
 	var toast := _main.find_child("AchievementToast", false, false)
 	t.check(not toast.showing() and not _save.achievements.has("tutorial"), "tutorial_ui: no toast before the end")

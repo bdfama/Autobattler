@@ -290,14 +290,6 @@ static func _rewards() -> Array[Dictionary]:
 			"target": func(s: Node) -> Array: return _reward_tiles(s),
 			"options": func(s: Node) -> Array:
 				return _reward_tiles(s) + _named(_find_class(s, "FreeChoice"), ["Title", "CloseChoice"])},
-		{"id": &"e_raise", "on": ["rewards"], "title": "A free level",
-			"text": func(_s: Node) -> String: return "One free level: for a card (all your copies) or a hero, who gets a new choice. Or skip it for %d gold." \
-				% RunState.rules.card_raise_skip_gold,
-			"when": func(s: Node) -> bool: return _child(s, "CardRaise") != null,
-			"until": func(s: Node) -> bool: return _child(s, "CardRaise") == null,
-			"target": func(s: Node) -> Array: return _scrolls(_child(s, "CardRaise")),
-			"options": func(s: Node) -> Array:
-				return _scrolls(_child(s, "CardRaise")) + _named(_child(s, "CardRaise"), ["CloseDeck"])},
 	]
 
 
@@ -495,13 +487,6 @@ static func _wheel(screen: Node) -> Array:
 static func _reward_tiles(screen: Node) -> Array:
 	var choice := _find_class(screen, "FreeChoice")
 	return _by_prefix(choice, "Reward_") + _by_prefix(choice, "Relic_") + _by_prefix(choice, "Totem_")
-
-
-## The list of cards of a DeckPicker.
-static func _scrolls(picker: Node) -> Array:
-	if picker == null:
-		return []
-	return picker.find_children("*", "ScrollContainer", true, false).slice(0, 1)
 
 
 static func _next_node() -> MapNode:

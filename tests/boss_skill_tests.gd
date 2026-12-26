@@ -19,6 +19,8 @@ func run() -> void:
 	_test_data()
 	_test_rotation()
 	_test_champion()
+	_test_spirits()
+	_test_spirits_cast()
 	_test_worldeater()
 	_test_queen()
 	_test_who_felled()
@@ -112,6 +114,69 @@ func _test_rotation() -> void:
 	var moth := _log(_sim(&"moth_empress", 3), 9).map(func(row: Array) -> StringName: return row[1])
 	t.check(moth == [&"kaleidoscope", &"toxic_bloom", &"metamorphosis", &"kaleidoscope", &"toxic_bloom"],
 		"metamorphosis works once: %s" % [moth])
+
+
+## An ordinary Spirit, an Elder Spirit and a returned enemy, all in the row `y`.
+func _haunt(sim: BattleSim, y: int) -> Array[BattleUnit]:
+	var made: Array[BattleUnit] = []
+	for i in 3:
+		var effect := SpiritEffect.new()
+		effect.elder = i == 1
+		var spirit := effect.summon(sim, 0, FightSources.source(&"spell", &"test", "Test", sim.commander), EARTH)
+		sim.place_unit(spirit, Vector2i(4 + i, y))
+		spirit.max_hp = 1000000
+		spirit.hp = spirit.max_hp
+		made.append(spirit)
+	made[0].hp = 500000
+	made[2].flags[SpiritRules.RETURNED] = true
+	return made
+
+
+func _untouched(spirits: Array[BattleUnit]) -> bool:
+	return spirits[0].hp == 500000 and spirits[1].hp == spirits[1].max_hp and spirits[2].hp == spirits[2].max_hp
+
+
+func _test_spirits() -> void:
+	var sim := _sim(&"worldeater", 3)
+	var spirits := _haunt(sim, _heroes(sim)[0].cell.y)
+	var skill: BossSkillData = t.lib.boss_skills[&"molten_shell"]
+	var boss := sim.boss_skills.boss
+	sim.boss_skills.casting = true
+	var expected := EnemyPlans.hit(sim, boss, spirits[1], boss.attack * skill.value("power") / 100.0, false)
+	sim.boss_skills.casting = false
+	t.check(sim.boss_skills.planned_hits(sim, skill).all(func(h: Array) -> bool: return not h[0].summoned), "the plan lists heroes only")
+	var events := _cast(sim, &"molten_shell")
+	t.check(not spirits[0].is_alive() and events.any(func(e: Dictionary) -> bool:
+		return e["type"] == "lose_hp" and e["target"] == spirits[0].id and e["cause"] == skill.display_name), "an area skill kills a Spirit and says why")
+	t.check(_hurt(spirits[1]) == expected and _hurt(spirits[2]) == expected and expected > 0,
+		"Elder and returned take it like a hero: %d %d %d" % [_hurt(spirits[1]), _hurt(spirits[2]), expected])
+	for row_hit: bool in [true, false]:
+		sim = _sim(&"worldeater", 3)
+		spirits = _haunt(sim, _heroes(sim)[0].cell.y if row_hit else _heroes(sim)[1].cell.y)
+		_cast(sim, &"magma_breath")
+		t.check(_untouched(spirits) != row_hit, "Magma Breath reaches the Spirits of its row only (%s)" % row_hit)
+	sim = _sim(&"first_champion", 3)
+	spirits = _haunt(sim, _heroes(sim)[0].cell.y)
+	_cast(sim, &"duel")
+	t.check(_untouched(spirits), "a skill on one hero leaves Spirits alone")
+
+
+func _test_spirits_cast() -> void:
+	var sim := _sim(&"hollow_queen", 3)
+	var spirits := _haunt(sim, 6)
+	sim.cast_all(sim.boss_skills.boss)
+	t.check(not spirits[0].is_alive() and _hurt(spirits[1]) > 0 and _hurt(spirits[2]) > 0, "her own cast on all heroes reaches Spirits")
+	sim = _sim(&"first_champion", 3)
+	spirits = _haunt(sim, 6)
+	sim.cast_all(sim.boss_skills.boss)
+	t.check(not _untouched(spirits), "random hits of a boss can land on Spirits")
+	sim = _sim(&"goblins", 1)
+	var spirit := SpiritEffect.new().summon(sim, 0, FightSources.source(&"spell", &"test", "Test", sim.commander), EARTH)
+	var foe := sim.living(BattleSim.Team.ENEMY)[0]
+	var previous := sim.begin_skill()
+	sim.deal_damage(foe, spirit, 1.0)
+	sim.end_skill(previous)
+	t.check(spirit.is_alive(), "an enemy that is no boss changes nothing")
 
 
 func _test_champion() -> void:
