@@ -4,7 +4,7 @@ Per card: `/mnt/project-files/card_overview/proposals.txt` (line 3 = Davy's deci
 Order: battle A, then battle B beside ui, then content, then the whole suite. Gwyn's tests stay green. Balance has its own thread afterwards.
 
 ## Battle A: statuses, cross, targets
-- New statuses, whole turns, counted down like Weak. They never stack: a second one keeps the longest. RAGE (buff): +5 APT, +1 Strength,
+- New statuses, whole turns, counted down like Weak. They never stack: a second one keeps the longest. RAGE (buff): +3 APT, +1 Strength,
   its SKILL can't be cast (the bar still charges; `skill_refusal` says why). SLOW (debuff): -2 APT, a boss only -1. BLIND (debuff): 50% of its attacks miss.
 - `AimShape.CROSS`: the aimed cell and its arms (row and column) as far as `aim_radius`.
 - A card for ONE hero without an area waits for a click: heroes and totems, David too when an effect on it can work on him (heal, Regen, Block, Shield,

@@ -58,6 +58,10 @@ const LARGE_RADIUS := 2.0
 @export var spell_group: SpellGroup = SpellGroup.NONE
 ## A card for one hero that can't be put on David (DavidTarget).
 @export var not_on_player: bool = false
+## Out of the deck once played, until the next fight (FightDeck).
+@export var once_per_battle: bool = false
+## Played on David these resolve instead of `effects` and nothing lingers.
+@export var you_effects: Array[Effect] = []
 
 @export_group("Stays on the board")
 ## Turns an aimed spell stays on the cells it hit; 0 = it does not stay.
@@ -154,7 +158,7 @@ const LARGE_RADIUS := 2.0
 @export var shelved: bool = false
 
 ## StatModEffect keys that only matter to a unit that attacks or casts.
-const ATTACK_STATS: Array[String] = ["strength", "crit", "crit_damage", "speed", "mana", "hit", "leech", "reaction_hit"]
+const ATTACK_STATS: Array[String] = ["strength", "crit", "crit_damage", "speed", "mana", "hit", "leech", "leech_both", "burn_hits", "reaction_hit"]
 
 ## The level bonuses of spells in points (BattleSim); the mark points grow with card_power.
 const LEVEL_MARK := 6
@@ -242,7 +246,10 @@ func is_combat_card() -> bool:
 
 ## The card text for `level`; {you} in data texts is the figure's name (PlayerClassData.card_name()).
 func build_description(level: int = 1) -> String:
-	return PlayerClassData.fill_you(_build_description(level))
+	var text := _build_description(level)
+	if once_per_battle:
+		text = (text + " Once per battle.").strip_edges()
+	return PlayerClassData.fill_you(text)
 
 
 func _build_description(level: int) -> String:
@@ -292,6 +299,8 @@ func _build_description(level: int) -> String:
 				return "%s On %s: %s" % [_item_description(level), PlayerClassData.card_name(), cast] if on_you_text else _item_description(level)
 			if linger_turns > 0:
 				text += " " + linger_text(level)
+			if not you_effects.is_empty():
+				text += " " + _you_text(level)
 			if is_merged_spell():
 				text += " " + merge_text(level)
 			for stage in range(1, mini(level, awakenings.size() + 1)):
@@ -299,6 +308,16 @@ func _build_description(level: int) -> String:
 			text = _with_gold(text, level)
 			var bonus := level_bonus_text(level)
 			return text + " " + bonus if bonus != "" else text
+
+
+## "On DAVID: gain 3 Regen."
+func _you_text(level: int) -> String:
+	var parts: PackedStringArray = []
+	for effect in you_effects:
+		if effect != null:
+			var part := effect.describe(level - 1)
+			parts.append(part.left(1).to_lower() + part.substr(1))
+	return "On %s: %s." % [PlayerClassData.card_name(), ". ".join(parts)]
 
 
 ## "in the row", "in a cross"...; "" keeps "in the circle".
@@ -327,7 +346,8 @@ func _named(effect: Effect, plain: String) -> String:
 	var david := DavidTarget.takes(self) and not DavidTarget.hero_only(effect)
 	if is_aimed():
 		return "%s or %s" % [plain, PlayerClassData.card_name()] if david else plain
-	return "%s or a hero" % PlayerClassData.card_name() if david else "a hero"
+	var one := "a hero or totem" if effect is HealEffect and (effect as HealEffect).missing_percent > 0 else "a hero"
+	return "%s or %s" % [PlayerClassData.card_name(), one] if david else one
 
 
 ## Damage a card that grows with your build does now, without the Mult; -1 = it does not grow.
@@ -413,6 +433,9 @@ func level_bonus_text(level: int) -> String:
 
 ## "They get ..." or "Apply 3 Burn" instead of naming the same targets again.
 static func _shorten(text: String, who: String, plural: bool) -> String:
+	var owner := "their" if plural else "its"
+	for mine: String in [who + "'s", who + "'"] + (["an enemy's"] if who.begins_with("the enemy") else []):
+		text = text.replace(Effect.sentence(mine), Effect.sentence(owner)).replace(mine, owner)
 	return text.replace(Effect.sentence(who), "They" if plural else "It").replace(" to " + who, "") \
 		.replace(who, "them" if plural else "it")
 
@@ -651,6 +674,7 @@ static func merge_of(a: CardData, b: CardData, detonate := false) -> CardData:
 	card.aim_radius = aimed.aim_radius
 	card.aim_shape = aimed.aim_shape
 	card.not_on_player = a.not_on_player or b.not_on_player
+	card.once_per_battle = a.once_per_battle or b.once_per_battle
 	card.spell_group = a.spell_group if a.spell_group != SpellGroup.NONE else b.spell_group
 	card.gold_on_kill = maxi(a.gold_on_kill, b.gold_on_kill)
 	card.gold_on_kill_per_level = maxi(a.gold_on_kill_per_level, b.gold_on_kill_per_level)

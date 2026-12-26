@@ -56,7 +56,7 @@ func _test_statuses() -> void:
 	sim.add_status(hero, BattleUnit.Status.RAGE, 2)
 	sim.add_status(hero, BattleUnit.Status.RAGE, 1)
 	t.check(hero.get_status(BattleUnit.Status.RAGE) == 2, "Rage does not add up")
-	t.check(is_equal_approx(hero.hits_per_turn(), minf(hits + 5.0, BattleUnit.MAX_HITS)) and hero.strength_total() == strength + 1, "Rage hits")
+	t.check(is_equal_approx(hero.hits_per_turn(), minf(hits + 3.0, BattleUnit.MAX_HITS)) and hero.strength_total() == strength + 1, "Rage hits")
 	var foe: BattleUnit = sim.living(BattleSim.Team.ENEMY)[0]
 	foe.bonus_hits = 4.0
 	hits = foe.hits_per_turn()

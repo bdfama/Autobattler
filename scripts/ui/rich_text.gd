@@ -24,7 +24,7 @@ static var ATTACK_TEXT := readable(Color("3d9bff")) ## ATTACK and Strength.
 static var CRIT_TEXT := readable(Color("ff3b3b"))
 const ICON := "res://art/cards/icon_%s.png"
 const ELEMENT_WORDS := "water|earth|fire|dark|lightning|light"
-const STATUS_WORDS := "burn(?:ing)?|poison(?:ed)?|regen|strength|weak|thorns|stun(?:ned)?|shock(?:ed)?"
+const STATUS_WORDS := "burn(?:ing)?|poison(?:ed)?|regen|strength|weak|thorns|stun(?:ned)?|shock(?:ed)?|rage|slow(?:ed)?|blind(?:ed)?"
 
 static var _regex: RegEx
 
@@ -151,7 +151,7 @@ static func _pattern() -> RegEx:
 			"(?<pn>\\+?\\d+)(?= damage\\b)",
 			"(?<pc>[+\\-−]?\\d+(?:\\.\\d+)?(?:%|s\\b))",
 			# The terms, capitalized, on their own.
-			"\\b(?<sw>Mult|Strength|Crit|Block|Shield|Regen|Thorns|Burn(?:ing)?|Poison(?:ed)?|Weak|Shock(?:ed)?|Stun(?:ned)?)\\b",
+			"\\b(?<sw>Mult|Strength|Crit|Block|Shield|Regen|Thorns|Burn(?:ing)?|Poison(?:ed)?|Weak|Shock(?:ed)?|Stun(?:ned)?|Rage|Slow(?:ed)?|Blind(?:ed)?)\\b",
 			"\\b(?<el>Water|Earth|Fire|Dark|Lightning|Light)\\b|\\b(?<el2>%s)(?= damage)" % ELEMENT_WORDS,
 			"\\b(?<kw>(?i:block|mana))\\b",
 		]

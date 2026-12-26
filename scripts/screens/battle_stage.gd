@@ -81,7 +81,7 @@ func _spell_fx(event: Dictionary, rest: Array[Dictionary]) -> bool:
 			points.append(_token_center(id))
 		if line:
 			var debuff := group == CardData.SpellGroup.DEBUFF
-			_along_line(aim, shape, func(at: Vector2, index: int) -> void:
+			_along_line(aim, shape, radius, func(at: Vector2, index: int) -> void:
 				var hit: Array[Vector2] = []
 				if index == 1:
 					hit = points # The units get their own effect once.
@@ -110,7 +110,7 @@ func _spell_fx(event: Dictionary, rest: Array[Dictionary]) -> bool:
 		screen._fx.fireball(origin, at, func() -> void:
 			AimCircle.pulse(screen._board, aim, radius, UiKit.element_color(card.element), shape)
 			if line:
-				_along_line(aim, shape, func(spot: Vector2, _index: int) -> void:
+				_along_line(aim, shape, radius, func(spot: Vector2, _index: int) -> void:
 					screen._fx.explosion(spot, 0.9))
 			else:
 				screen._fx.explosion(at, 1.0 + 0.4 * radius)
@@ -141,7 +141,10 @@ func _aim_center(aim: Vector2) -> Vector2:
 
 
 ## Calls `burst(at, index)` at 3 to 5 spots along the line, one shortly after the other.
-func _along_line(aim: Vector2, shape: CardData.AimShape, burst: Callable) -> void:
+func _along_line(aim: Vector2, shape: CardData.AimShape, radius: float, burst: Callable) -> void:
+	if shape == CardData.AimShape.CROSS:
+		_along_cross(aim, AimCircle.cross_reach(radius), burst)
+		return
 	var row := shape == CardData.AimShape.ROW
 	var length := BattleSim.BOARD_WIDTH if row else BattleSim.BOARD_HEIGHT
 	var count := clampi(roundi(length / 2.0), 3, 5)
@@ -152,6 +155,18 @@ func _along_line(aim: Vector2, shape: CardData.AimShape, burst: Callable) -> voi
 			burst.call(at, i)
 		else:
 			screen._after(0.08 * i, burst.bind(at, i))
+
+
+## A burst on the middle of a cross, then outwards along both arms. Only the middle is `index` 1,
+## the one that carries the effect on the units.
+func _along_cross(aim: Vector2, reach: int, burst: Callable) -> void:
+	var middle := aim.round()
+	var floor_area := Rect2(-0.5, -0.5, BattleSim.BOARD_WIDTH, BattleSim.BOARD_HEIGHT)
+	burst.call(_aim_center(middle), 1)
+	for way: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		for i in range(1, reach + 1):
+			if floor_area.has_point(middle + way * i):
+				screen._after(0.08 * i, burst.bind(_aim_center(middle + way * i), 0))
 
 
 ## Real seconds between two steps of a unit, so that steps in a row join into one glide.

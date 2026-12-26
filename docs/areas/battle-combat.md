@@ -43,3 +43,14 @@
 - Card heals: N HP on David (`HealRules.card_heal`, no world growth), x`card_power` on heroes. Card Shield on David
   through a clicked or team effect is in HP too; `YOU` and `player_text` amounts already are points.
 - Block, Shield, Thorns, heals and `mend` for all heroes reach David; `CardData` names him in the text.
+
+## Card set, part B (26 Dec)
+- `CardData.once_per_battle` (FightDeck.put_away keeps it out; no replay). `you_effects`: played with focus = David they
+  replace `effects` and `linger_effects` (`SpellPlay.plays_on_you`); `DavidTarget.takes` is then true.
+- `RemoveBlockEffect` resolves before the card's other effects (`SpellPlay.effect_order`), in the preview too.
+- `DamageEffect.double_if` / `jumps`, `HealEffect.missing_percent`, `ManaEffect.turns_sooner` / `ready`,
+  `ApplyStatusEffect.opening_turns` / `dark_adds` / `max_turns` (flag `dark_silence`), `RiseEffect` (flag `rise_hp`,
+  goes before Sunrise and relic saves).
+- Stat keys: `burn_hits` (basic attacks), `leech_both` (hit given or taken that takes HP or Shield); `crit` 100+
+  ignores the crit cap and, like `dodge` 50+, does not grow.
+- `FightCounts.Kind.FIGHTERS` (no totems), `OPEN_PLACES` (`rules.slots_after(world - 1)` minus heroes placed).

@@ -1407,8 +1407,8 @@ func cleanse(unit: BattleUnit, count: int = 0, only: Array[int] = []) -> void:
 	StatusRules.cleanse(self, unit, count, only)
 func corrupt(target: BattleUnit, weak_turns: int) -> void:
 	StatusRules.corrupt(self, target, weak_turns)
-func _mod_leech(source: BattleUnit, target: BattleUnit, removed: int) -> void:
-	StatusRules._mod_leech(self, source, target, removed)
+func _mod_leech(source: BattleUnit, target: BattleUnit, removed: int, shielded: int = 0) -> void:
+	StatusRules._mod_leech(self, source, target, removed, shielded)
 func _tick_regen(unit: BattleUnit) -> void:
 	StatusRules._tick_regen(self, unit)
 func is_silenced(unit: BattleUnit) -> bool:

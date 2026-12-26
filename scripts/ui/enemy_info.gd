@@ -264,6 +264,14 @@ static func status_text(rules: GameRules, status: BattleUnit.Status, stacks: int
 			return "skips its attacks, walking and skill."
 		BattleUnit.Status.SHOCK:
 			return "takes %d%% more damage." % roundi((rules.shock_factor - 1.0) * 100.0)
+		BattleUnit.Status.RAGE:
+			return "attacks %d times more per turn and has %d Strength more. Its SKILL can't be cast." % [
+				roundi(BattleUnit.RAGE_HITS), BattleUnit.RAGE_STRENGTH]
+		BattleUnit.Status.SLOW:
+			var fewer := roundi(BattleUnit.SLOW_BOSS_HITS if unit != null and unit.is_boss else BattleUnit.SLOW_HITS)
+			return "attacks %d time%s fewer per turn." % [fewer, "" if fewer == 1 else "s"]
+		BattleUnit.Status.BLIND:
+			return "%d%% of its attacks miss." % roundi(BattleUnit.BLIND_MISS * 100.0)
 	return ""
 
 

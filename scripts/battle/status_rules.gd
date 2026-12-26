@@ -3,6 +3,9 @@ extends RefCounted
 ## Block, healing, statuses, stat mods, stun and cleansing.
 ## Static functions on the state of BattleSim; other scripts call them through it.
 
+## Key in BattleUnit.flags: {"adds", "left"} of a Silence that Dark hits make longer.
+const DARK_SILENCE := "dark_silence"
+
 
 ## Stuns for a number of ticks (bosses: half). Ignored while stunned or just recovered,
 ## and on the player.
@@ -113,6 +116,8 @@ static func add_status(sim: BattleSim, target: BattleUnit, status: BattleUnit.St
 		stacks = maxi(stacks - target.get_status(status), 0)
 		if stacks == 0:
 			return
+	if stacks > 0 and status == BattleUnit.Status.SILENCE and target.get_status(status) <= 0:
+		target.flags.erase(DARK_SILENCE) # Of a Silence that is over.
 	target.change_status(status, stacks)
 	if stacks > 0:
 		if sim._caster != null:
@@ -418,20 +423,44 @@ static func strip(sim: BattleSim, target: BattleUnit) -> void:
 	_strip_mods(sim, target, false, 0)
 
 
-## The "leech" stat, HP per hit; You get a third, like of relics.
-static func _mod_leech(sim: BattleSim, source: BattleUnit, target: BattleUnit, removed: int) -> void:
-	var points := source.mod_of("leech")
-	if points <= 0.0 or removed <= 0 or sim._reacting or source.team == target.team or not source.is_alive():
+## The "leech" stat, HP per hit that takes HP; "leech_both" per hit given or taken that takes HP or
+## Shield. You get a third of what you give or take, like of relics.
+static func _mod_leech(sim: BattleSim, source: BattleUnit, target: BattleUnit, removed: int, shielded: int = 0) -> void:
+	if sim._reacting or source.team == target.team or removed + shielded <= 0:
 		return
-	var share := RelicRules.YOU_STEAL if source.is_commander else 1.0
-	var stored: float = source.flags.get("mod_leech", 0.0) + points * share
+	if removed > 0:
+		_leech(sim, source, "leech")
+	_leech(sim, source, "leech_both")
+	_leech(sim, target, "leech_both")
+
+
+static func _leech(sim: BattleSim, unit: BattleUnit, stat: String) -> void:
+	var points := unit.mod_of(stat)
+	if points <= 0.0 or not unit.is_alive():
+		return
+	var share := RelicRules.YOU_STEAL if unit.is_commander else 1.0
+	var stored: float = unit.flags.get("mod_leech", 0.0) + points * share
 	var whole := int(stored + 0.0001)
-	source.flags["mod_leech"] = stored - whole
-	if whole > 0 and wants_heal(sim, source):
+	unit.flags["mod_leech"] = stored - whole
+	if whole > 0 and wants_heal(sim, unit):
 		var previous_source := sim._source
-		sim._source = sim._mod_source(source, "leech")
-		heal(sim, source, whole, source)
+		sim._source = sim._mod_source(unit, stat)
+		heal(sim, unit, whole, unit)
 		sim._source = previous_source
+
+
+## A Dark hit of your side makes a Silence with `dark_adds` longer, as long as it lasts.
+static func dark_hit(sim: BattleSim, target: BattleUnit) -> void:
+	if not target.is_alive() or not target.flags.has(DARK_SILENCE) or target.get_status(BattleUnit.Status.SILENCE) <= 0:
+		return
+	var entry: Dictionary = target.flags[DARK_SILENCE]
+	var adds: int = mini(entry["adds"], entry["left"])
+	if adds <= 0:
+		return
+	entry["left"] -= adds
+	target.change_status(BattleUnit.Status.SILENCE, adds)
+	sim._emit("status", {"target": target.id, "status": BattleUnit.STATUS_NAMES[BattleUnit.Status.SILENCE], "stacks": adds,
+		"text": target.status_text()})
 
 
 ## HP regeneration and buffs that run out, when the turn ends.
@@ -468,6 +497,8 @@ static func _count_down_statuses(sim: BattleSim) -> void:
 				BattleUnit.Status.RAGE, BattleUnit.Status.SLOW, BattleUnit.Status.BLIND]:
 			if unit.get_status(timed) > 0:
 				unit.change_status(timed, -1)
+		if unit.get_status(BattleUnit.Status.SILENCE) <= 0:
+			unit.flags.erase(DARK_SILENCE)
 
 
 static func is_silenced(_sim: BattleSim, unit: BattleUnit) -> bool:

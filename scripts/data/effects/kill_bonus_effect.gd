@@ -20,4 +20,9 @@ func apply(sim: BattleSim, source: BattleUnit, _level: int, _focus: BattleUnit =
 
 
 func describe(_level: int) -> String:
-	return "If this kills: draw %d card%s and gain %d energy" % [draw, "" if draw == 1 else "s", energy]
+	var parts: PackedStringArray = []
+	if energy > 0:
+		parts.append("gain %d energy" % energy)
+	if draw > 0:
+		parts.append("draw %d card%s" % [draw, "" if draw == 1 else "s"])
+	return "If this kills: " + " and ".join(parts)

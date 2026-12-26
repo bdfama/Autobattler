@@ -46,7 +46,8 @@ static func deal_damage(sim: BattleSim, source: BattleUnit, target: BattleUnit, 
 		crit = true
 		damage *= crit_factor
 	var crits: bool = basic_attack or (source.kit and sim._in_hero_skill and not sim._reacting)
-	if crits and source.crit_chance > 0 and sim.rng.randi_range(1, 100) <= mini(source.crit_chance, 100 if source.data == null or source.data.hero_class == null else sim.rules.max_crit):
+	if crits and source.crit_chance > 0 and sim.rng.randi_range(1, 100) <= mini(source.crit_chance, 100 if source.data == null or source.data.hero_class == null \
+			or source.mod_of("crit") >= 100.0 else sim.rules.max_crit):
 		crit = true
 		damage *= crit_factor
 	if basic_attack and source.team == BattleSim.Team.PLAYER and source.attacks_made == 1:
@@ -148,7 +149,9 @@ static func deal_damage(sim: BattleSim, source: BattleUnit, target: BattleUnit, 
 		sim.add_status(source, BattleUnit.Status.BURN, burn)
 		sim._source = previous_source
 		sim._caster = caster
-	sim._mod_leech(source, target, base_removed)
+	sim._mod_leech(source, target, base_removed, base_shielded)
+	if element == CardData.Element.DARK and total > 0 and source.team == BattleSim.Team.PLAYER:
+		StatusRules.dark_hit(sim, target)
 	sim._check_half_hp(target)
 	if not target.is_alive():
 		sim._on_died(target, source)
@@ -340,6 +343,7 @@ static func attack(sim: BattleSim, unit: BattleUnit, foe: BattleUnit) -> void:
 	var previous_source := sim._source
 	sim._source = attack_source
 	deal_damage(sim, unit, foe, strength, true)
+	_burn_hit(sim, unit, foe)
 	if foe.is_alive() or foe.is_commander:
 		sim._caster = unit
 		for effect in unit.on_hit_effects:
@@ -368,6 +372,19 @@ static func attack(sim: BattleSim, unit: BattleUnit, foe: BattleUnit) -> void:
 	sim._source = previous_source
 	if unit.team == BattleSim.Team.PLAYER and foe.is_alive():
 		sim._relic_hook(func(effect: RelicEffect) -> bool: return effect.on_attack(sim, unit, foe))
+
+
+## The "burn_hits" stat: Burn on whoever a basic attack hits, credited to the attacker.
+static func _burn_hit(sim: BattleSim, unit: BattleUnit, foe: BattleUnit) -> void:
+	var burn := int(unit.mod_of("burn_hits"))
+	if burn <= 0 or not foe.is_alive():
+		return
+	var before := [sim._caster, sim._source]
+	sim._caster = unit
+	sim._source = sim._mod_source(unit, "burn_hits")
+	sim.add_status(foe, BattleUnit.Status.BURN, burn)
+	sim._caster = before[0]
+	sim._source = before[1]
 
 
 ## "miss" and Blind of the attacker and "dodge" of the target. No rng roll when all are 0.

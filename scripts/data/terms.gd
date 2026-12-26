@@ -18,7 +18,7 @@ const TEXT := {
 	"Shock": "Takes 25% more damage.",
 	"Stun": "Skips its attacks, walking and skill for as long as it lasts.",
 	"Silence": "Its skill makes no progress.",
-	"Rage": "5 more attacks per turn and 1 Strength. Its SKILL can't be cast, but still charges. Does not add up.",
+	"Rage": "3 more attacks per turn and 1 Strength. Its SKILL can't be cast, but still charges. Does not add up.",
 	"Slow": "2 attacks fewer per turn, a boss 1 fewer. Does not add up.",
 	"Blind": "Half of its attacks miss. Does not add up.",
 }

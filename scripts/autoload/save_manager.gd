@@ -24,6 +24,13 @@ const REPLACED_CARDS := {
 	"flame_mage": "emberroot",
 	"lone_wolf_light": "eclipse_form",
 	"lone_wolf_dark": "eclipse_form",
+	"dampen": "chill_wave",
+	"purifying_droplet": "dewdrop_mend",
+	"rust_cloud": "emp_zap",
+	"steam_jet": "tidal_surge",
+	"warmth": "heat_sync",
+	"mending_light": "nano_repair",
+	"toxic_spores": "poison_cloud",
 }
 
 var gems: int = 0

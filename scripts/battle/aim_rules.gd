@@ -13,7 +13,7 @@ static func aim_targets(sim: BattleSim, card: CardInstance, aim: Vector2, chosen
 	var enemies := card.data.aims_at_enemies()
 	# A card for one hero held over David: he gets it, wherever he stands (DavidTarget).
 	var on_you := chosen != null and chosen == sim.commander and DavidTarget.takes(card.data)
-	if on_you and not enemies:
+	if on_you and (not enemies or not card.data.you_effects.is_empty()):
 		return [sim.commander] as Array[BattleUnit]
 	var side := sim.living(BattleSim.Team.ENEMY if enemies else BattleSim.Team.PLAYER)
 	var inside := sim._in_area(side, aim, sim.spell_radius(card), card.data.aim_shape)

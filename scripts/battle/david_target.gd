@@ -6,7 +6,7 @@ extends RefCounted
 ## skipped. CardData.not_on_player leaves him out. Played without a choice it picks as ever.
 
 const ONE_HERO: Array[Effect.Target] = [Effect.Target.ALLY, Effect.Target.WEAKEST_ALLY, Effect.Target.STRONGEST_ALLY]
-const HERO_STATS: Array[String] = ["speed", "crit", "crit_damage", "mana"]
+const HERO_STATS: Array[String] = ["speed", "crit", "crit_damage", "mana", "burn_hits"]
 ## BattleBot heals and protects him below this share of his HP.
 const BOT_BELOW := 0.5
 
@@ -21,7 +21,7 @@ static func helps(effect: Effect) -> bool:
 
 
 static func hero_only(effect: Effect) -> bool:
-	if effect is ManaEffect:
+	if effect is ManaEffect or effect is RiseEffect:
 		return true
 	if effect is ApplyStatusEffect:
 		return (effect as ApplyStatusEffect).status == BattleUnit.Status.RAGE
@@ -45,8 +45,10 @@ static func clicks(data: CardData) -> bool:
 
 ## Whether David can be chosen for the single-ally effects of this card.
 static func takes(data: CardData) -> bool:
-	return not data.not_on_player and clicks(data) \
-		and data.effects.any(func(e: Effect) -> bool: return is_one_ally(e) and helps(e))
+	if data.not_on_player:
+		return false
+	return not data.you_effects.is_empty() or (clicks(data) \
+		and data.effects.any(func(e: Effect) -> bool: return is_one_ally(e) and helps(e)))
 
 
 ## Whether David is on the list of a card that asks who gets its SELF effects.

@@ -16,6 +16,8 @@ enum Kind {
 	EMPTY, ## Heroes you have fewer than FULL_TEAM.
 	MULT, ## The Mult now, without the extra of a Detonate.
 	POISON, ## Poison on the target now.
+	FIGHTERS, ## Your heroes that stand now, totems not counted.
+	OPEN_PLACES, ## Hero places on the board nobody was put on.
 }
 
 const FULL_TEAM := 4
@@ -34,6 +36,8 @@ const WORDS := {
 	Kind.EMPTY: ["hero you have fewer than 4", "heroes you have fewer than 4"],
 	Kind.MULT: ["point of Mult", "points of Mult"],
 	Kind.POISON: ["Poison on the target", "Poison on the target"],
+	Kind.FIGHTERS: ["hero you have", "heroes you have"],
+	Kind.OPEN_PLACES: ["empty hero place", "empty hero places"],
 }
 
 var deaths: int = 0
@@ -135,6 +139,11 @@ func of(kind: Kind, sim: BattleSim, target: BattleUnit) -> float:
 			return sim.mult.value()
 		Kind.POISON:
 			return target.get_status(BattleUnit.Status.POISON) if target != null else 0
+		Kind.FIGHTERS:
+			return _heroes(sim, true).filter(func(u: BattleUnit) -> bool: return not u.is_totem()).size()
+		Kind.OPEN_PLACES:
+			var placed := _heroes(sim, false).filter(func(u: BattleUnit) -> bool: return not u.is_totem()).size()
+			return maxi(sim.rules.slots_after(sim.world - 1) - placed, 0)
 	return 0.0
 
 

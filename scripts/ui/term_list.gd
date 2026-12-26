@@ -7,7 +7,7 @@ const ICONS := {
 	"Mult": "gem", "Strength": "up", "Crit": "crit", "Block": "block", "Shield": "block", "Regen": "heal",
 	"Thorns": "status/thorns", "Burn": "status/fire", "Poison": "status/poison", "Weak": "status/weak",
 	"Shock": "status/lightning", "Stun": "status/stun", "Silence": "status/silence",
-	"Rage": "up", "Slow": "status/root", "Blind": "status/disarm",
+	"Rage": "status/rage", "Slow": "status/slow", "Blind": "status/blind",
 }
 ## Other forms of a term in a text. Mult only counts written with a capital.
 const PATTERNS := {

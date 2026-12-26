@@ -359,6 +359,8 @@ func _area_words() -> String:
 			return "in the row"
 		CardData.AimShape.COLUMN:
 			return "in the column"
+		CardData.AimShape.CROSS:
+			return "in the cross"
 		CardData.AimShape.CONE:
 			return "in the cone"
 	return "in the circle"
@@ -512,7 +514,7 @@ func _mark(units: Array[BattleUnit]) -> void:
 	for id: String in _tokens:
 		(_tokens[id] as UnitToken).set_aimed(ids.has(id), tint)
 	_you_bar.set_highlight(ids.has(sim.commander.id) or _picks().has(sim.commander)
-		or (card != null and DavidTarget.can(sim, card)))
+		or (card != null and _aimed() and DavidTarget.can(sim, card)))
 
 
 ## True if the card or skill goes on one unit instead of on the field.

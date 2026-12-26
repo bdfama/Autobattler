@@ -224,6 +224,7 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/recipe_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/terms_tests.gd").new(self).run() # terms
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/card_rules_tests.gd").new(self).run()) # card_rules
+	if _mine(): await _with_templates(func() -> void: preload("res://tests/card_effects_tests.gd").new(self).run()) # card_effects
 	if _mine(): preload("res://tests/gold_tests.gd").new(self).run() # gold
 	if _mine(): preload("res://tests/unlock_facts_tests.gd").new(self).run() # unlockfacts
 	if _mine(): preload("res://tests/boss_sprite_tests.gd").new(self).run()
