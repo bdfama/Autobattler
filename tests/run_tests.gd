@@ -4136,7 +4136,7 @@ func _test_battle_speed() -> void:
 	check(save.battle_speed == 4.0, "the fight speed is saved")
 	screen = await _battle_screen(0)
 	var fast := screen.find_child("Speed4", true, false) as Button
-	check(screen.speed == 4.0 and fast.button_pressed and fast.theme_type_variation == &"PrimaryButton",
+	check(screen.speed == 4.0 and fast.button_pressed,
 		"the next fight keeps 4x and shows it selected")
 	check(not (screen.find_child("Speed1", true, false) as Button).button_pressed, "only one speed is selected")
 	screen.free()

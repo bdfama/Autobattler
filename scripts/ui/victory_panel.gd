@@ -165,8 +165,7 @@ func setup(won: bool, seconds: float, gold: int, team: Array[Dictionary], source
 	_button.add_theme_font_size_override("font_size", 26)
 	_button.focus_mode = Control.FOCUS_NONE
 	if won:
-		_button.icon = UiKit.icon_texture("coin")
-		_button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		UiKit.button_icon(_button, "coin", 22)
 		_button.tooltip_text = "Take the gold"
 	bottom.add_child(_button)
 	show_tab(Tab.DAMAGE)
@@ -1095,7 +1094,7 @@ func _source_icon(data: Dictionary, library: ContentLibrary) -> Control:
 func _picture(texture: Texture2D, side: int) -> TextureRect:
 	var rect := TextureRect.new()
 	rect.texture = texture
-	rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	rect.texture_filter = UiKit.picture_filter(texture, side)
 	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	rect.custom_minimum_size = Vector2(side, side)

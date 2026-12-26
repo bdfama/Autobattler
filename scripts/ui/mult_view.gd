@@ -295,7 +295,7 @@ static func breakdown(total: float, rows: Array) -> String:
 static func element_icon(element: int, side: int) -> TextureRect:
 	var rect := TextureRect.new()
 	rect.texture = load("res://art/cards/skill_icon_%s.png" % CardData.element_name(element as CardData.Element).to_lower())
-	rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	rect.texture_filter = UiKit.picture_filter(rect.texture, side)
 	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	rect.custom_minimum_size = Vector2(side, side)

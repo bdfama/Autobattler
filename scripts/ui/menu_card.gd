@@ -171,7 +171,7 @@ func _compose(art: Texture2D, icon: Texture2D) -> Texture2D:
 			image.fill_rect(Rect2i(at, way * (reach + Vector2i(2, 2))).abs(), UiKit.OUTLINE)
 			image.fill_rect(Rect2i(at, way * reach).abs(), step[2])
 	_frame(image, Rect2i(card.position + Vector2i(14, 12), Vector2i(int(CARD.x) - 28, 36)), UiKit.INSET)
-	var mark := _pixels(icon, 2)
+	var mark := _pixels(icon, 1)
 	image.blend_rect(mark, Rect2i(Vector2i.ZERO, mark.get_size()),
 		card.position + Vector2i((int(CARD.x) - mark.get_width()) / 2, 44))
 	return ImageTexture.create_from_image(image)

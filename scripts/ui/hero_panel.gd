@@ -441,7 +441,7 @@ func _centered(text: String, font_size: int, color: Color) -> Label:
 static func element_icon(element: CardData.Element, side: int) -> TextureRect:
 	var icon := TextureRect.new()
 	icon.texture = load(RulesText.ICON % CardData.element_name(element).to_lower())
-	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	icon.texture_filter = UiKit.picture_filter(icon.texture, side)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.custom_minimum_size = Vector2(side, side)

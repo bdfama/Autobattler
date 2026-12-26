@@ -333,6 +333,8 @@ func _build_ui() -> void:
 	_monitor_buttons = [_small_button("Damage", func() -> void: _stats.visible = not _stats.visible),
 		_small_button("Log", func() -> void: _log.visible = not _log.visible)]
 	_monitor_buttons[0].name = "Damage"
+	UiKit.button_icon(_monitor_buttons[0], "damage")
+	UiKit.button_icon(_monitor_buttons[1], "log")
 	_monitor_buttons[1].custom_minimum_size.x = 50
 	for button in _monitor_buttons:
 		button.visible = false
@@ -347,7 +349,9 @@ func _build_ui() -> void:
 	_speed_row = HBoxContainer.new()
 	_speed_row.add_theme_constant_override("separation", 4)
 	for s in SPEEDS:
-		var button := _small_button("%dx" % int(s), _set_speed.bind(s))
+		var button := UiKit.button_icon(_small_button("", _set_speed.bind(s)), "speed_%d" % int(s))
+		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		button.tooltip_text = "Speed %dx" % int(s)
 		button.custom_minimum_size.x = 46
 		button.name = "Speed%d" % int(s)
 		button.toggle_mode = true
@@ -355,12 +359,12 @@ func _build_ui() -> void:
 	_speed_row.visible = false
 	_show_speed()
 	top.add_child(_speed_row)
-	top.add_child(_small_button("Elements", func() -> void:
+	top.add_child(UiKit.button_icon(_small_button("Elements", func() -> void:
 		_put_everything_down()
-		ElementsHelp.open(self)))
-	top.add_child(_small_button("Deck", func() -> void:
+		ElementsHelp.open(self)), "wheel"))
+	top.add_child(UiKit.button_icon(_small_button("Deck", func() -> void:
 		_put_everything_down()
-		add_child(DeckPicker.new().setup(DeckPicker.Mode.VIEW, "Your deck"))))
+		add_child(DeckPicker.new().setup(DeckPicker.Mode.VIEW, "Your deck"))), "deck"))
 
 	var switches := _control_row(462)
 	_heroes_button = UiKit.button("Heroes", _prep.show_heroes, 100)
@@ -1075,8 +1079,7 @@ func _set_speed(value: float) -> void:
 func _show_speed() -> void:
 	for i in _speed_row.get_child_count():
 		var button := _speed_row.get_child(i) as Button
-		button.set_pressed_no_signal(SPEEDS[i] == speed)
-		button.theme_type_variation = &"PrimaryButton" if SPEEDS[i] == speed else &""
+		button.set_pressed_no_signal(SPEEDS[i] == speed) # The pressed picture is the lit one.
 
 
 func _put_everything_down() -> void:

@@ -718,7 +718,7 @@ func set_mark(element: CardData.Element) -> void:
 static func _status_icon(texture: Texture2D = null) -> TextureRect:
 	var icon := TextureRect.new()
 	icon.texture = texture
-	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	icon.size = Vector2(CHIP_ICON, CHIP_ICON)
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return icon
