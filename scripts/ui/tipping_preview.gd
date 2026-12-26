@@ -72,9 +72,8 @@ func refresh() -> void:
 		_lit = unit.id
 	_text = note["text"]
 	_color = note["color"]
-	# Every frame: letting go of the card clears all light.
+	# Every frame: letting go of the card clears all light. David: BattlePreviews._sync_david_light.
 	if unit.is_commander:
-		_screen._you_bar.set_highlight(true)
 		_at = _screen._portrait.chest() - Vector2(0, ABOVE_YOU)
 	else:
 		var token: UnitToken = _screen._tokens.get(unit.id)
@@ -102,9 +101,7 @@ func _clear() -> void:
 		return
 	# While something else is aimed, its marks are its own.
 	if not _screen._aim.active():
-		if _lit == _screen.sim.commander.id:
-			_screen._you_bar.set_highlight(false)
-		elif _screen._tokens.has(_lit):
+		if _screen._tokens.has(_lit):
 			_screen._tokens[_lit].set_aimed(false)
 	_lit = ""
 	_text = ""

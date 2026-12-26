@@ -199,6 +199,7 @@ func _initialize() -> void:
 	if _mine(): load("res://tests/call_tests.gd").new(self).run() # call_tests: enemies that call more enemies
 	if _mine(): await load("res://tests/call_ui_tests.gd").new(self).run() # call_ui: their tokens in the battle
 	if _mine(): await preload("res://tests/danger_ui_tests.gd").new(self).run() # danger_ui
+	if _mine(): await _with_templates(func() -> void: await load("res://tests/hero_loss_ui_tests.gd").new(self).run()) # hero_loss: tags over heroes, faces, fallen chip
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/ban_trick_battle_tests.gd").new(self).run()) # ban battle, trick, hunters
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/mark_tests.gd").new(self).run()) # mark: enemies that go for You
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/ultimate_tests.gd").new(self).run()) # ultimate: meter, ultimates, signatures

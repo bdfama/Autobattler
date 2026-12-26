@@ -1,14 +1,17 @@
 class_name FallenShow
 extends Control
 ## Fallen heroes in the fight: a line over the place where one fell ("Killed by Worldeater: Magma
-## Breath") and a chip with its name and cause that stays through the next planning.
+## Breath (24)"), a skull on the place and a chip with name, killer, attack or skill and damage; skull and
+## chip stay through the next planning.
 
 const LINE_SECONDS := 3.0
+const SKULL := 22
 const CHIPS_AT := Vector2(278, 154)
 
 var _screen: BattleScreen
 var _chips := VBoxContainer.new()
 var _lines: Dictionary = {} ## unit id -> [Label, seconds left]
+var _graves: Dictionary = {} ## unit id -> [skull on the place, its chip]
 
 
 func setup(screen: BattleScreen) -> void:
@@ -27,16 +30,28 @@ func setup(screen: BattleScreen) -> void:
 static func line_of(event: Dictionary) -> String:
 	var by: String = event.get("by", "")
 	var cause: String = event.get("cause", "")
+	var amount: int = event.get("amount", 0)
+	var damage := "" if amount <= 0 else " (%s)" % UiKit.number(amount)
 	if by != "":
-		return "Killed by %s%s" % [by, "" if cause == "" else ": " + cause]
-	return "Fell" if cause == "" else "Killed by %s" % cause
+		return "Killed by %s%s%s" % [by, "" if cause == "" else ": " + cause, damage]
+	return "Fell" if cause == "" else "Killed by %s%s" % [cause, damage]
+
+
+## The words of the chip: "Name: killer, attack or skill, damage".
+static func chip_of(who: String, event: Dictionary) -> String:
+	var parts: PackedStringArray = []
+	for key: String in ["by", "cause"]:
+		if event.get(key, "") != "":
+			parts.append(event[key])
+	if int(event.get("amount", 0)) > 0:
+		parts.append(UiKit.number(event["amount"]))
+	return "%s: %s" % [who, ", ".join(parts) if not parts.is_empty() else "fell"]
 
 
 func add(event: Dictionary) -> void:
 	var id: String = event["unit"]
 	remove(id)
 	var who := _screen._name_of(id)
-	var cause: String = event.get("cause", "")
 	var chip := PanelContainer.new()
 	chip.name = "Chip_%s" % id
 	chip.set_meta("unit", id)
@@ -50,10 +65,21 @@ func add(event: Dictionary) -> void:
 	style.content_margin_top = 1
 	style.content_margin_bottom = 2
 	chip.add_theme_stylebox_override("panel", style)
-	chip.add_child(UiKit.label("%s: %s" % [who, cause if cause != "" else "fell"], 15, UiKit.INK))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 4)
+	row.add_child(UiKit.icon("boss", 16))
+	row.add_child(UiKit.label(chip_of(who, event), 15, UiKit.INK))
+	chip.add_child(row)
 	_chips.add_child(chip)
 	if not _screen._tokens.has(id):
 		return
+	var grave := UiKit.icon("boss", SKULL)
+	grave.name = "Grave_%s" % id
+	grave.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	grave.position = (_screen._stage._token_center(id) - Vector2(SKULL, SKULL) / 2.0).round()
+	grave.size = Vector2(SKULL, SKULL)
+	add_child(grave)
+	_graves[id] = [grave, chip]
 	var line := UiKit.label(line_of(event), 18, BossRulePanel.DANGER.lightened(0.25))
 	line.name = "Line_%s" % id
 	line.add_theme_color_override("font_outline_color", UiKit.OUTLINE)
@@ -81,6 +107,7 @@ func remove(id: String) -> void:
 		if chip.get_meta("unit") == id:
 			_chips.remove_child(chip)
 			chip.queue_free()
+	_bury(id)
 	if _lines.has(id):
 		(_lines[id][0] as Label).queue_free()
 		_lines.erase(id)
@@ -93,7 +120,14 @@ func sync() -> void:
 		var since: int = sim.turn - int(chip.get_meta("turn"))
 		if since > 1 or (since == 1 and not sim.planning):
 			_chips.remove_child(chip)
+			_bury(chip.get_meta("unit"))
 			chip.queue_free()
+
+
+func _bury(id: String) -> void:
+	if _graves.has(id):
+		(_graves[id][0] as Control).queue_free()
+		_graves.erase(id)
 
 
 func _process(delta: float) -> void:

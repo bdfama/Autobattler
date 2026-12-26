@@ -10,6 +10,7 @@ var screen: BattleScreen
 ## The enemies before the fight, for their list.
 var _waiting: BattleSim
 var _tipping: TippingPreview ## Looks after itself once it is there.
+var _loss := HeroLoss.new()
 
 
 func _init(owner_screen: BattleScreen) -> void:
@@ -217,6 +218,8 @@ func _sync_foes() -> void:
 		tile.show_state(hp, unit.max_hp, marked, IntentTag.of_plan(plan), UnitToken.badges_of(unit),
 			enemy_open() and screen._team.details.enemy_id() == unit.id, aim.active() and aim.tile_valid(unit),
 			aim.active() and focus == unit)
+	if screen.sim != null and not screen.preparing():
+		_show_aims() # Tiles made anew have no faces yet.
 
 
 ## Before the fight there is no sim yet: one without your side gives the same enemy numbers.
@@ -263,6 +266,7 @@ func _show_intents() -> void:
 	if screen.sim == null or screen.phase != BattleScreen.Phase.FIGHT:
 		return
 	screen._plans = EnemyPlans.all(screen.sim) if screen.sim.planning and not screen._busy() else {}
+	_loss.update(screen.sim, not screen._plans.is_empty())
 	var coming := EnemyPlans.skills_on(screen._plans)
 	var focus := screen._focus_foe
 	if focus == "" and enemy_open():
@@ -274,22 +278,60 @@ func _show_intents() -> void:
 		if token == null:
 			continue
 		if unit.team != BattleSim.Team.ENEMY:
-			token.set_intent(IntentTag.of_incoming(coming.get(unit.id, {})))
+			var entry := _loss.of(unit.id)
+			token.set_intent(HeroLoss.tag_of(entry, coming.get(unit.id, {})) if unit.is_alive() else ([] as Array[Dictionary]))
+			token.set_loss(entry.get("total", 0), unit.max_hp)
 		else:
 			var shown: Array[Dictionary] = []
 			if not crowded or unit.id == focus:
 				shown = IntentTag.of_plan(screen._plans.get(unit.id, {}))
 			token.set_intent(shown)
-	screen._you_intent.show_parts(IntentTag.of_incoming(coming.get(screen.sim.commander.id, {}), screen.sim.commander,
+	# What David loses stands in the line over your plate; here only what Block stops and new Burn.
+	var on_you: Dictionary = coming.get(screen.sim.commander.id, {}).duplicate()
+	if not on_you.is_empty() and on_you["damage"] > 0:
+		on_you["count"] = on_you["stopped"]
+	screen._you_intent.show_parts(IntentTag.of_incoming(on_you, screen.sim.commander,
 		IntentTag.burn_on(screen._plans, screen.sim.commander)))
 	screen._you_intent.position = screen._stage._token_point(screen.sim.commander.id) + Vector2(-roundf(screen._you_intent.size.x / 2.0), -screen.YOU_INTENT_UP)
-	screen._danger.update(screen.sim, screen._plans)
+	screen._danger.update(screen.sim, screen._plans, _loss.of(screen.sim.commander.id))
+	var names := {}
+	for unit in screen.sim.units:
+		names[unit.id] = unit.display_name
+	screen._team.details.show_forecast(_loss.data, names, screen.sim.commander.hp)
+	_show_aims()
+
+
+## The faces in the enemy list: whom each one takes HP from this turn.
+func _show_aims() -> void:
+	for tile in screen._foe_list.tiles():
+		tile.set_aims(_loss.hit_by(tile.unit.id), _face_of_target)
+
+
+func _face_of_target(unit_id: String, side: float) -> Control:
+	var unit := screen._unit_by_id(unit_id)
+	if unit_id == screen.sim.commander.id:
+		var portrait := PlayerClassData.you_portrait()
+		var box := Control.new()
+		box.clip_contents = true
+		box.size = Vector2(side, side)
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if portrait != null:
+			var picture := EnemyTile._picture(portrait, side * 1.5)
+			picture.position = Vector2(-side * 0.25, -side * 0.12).round()
+			box.add_child(picture)
+		box.set_meta(&"name", PlayerClassData.you_name())
+		return box
+	var token: UnitToken = screen._tokens.get(unit_id)
+	var face := EnemyTile.face_of(unit, token.body_picture().get("texture") if token != null else null, side)
+	face.set_meta(&"name", unit.display_name)
+	return face
 
 
 ## David lights up softly for a hovered card or own skill that can go on him, and fully for the
 ## tutorial step about it. A held one lights him through the YouBar (SpellAim).
 func _sync_david_light() -> void:
 	var strength := 0.0
+	var words := true
 	if screen.phase == BattleScreen.Phase.FIGHT and screen.sim != null:
 		if TutorialGuide.showing(&"f_david"):
 			strength = 1.0
@@ -304,7 +346,11 @@ func _sync_david_light() -> void:
 				card = screen.sim.player_skills[own]
 			if card != null and card.data.is_castable() and DavidTarget.can(screen.sim, card):
 				strength = 0.55
-	screen._portrait.light_softly(strength)
+	# Tipping Point would double his number: lit, but nothing can be dropped on him.
+	if strength == 0.0 and _tipping != null and screen.sim != null and _tipping.lit() == screen.sim.commander.id:
+		strength = 1.0
+		words = false
+	screen._portrait.light_softly(strength, words)
 
 
 ## Arrows for the unit under the mouse: whom this enemy goes for, or who goes for this unit of yours.

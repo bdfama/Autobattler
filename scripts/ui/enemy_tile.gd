@@ -14,6 +14,9 @@ const LOSS := Color("ffe08a")
 const VALID := Color("7dffc0")
 const OVER := Color("ffe95c")
 const ICON := 15.0
+## The faces of whom it hits: side in a full and a compact tile.
+const AIM := 19.0
+const AIM_SMALL := 16.0
 ## Lower than this, a tile has two lines: name and plan, HP and its bar.
 const COMPACT := 54.0
 
@@ -33,6 +36,10 @@ var over: bool = false
 var preview: Dictionary = {}
 
 var _face: Control
+## Ids of whom it takes HP from this turn (TurnForecast), most first.
+var aims: Array[String] = []
+var _aim_faces: Array[Control] = []
+var _aim_you: int = -1 ## Which of the faces is David's.
 var _hover: bool = false
 var _state: Array = []
 var _textures: Dictionary = {} ## icon id -> Texture2D, kept so drawing works.
@@ -110,6 +117,59 @@ func show_state(p_hp: int, p_max_hp: int, p_marked: bool, p_plan: Array[Dictiona
 	queue_redraw()
 
 
+## `build` gives the face of one of yours: func(unit id, side) -> Control with meta "name".
+func set_aims(ids: Array[String], build: Callable) -> void:
+	if ids == aims:
+		return
+	aims = ids
+	for face in _aim_faces:
+		remove_child(face)
+		face.queue_free()
+	_aim_faces.clear()
+	_aim_you = -1
+	var compact := size.y < COMPACT
+	var side := AIM_SMALL if compact else AIM
+	for i in mini(ids.size(), 1 if compact else 2):
+		var face: Control = build.call(ids[i], side)
+		if ids[i] == "player":
+			_aim_you = i
+		_aim_faces.append(face)
+		add_child(face)
+	queue_redraw()
+
+
+## The faces that show, left to right.
+func aim_faces() -> Array[Control]:
+	return _aim_faces
+
+
+## In a compact tile David's face stands for the red tag: there is no room for both.
+func _tag_shows() -> bool:
+	return marked and not (size.y < COMPACT and _aim_you >= 0)
+
+
+## The faces at the right of the plan's line, ending at `right`; returns where the plan ends.
+func _draw_aims(right: float, at: float) -> float:
+	if _aim_faces.is_empty():
+		return right
+	var x := right
+	var rest := aims.size() - _aim_faces.size()
+	if rest > 0:
+		var more := "+%d" % rest
+		x -= _width(more, 14)
+		_text(Vector2(x, at + 5.0), more, UiKit.INK, 14)
+		x -= 1.0
+	for i in range(_aim_faces.size() - 1, -1, -1):
+		var face := _aim_faces[i]
+		var side := face.size.x
+		x -= side + 1.0
+		face.position = Vector2(x, at - side / 2.0).round()
+		draw_rect(Rect2(face.position, face.size).grow(1.5), Color("ff5b4d") if i == _aim_you else BRASS)
+		draw_rect(Rect2(face.position, face.size), UiKit.OUTLINE)
+		x -= 3.0
+	return x - 2.0
+
+
 func set_preview(entry: Dictionary) -> void:
 	if entry != preview:
 		preview = entry
@@ -138,6 +198,9 @@ func _get_tooltip(_at_position: Vector2) -> String:
 	var lines: PackedStringArray = ["%s: %s/%s HP" % [unit.display_name, UiKit.number(hp), UiKit.number(max_hp)]]
 	for status: int in statuses:
 		lines.append(UnitToken.status_label(status, statuses[status]))
+	if not _aim_faces.is_empty():
+		lines.append("Hits %s%s" % [", ".join(_aim_faces.map(func(face: Control) -> String: return face.get_meta(&"name"))),
+			"" if aims.size() == _aim_faces.size() else " and more"])
 	return "\n".join(lines)
 
 
@@ -164,7 +227,7 @@ func _draw() -> void:
 	var compact := tall < COMPACT
 	var name_at := roundf(tall * (0.34 if compact else 0.23))
 	var tag_width := 0.0
-	if marked:
+	if _tag_shows():
 		var who := PlayerClassData.you_name()
 		tag_width = _width(who, 15) + 18.0
 		var tag := Rect2(right - tag_width + 3.0, name_at - 10.0, tag_width, 20)
@@ -184,11 +247,12 @@ func _draw() -> void:
 		var row := roundf(tall * 0.70)
 		var after := _draw_hp(left, row)
 		_draw_bar(Rect2(after, row - 3.0, right - after, 6.0))
-		_draw_extras(left + room + 6.0, right - tag_width - (2.0 if marked else 0.0), name_at)
+		_draw_extras(left + room + 6.0, _draw_aims(right - tag_width - (2.0 if tag_width > 0.0 else 0.0), name_at), name_at)
 	else:
 		_draw_bar(Rect2(left, roundf(tall * 0.40), right - left, clampf(roundf(tall * 0.15), 5.0, 10.0)))
 		var row := roundf(tall * 0.75)
-		_draw_extras(_draw_hp(left, row), right, row)
+		var after := _draw_hp(left, row)
+		_draw_extras(after, _draw_aims(right, row), row)
 
 
 func _draw_bar(bar: Rect2) -> void:

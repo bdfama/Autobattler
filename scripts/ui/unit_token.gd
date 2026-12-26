@@ -149,6 +149,8 @@ var _fade: Tween
 var _preview: VBoxContainer
 var _preview_cut: ColorRect
 var _intent: IntentTag
+var _loss: LossCut
+var _lost: int = 0
 var _title: String = ""
 var _locked: bool = false
 var _captured: bool = false
@@ -758,6 +760,32 @@ func shown_hp() -> int:
 func set_hp(hp: int, max_hp: int) -> void:
 	_shown_hp = hp
 	_hp_bar.size.x = _bar_width * clampf(float(hp) / maxf(max_hp, 1), 0.0, 1.0)
+	_place_loss(max_hp)
+
+
+## The HP this turn takes (TurnForecast): the end of the bar blinks. 0 stops it.
+func set_loss(lost: int, max_hp: int) -> void:
+	if lost <= 0 and _loss == null:
+		return
+	if _loss == null:
+		_loss = LossCut.new()
+		_hp_bar.get_parent().add_child(_loss)
+		_hp_bar.get_parent().move_child(_loss, _hp_bar.get_index() + 1)
+	_lost = lost
+	_place_loss(max_hp)
+
+
+func loss() -> int:
+	return _lost
+
+
+func _place_loss(max_hp: int) -> void:
+	if _loss == null:
+		return
+	var left := clampf(float(_shown_hp - _lost) / maxf(max_hp, 1), 0.0, 1.0) * _bar_width
+	_loss.position = _hp_bar.position + Vector2(left, 0)
+	_loss.size = Vector2(maxf(_hp_bar.size.x - left, 0.0), _hp_bar.size.y)
+	_loss.visible = _lost > 0 and _loss.size.x > 0.0
 
 
 ## An enemy that fights for you for a while wears your health bar color; off puts it back.
