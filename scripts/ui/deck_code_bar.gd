@@ -25,7 +25,7 @@ func setup(deck: Array[CardData], player_class: PlayerClassData, width: int) -> 
 	field = LineEdit.new()
 	field.name = "Code"
 	field.text = _code
-	field.placeholder_text = "Paste a deck code"
+	field.placeholder_text = "Paste a code"
 	field.tooltip_text = "The code of this deck. Paste another code here to get that deck." if _code != "" \
 		else "Paste a code here to get that deck. Your own code shows once the deck has %d cards (now %d)." % [player_class.deck_size(), deck.size()]
 	field.select_all_on_focus = true

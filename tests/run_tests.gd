@@ -184,6 +184,7 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/map_text_tests.gd").new(self).run() # map_text: no levels on the map, card names centered
 	if _mine(): await load("res://tests/player_setup_tests.gd").new(self).run()
 	if _mine(): await load("res://tests/deck_code_tests.gd").new(self).run()
+	if _mine(): await load("res://tests/deck_editor_tests.gd").new(self).run() # deck_editor
 	if _mine(): await _with_templates(func() -> void: load("res://tests/granted_card_tests.gd").new(self).run())
 	if _mine(): preload("res://tests/fight_deck_tests.gd").new(self).run()
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/turns_tests.gd").new(self).run()) # turns
@@ -1203,10 +1204,10 @@ func _test_spell_screens() -> void:
 	view.free()
 	var builder: Control = load("res://scripts/screens/deck_builder_screen.gd").new()
 	root.add_child(builder)
-	builder._set_filter("Spells")
-	builder._set_group(CardData.SpellGroup.DAMAGE)
-	builder._set_element(CardData.Element.FIRE)
-	var shown: Array = builder._views.keys().filter(func(c: CardData) -> bool: return builder._views[c].visible)
+	var editor: Control = builder.editor
+	editor.toggle_group(CardData.SpellGroup.DAMAGE)
+	editor.toggle_element(CardData.Element.FIRE)
+	var shown: Array = editor.shown_cards()
 	var fits := func(c: CardData) -> bool:
 		return c.is_castable() and c.element == CardData.Element.FIRE and ui.spell_group_of(c) == CardData.SpellGroup.DAMAGE
 	check(not shown.is_empty() and shown.all(fits), "spell sub-filters")

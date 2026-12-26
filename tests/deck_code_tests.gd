@@ -146,16 +146,16 @@ func _test_builder() -> void:
 	_save.last_class = String(players[0].id)
 	var builder: Control = load("res://scripts/screens/deck_builder_screen.gd").new()
 	t.root.add_child(builder)
-	builder._set_query("fireball")
-	var shown: Array = builder._views.keys().filter(func(c: CardData) -> bool: return builder._views[c].visible)
+	var editor: DeckEditorView = builder.editor
+	editor.set_query("fireball")
+	var shown: Array = editor.shown_cards()
 	t.check(not shown.is_empty() and shown.all(func(c: CardData) -> bool: return DeckShare.matches(c, "fireball")), "the collection shows what you search")
-	builder._set_query("")
-	t.check(builder._views.keys().all(func(c: CardData) -> bool: return not builder._views[c].visible or c.fits_class(players[0].id)),
-		"only cards this Player may use")
-	builder.paste_code(DeckCode.encode(_save.starting_deck(players[1]), players[1]))
+	editor.set_query("")
+	t.check(editor.shown_cards().all(func(c: CardData) -> bool: return c.fits_class(players[0].id)), "only cards this Player may use")
+	editor.paste_code(DeckCode.encode(_save.starting_deck(players[1]), players[1]))
 	t.check(builder.player_class == players[1] and _ids(builder.deck) == _ids(_save.starting_deck(players[1])), "a code of the other Player opens that deck")
 	var before := _ids(builder.deck)
-	builder.paste_code("nothing")
+	editor.paste_code("nothing")
 	t.check(_ids(builder.deck) == before, "a wrong code changes nothing")
 	builder.free()
 	await t.process_frame
@@ -168,13 +168,14 @@ func _test_setup() -> void:
 	t.root.add_child(screen)
 	screen.show_tab(PlayerSetupScreen.Tab.DECK)
 	await t.process_frame
-	screen._set_query("hero")
-	screen._set_query("zzzz")
-	t.check(screen._panel.find_child("Cards", true, false).get_child(0).get_child_count() == 0 and screen.shown_card == null, "nothing fits: an empty list")
-	screen.paste_code(DeckCode.encode(_save.starting_deck(players[1]), players[1]))
-	t.check(screen.notice.contains(players[1].display_name) and screen.player_class == players[0], "a deck of the other Player is refused here")
-	screen.paste_code(DeckCode.encode(_save.starting_deck(players[0]), players[0]))
-	t.check(screen.query == "" and _ids(_save.get_deck(players[0])) == _ids(_save.starting_deck(players[0])), "a whole deck is saved at once")
+	var editor: DeckEditorView = screen.editor
+	editor.set_query("hero")
+	editor.set_query("zzzz")
+	t.check(editor.shown_cards().is_empty() and (editor.find_child("Empty", true, false) as Control).visible, "nothing fits: an empty list")
+	editor.paste_code(DeckCode.encode(_save.starting_deck(players[1]), players[1]))
+	t.check(editor.notice.contains(players[1].display_name) and screen.player_class == players[0], "a deck of the other Player is refused here")
+	editor.paste_code(DeckCode.encode(_save.starting_deck(players[0]), players[0]))
+	t.check(editor.query == "" and _ids(_save.get_deck(players[0])) == _ids(_save.starting_deck(players[0])), "a whole deck is saved at once")
 	screen.free()
 
 

@@ -60,13 +60,16 @@ func _test_deck_tab(save: Node, warrior: PlayerClassData) -> void:
 	screen.show_tab(1)
 	var words: Array = []
 	for i in 4:
-		words.append((screen.find_child("Filter_%d" % i, true, false) as Button).text)
-	t.check(words == ["In deck 13", "Hero 1/1", "Item 1/1", "Cards 11"], "the counts apart: %s" % [words])
+		words.append((screen.find_child("Kind_%d" % i, true, false) as Button).text)
+	t.check(words == ["All", "Hero 1/1", "Item 1/1", "Cards 11"], "the counts apart: %s" % [words])
+	t.check((screen.find_child("DeckCount", true, false) as Label).text == "Deck 13/13", "and the whole deck")
 	var own: CardData = warrior.own_cards[0]
-	screen.shown_card = own
-	screen.refresh()
-	t.check(screen.find_child("OwnNote", true, false) != null and screen.find_child("Minus", true, false) == null,
-		"own cards can't be removed")
+	var tile := screen.find_child("Card_%s" % own.id, true, false)
+	var row := screen.find_child("Own_%s" % own.id, true, false) as Button
+	t.check(row != null and (tile.get_node("Own") as Control).visible and not (tile.get_node("Minus") as Control).visible,
+		"own cards are marked and have no minus")
+	row.pressed.emit()
+	t.check(screen.deck.size() == 13 and screen.deck.has(own), "own cards can't be removed")
 	save.last_class = before
 	await _close(screen)
 

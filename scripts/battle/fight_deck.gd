@@ -147,7 +147,7 @@ func give_back(card: CardInstance) -> void:
 func put_away(card: CardInstance) -> void:
 	if card.data.moves.any(func(m: HeroMoveData) -> bool: return m.is_ultimate()):
 		return # Once per fight.
-	if loose.has(card) or (card.data.once_per_run and (_sim() == null or _sim().wisp_cards.is_gone(card))):
+	if loose.has(card):
 		return
 	if card.data.once_per_battle:
 		return # Gone until the next fight.
