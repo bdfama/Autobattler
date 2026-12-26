@@ -137,7 +137,8 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 			if order >= 1.0 and not sim.finished: BattleBot.play_skills(sim, deck)
 			after_play(sim, deck, seen)
 			while not sim.finished and in_turn < 60:
-				var next: CardInstance = guard_card(sim, deck, deck.energy)
+				var guard := guard_card(sim, deck, deck.energy)
+				var next: CardInstance = guard
 				var forced := false # BUILD=burn chose it, whatever it does to the combo.
 				if next == null and plan != null:
 					next = plan.burn_card(sim, deck)
@@ -146,8 +147,8 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 				var smart := next == null or order >= 1.0 or dice.randf() < order
 				# A good player leaves a card that breaks the combo badly, unless the next draw would not fit.
 				var crowded: bool = deck.held() + deck.hand_size > deck.hand_limit
-				if smart and not forced and not crowded and next != null and guard_card(sim, deck, deck.energy) != next and BattleBot.worth(sim, next.data.combo_type, sim.outlook(next)) < -0.35: next = null
-				if not smart and guard_card(sim, deck, deck.energy) != next:
+				if smart and not forced and not crowded and next != null and guard != next and BattleBot.worth(sim, next.data.combo_type, sim.outlook(next)) < -0.35: next = null
+				if not smart and guard != next:
 					next = null
 					for c in hand:
 						if c.data.is_castable() and deck.cost_of(c) <= deck.energy and deck.refusal(c) == "":
@@ -156,7 +157,7 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 				if next == null or deck.cost_of(next) > deck.energy or not deck.pay(next): break
 				var before := {}
 				for u in sim.living(1): before[u] = u.hp
-				sim.play_spell(next); played += 1; in_turn += 1
+				sim.play_spell(next, guard_focus(sim, next, guard)); played += 1; in_turn += 1
 				var bite := 0.0 # the biggest part of an enemy's bar that this card took
 				for u in before: bite = maxf(bite, float(before[u] - maxi(u.hp, 0)) / u.max_hp)
 				var boss: BattleUnit = null # The enemy with the longest bar.
@@ -265,16 +266,28 @@ func after_play(sim, deck: FightDeck, seen: Array) -> void:
 	var ev: Array = sim.take_events()
 	seen.append_array(ev)
 	handle(sim, deck, ev)
-## GUARD=1: a player who looks at who goes for You: Shield or Block that lowers it goes first once 10% of your HP is at stake.
+## GUARD=1: a player who looks at who goes for You: what stops it goes first once 10% of your HP is at stake.
 func guard_card(sim, deck: FightDeck, energy: int) -> CardInstance:
 	if OS.get_environment("GUARD") != "1": return null
 	var coming := EnemyPlans.on_you(EnemyPlans.all(sim), sim)
 	if coming["loss"] < sim.commander.max_hp * 0.1: return null
 	for c in typed_hand(deck.hand):
 		if not c.data.is_castable() or deck.cost_of(c) > energy or deck.refusal(c) != "": continue
-		for e in c.data.effects:
-			if e is ShieldEffect and e.covers_player() and coming["attacks"] > coming["shield"] or e is BlockEffect and e.covers_player() and coming["skills"] > 0: return c
+		if c.data.effects.any(func(e): return guards(sim, c.data, e, coming)): return c
 	return null
+## Whether this effect lowers what is `coming` for You: Shield or Block on You, or enemies that hit less.
+func guards(sim, data: CardData, e: Effect, coming: Dictionary) -> bool:
+	var attacked: bool = coming["attacks"] > coming["shield"]
+	if e is ShieldEffect or e is BlockEffect:
+		var on_you: bool = e.target in [Effect.Target.YOU, Effect.Target.SELF] or DavidTarget.takes(data) and DavidTarget.is_one_ally(e)
+		return on_you and (attacked if e is ShieldEffect else coming["skills"] > 0)
+	if not attacked or not e is ApplyStatusEffect or not e.target in Effect.ENEMY_TARGETS: return false
+	if not e.status in [BattleUnit.Status.WEAK, BattleUnit.Status.BLIND, BattleUnit.Status.STUN]: return false
+	return sim.living(BattleSim.Team.ENEMY).any(func(u): return u.get_status(e.status) == 0)
+## Whom `card` is played on: You when it was chosen to guard You.
+func guard_focus(sim, card: CardInstance, guard: CardInstance) -> BattleUnit:
+	if card == guard and DavidTarget.takes(card.data): return sim.commander
+	return BattleBot.pick_focus(sim, card)
 ## HITS=1: what one attack and one skill of an enemy take of the bar they hit (before Block), per act and kind of fight.
 func note_hits(sim, enc, events: Array) -> void:
 	note_danger(sim, enc, events)
