@@ -758,7 +758,7 @@ func _play() -> void:
 
 ## Above Start run; a gold rim until the tutorial was finished or skipped.
 func _add_tutorial_button() -> void:
-	var button := UiKit.button("Tutorial", _play_tutorial, 190)
+	var button := UiKit.button("Tutorial", TutorialGuide.begin, 190)
 	button.name = "Tutorial"
 	button.focus_mode = Control.FOCUS_NONE
 	button.position = Vector2(1040, 546)
@@ -771,14 +771,6 @@ func _add_tutorial_button() -> void:
 		rim.position = Vector2(-4, -4)
 		rim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		button.add_child(rim)
-
-
-## Like Start run, but with the tutorial's deck: the chosen one does not matter and is not saved.
-func _play_tutorial() -> void:
-	SaveManager.last_played = String(player_class.id)
-	SaveManager.set_last_class(player_class)
-	RunState.start_tutorial()
-	EventBus.go_to("map")
 
 
 # --- Small parts ---

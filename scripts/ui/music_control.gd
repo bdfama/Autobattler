@@ -17,6 +17,11 @@ func _init() -> void:
 	column.add_child(sound)
 
 
+## One more row under the volumes, for the screen that owns the panel.
+func add_row(row: Control) -> void:
+	get_child(0).add_child(row)
+
+
 func _sound_button() -> Button:
 	var button := UiKit.button("", func() -> void: Sfx.set_enabled(not SaveManager.sfx_on), 130)
 	button.name = "SoundToggle"
