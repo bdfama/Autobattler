@@ -10,7 +10,7 @@
 script = ExtResource("1_slot")
 unit = ExtResource("3_bog_witch")
 level = 3
-cell = Vector2i(3, 2)
+cell = Vector2i(3, 1)
 
 [sub_resource type="Resource" id="Resource_1"]
 script = ExtResource("1_slot")
