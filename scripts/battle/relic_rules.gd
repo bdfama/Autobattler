@@ -69,6 +69,8 @@ static func create(relics: Array[RelicData], stacks: Dictionary, rng: RandomNumb
 
 
 var elements := ElementRelics.new()
+## Fight state of BuildRelics.
+var build_state: Dictionary = {}
 ## Relics The Rulebreaker's Dice picked for this fight.
 var rolled: Array[RelicData] = []
 ## A leech heals right now (RelicPoints.heal).
@@ -452,6 +454,7 @@ func _sum(total: Dictionary, stat: String, amount: float) -> void:
 
 
 func _special_stats(sim: BattleSim, unit: BattleUnit, total: Dictionary, opening: bool, opening_speed: float) -> void:
+	BuildRelics.stats(self, unit, total)
 	if has(&"singularity") and not opening:
 		_sum(total, "block", 1.0 if opening_speed > 0.0 else 0.0)
 		_sum(total, "mregen", opening_speed * val(&"singularity", "convert"))
@@ -494,6 +497,7 @@ func on_start(sim: BattleSim) -> void:
 	_started = true
 	opening_end = sim.ticks(BattleSim.OPENING_TURNS)
 	refresh(sim)
+	BuildRelics.on_start(sim, self)
 	var team := _heroes(sim)
 	for relic in rolled:
 		sim.report_relic(relic)
@@ -1107,6 +1111,7 @@ func on_cast(sim: BattleSim, unit: BattleUnit, skill: Dictionary, foes: Array[Ba
 		return
 	elements.on_skill(sim, self, unit, skill)
 	NeutralRelics.on_cast(sim, self, unit)
+	BuildRelics.on_cast(sim, self, unit)
 	if sim.finished:
 		return
 	var element: int = (skill["unit"] as UnitData).element

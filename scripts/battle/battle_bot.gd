@@ -94,11 +94,12 @@ static func brew_slot(sim: BattleSim, deck: FightDeck = null) -> void:
 	if not (fresh or sim.recipes.is_waiting()):
 		return
 	if fresh:
-		var key := RecipeData.key_of(sim.recipes.elements())
+		var held := sim.recipes.elements()
 		for recipe in sim.recipes.list():
-			if recipe.key() == key:
+			if recipe.fits(held):
 				for i in RecipeRules.SIZE:
-					sim.recipes.move(sim.recipes.elements().find(recipe.order[i], i), i)
+					var from := sim.recipes.elements().find(recipe.order[i], i)
+					sim.recipes.move(from if from >= 0 else sim.recipes.elements().find(RecipeData.ANY, i), i)
 				break
 	var entries := sim.recipes.carried()
 	if not sim.recipes.brew() or deck == null:
@@ -191,7 +192,7 @@ static func pick_slot(sim: BattleSim, cards: Array[CardInstance]) -> CardInstanc
 		if not (card.data.is_castable() or curse) or sim.slot_refusal(card) != "":
 			continue
 		var elements := sim.recipes.elements()
-		elements.append(int(card.data.element))
+		elements.append(sim.recipes.element_of(card))
 		var right := -1
 		for recipe in sim.recipes.list():
 			if recipe.missing(elements) != null and not sim.recipes.eaten.has(recipe.id):

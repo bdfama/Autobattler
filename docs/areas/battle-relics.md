@@ -30,3 +30,6 @@
 - `use_gold(recipe_gold, per_right)` (PlayerClassData) pays whole recipes; `CardData.gold_in_recipe` pays in the slot when the brew is a recipe, in any order, `gold_on_kill` for kills by the card's own effects (not zones or DoT).
 - Event `gold` {unit, at, amount, kind: kill / attacks / recipe / card}; `gold_earned()`, `gold_rows()`, `unlock_facts()["gold"]`. The run does not add it to its gold here.
 - Strong relics (Epic and Legendary, shop and bosses; `tests/start_relic_tests.gd`): the element ones act on every card from your hand in `ElementRelics.before_card` / `after_card` (hero SKILLs don't count); `TeamMult.wild` / `detonate_keeps` (Wild Deck's price is points in `RelicPoints`) carry Wild Deck and Endless Fuse, Weightless Deck is a negative `extra_cost`.
+- Relics for builds that miss something (`BuildRelics`, static, state in `RelicRules.build_state`): Shield made while a turn ends waits until
+  the old Shield is gone; Cold Iron's Slow counts one turn more because statuses count down at the turn end. Thin Ice and Grave Dust are in
+  `RelicPoints.hit`. Blank Page: `RecipeRules.elements()` gives `RecipeData.ANY` for `strike`; `recipe_of()` picks the recipe (a known one first).

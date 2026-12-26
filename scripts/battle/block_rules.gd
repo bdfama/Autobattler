@@ -44,6 +44,7 @@ static func use_block(sim: BattleSim, target: BattleUnit) -> bool:
 			holder.block -= 1
 			stop_skill(sim, target)
 			sim._emit("block", {"target": holder.id, "amount": -1, "block": holder.block})
+			BuildRelics.on_blocked(sim, target)
 			return true
 	if target.block <= 0:
 		return false
@@ -51,6 +52,7 @@ static func use_block(sim: BattleSim, target: BattleUnit) -> bool:
 	stop_skill(sim, target)
 	if sim.hero_rules != null:
 		sim.hero_rules.on_blocked(sim, sim._caster, target)
+	BuildRelics.on_blocked(sim, target)
 	return true
 
 

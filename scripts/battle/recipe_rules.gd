@@ -84,11 +84,20 @@ func next_eaten() -> StringName:
 	return &""
 
 
+## The elements of the slot; RecipeData.ANY for a card that counts as any (element_of).
 func elements() -> Array[int]:
 	var result: Array[int] = []
 	for entry in slot:
-		result.append(entry["element"])
+		result.append(element_of(entry["card"]) if entry["card"] != null else int(entry["element"]))
 	return result
+
+
+## What `card` counts as in the slot: with Blank Page a Strike is any element.
+func element_of(card: CardInstance) -> int:
+	var relics := _sim().relic_rules
+	if card.data.id == &"strike" and relics != null and relics.has(&"blank_page"):
+		return RecipeData.ANY
+	return int(card.data.element)
 
 
 ## Four cards, not sealed yet.
@@ -370,18 +379,35 @@ func _add(display_name: String, element: int, worth: int, art: Texture2D, card: 
 	_slotted_turn = _sim().turn
 
 
+## The recipe a full slot of these elements makes; null = none. A Strike that counts as any element
+## can fit more than one: a recipe you know goes first, then the most cards in the right place.
+func recipe_of(found: Array[int]) -> RecipeData:
+	var best: RecipeData = null
+	var best_score := -1
+	for candidate in _list:
+		if not candidate.fits(found) or eaten.has(candidate.id):
+			continue
+		var score := candidate.right_count(found) + (SIZE + 1 if known.has(candidate.id) else 0)
+		if score > best_score:
+			best = candidate
+			best_score = score
+	return best
+
+
 func _make_plan() -> Dictionary:
 	var sim := _sim()
 	var found := elements()
 	var worth := 0
 	for entry in slot:
 		worth += entry["worth"]
-	var recipe: RecipeData = null
-	for candidate in _list:
-		if candidate.key() == RecipeData.key_of(found) and not eaten.has(candidate.id):
-			recipe = candidate
-			break
-	var plan := {"recipe": recipe, "elements": found, "worth": worth, "right": 0, "order": 1.0, "mult": sim.mult.value(),
+	var recipe := recipe_of(found)
+	var real: Array[int] = []
+	if recipe != null:
+		real.assign(recipe.filled(found))
+	else:
+		for entry in slot:
+			real.append(entry["element"])
+	var plan := {"recipe": recipe, "elements": real, "worth": worth, "right": 0, "order": 1.0, "mult": sim.mult.value(),
 		"wheel": PackedFloat32Array(), "part": -1, "factor": 1.0, "burned": burned(),
 		"respun": false, "perfect": false, "base": roundi(worth * sim.rules.recipe_miss_share)}
 	if recipe != null:

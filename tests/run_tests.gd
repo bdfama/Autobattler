@@ -154,6 +154,7 @@ func _initialize() -> void:
 	if _mine(): load("res://tests/flat_number_tests.gd").new(self).run() # flatnumbers
 	if _mine(): load("res://tests/legendary_item_tests.gd").new(self).run() # legendary items
 	if _mine(): load("res://tests/start_relic_tests.gd").new(self).run() # start relics
+	if _mine(): await _with_templates(func() -> void: await load("res://tests/build_relic_tests.gd").new(self).run()) # build_relics
 	if _mine(): load("res://tests/relic_flat_tests.gd").new(self).run() # relicflat
 	if _mine(): load("res://tests/david_tests.gd").new(self).run() # david: prices, fast win gold, one hero, ready decks
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/fusion_tests.gd").new(self).run())
@@ -2927,8 +2928,11 @@ func _test_rule_relics() -> void:
 			&"halo_bridge", &"hellmouth", &"path_of_light", &"restless_dead", &"storm_engine", &"verdant_crown", &"eclipse_battery",
 			&"endless_fuse", &"falling_halo", &"phoenix_feather", &"storm_conductor", &"tidal_pearl", &"weightless_deck",
 			&"cross_wire_module", &"two_hearts",
-			&"necrotic_compost"], "%s changes a fight" % relic.id)
-	check(count == 111, "the set has 111 relics")
+			&"necrotic_compost",
+			# Need cards, SKILLs, Rage or a recipe: build_relic_tests.
+			&"blank_page", &"cooling_valve", &"deep_roots", &"empty_chair", &"rain_gauge", &"red_ledger", &"static_cloak",
+			&"thin_ice", &"third_eye"], "%s changes a fight" % relic.id)
+	check(count == 125, "the set has 125 relics")
 
 
 ## The relics for the SKILLs of merged heroes, on their own: the mixed teams above don't always show them.

@@ -8,7 +8,7 @@ extends RefCounted
 ## endless_fuse, wild_deck and weightless work in TeamMult and BattleSim.
 
 ## Rules that need the burning ground or the taunt of HeroMoves.
-const WITH_MOVES: Array[StringName] = [&"scorched", &"challenger"]
+const WITH_MOVES: Array[StringName] = [&"scorched", &"challenger", &"spirit_bell"]
 
 ## Challenger's Mark: the hero all enemies attack. Stays until you choose another.
 var marked: BattleUnit = null

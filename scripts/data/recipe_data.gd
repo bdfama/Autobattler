@@ -5,6 +5,9 @@ extends Resource
 ## the right place, counted from the first until the first wrong one, adds +1 to its Mult.
 ## A field at its default does nothing (RecipeRules reads them).
 
+## An element of a slot that counts as any element (relic Blank Page).
+const ANY := -1
+
 @export var id: StringName
 @export var display_name: String = "New Recipe"
 ## The Player whose book it is in (PlayerClassData.id).
@@ -56,10 +59,31 @@ func key() -> Array:
 	return key_of(order)
 
 
+## The slot with every ANY as an element this recipe needs: the one of its own place when it is
+## free, else the first one left. ANY stays when nothing is left.
+func filled(elements: Array) -> Array:
+	var left := key()
+	for element: int in elements:
+		if element != ANY:
+			left.erase(element)
+	var result := elements.duplicate()
+	for i in result.size():
+		if int(result[i]) == ANY and not left.is_empty():
+			result[i] = order[i] if i < order.size() and left.has(order[i]) else left[0]
+			left.erase(result[i])
+	return result
+
+
+## A full slot that makes this recipe, in any order.
+func fits(elements: Array) -> bool:
+	return elements.size() == order.size() and missing(elements) != null
+
+
 ## How many cards are right, counted from the first until the first wrong one.
 func right_count(elements: Array) -> int:
 	var count := 0
-	while count < mini(elements.size(), order.size()) and int(elements[count]) == order[count]:
+	var full := filled(elements)
+	while count < mini(full.size(), order.size()) and int(full[count]) == order[count]:
 		count += 1
 	return count
 
@@ -69,12 +93,13 @@ func right_count(elements: Array) -> int:
 func matches(elements: Array) -> Array[int]:
 	var right := right_count(elements)
 	var left: Array = order.slice(right)
+	var full := filled(elements)
 	var result: Array[int] = []
 	for i in elements.size():
 		if i < right:
 			result.append(2)
 			continue
-		var at := left.find(int(elements[i]))
+		var at := left.find(int(full[i]))
 		result.append(1 if at >= 0 else 0)
 		if at >= 0:
 			left.remove_at(at)
@@ -84,7 +109,7 @@ func matches(elements: Array) -> Array[int]:
 ## The elements still missing after these, sorted; null when they don't fit this recipe.
 func missing(elements: Array) -> Variant:
 	var left := key()
-	for element: int in elements:
+	for element: int in filled(elements):
 		if not left.has(element):
 			return null
 		left.erase(element)

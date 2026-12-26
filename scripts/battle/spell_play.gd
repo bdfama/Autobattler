@@ -68,6 +68,7 @@ static func play_spell(sim: BattleSim, card: CardInstance, focus: BattleUnit = n
 	CardOrder._end_detonate(sim)
 	sim._relic_hook(func(effect: RelicEffect) -> bool: return effect.on_card_played(sim))
 	sim.counts.cards_this_turn += 1
+	BuildRelics.on_card(sim)
 	if sim.hero_rules != null and from_hand and not sim.finished:
 		sim.hero_rules.on_card(sim, card)
 	sim.surges.check()
