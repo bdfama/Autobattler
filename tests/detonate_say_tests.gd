@@ -1,6 +1,6 @@
 extends RefCounted
 ## HaloWisp on a Detonate (scripts/ui/fx/detonate_say_fx.gd, scripts/ui/detonate_facts.gd): the facts
-## from the events, full three times then short, never beside PERFECT or a cheer, every line fits.
+## from the events, full until shown three times then short, every line fits.
 ## UI scripts need the autoloads, so they are loaded, not named by class.
 
 var t ## The test run.
@@ -45,7 +45,6 @@ func _test_facts() -> void:
 	mult = facts.mult_of(kept[facts.end_of(kept, 0)], 4.0)
 	t.check(mult["mult"] == 4.0 and not mult["over"], "Endless Fuse keeps it")
 	t.check(facts.end_of(_blow(2.0).slice(0, 4), 0) == -1, "no Detonate, no end")
-	t.check(facts.others_speak([{"type": "perfect"}] as Array[Dictionary]), "PERFECT comes with them")
 
 
 func _facts(damage: int, mult: float = 3.0, over: bool = true) -> Dictionary:
@@ -56,7 +55,10 @@ func _test_when() -> void:
 	say.reset()
 	var last := ""
 	for i in 3:
+		t.check(say.choose(7, 1, _facts(100), 2.0).get("full", false), "full while it was not shown (%d)" % i)
+	for i in 3:
 		var said: Dictionary = say.choose(7, 1, _facts(100 - i), 2.0)
+		say.told(said.get("full", false))
 		t.check(said.get("full", false) and said["line"] != last, "the first three are full (%d)" % i)
 		t.check(said["line"].ends_with(lines.OVER), "and tell that it starts over: %s" % said["line"])
 		last = said["line"]
@@ -65,14 +67,12 @@ func _test_when() -> void:
 	t.check(not best.get("full", true), "short for a new best")
 	t.check(not say.choose(7, 2, _facts(1), 2.0).get("full", true), "short for the first of a fight")
 	t.check(say.choose(7, 2, _facts(0), 2.0).is_empty(), "nothing when all was blocked")
-	var quiet := _facts(500)
-	quiet["quiet"] = true
-	t.check(say.choose(7, 3, quiet, 2.0).is_empty(), "nothing beside another line")
-	t.check(say.choose(7, 3, _facts(400), 2.0).is_empty(), "but it counts for the best")
 	var empty: Dictionary = say.choose(8, 4, _facts(10, 1.0, false), 2.0)
 	t.check(empty["full"] and lines.EMPTY.has(empty["line"]), "x1 gets a teasing line: %s" % empty.get("line"))
+	say.told(true)
 	for i in 2:
 		var kept: Dictionary = say.choose(8, 4, _facts(20, 3.0, false), 2.0)
+		say.told(true)
 		t.check(kept["full"] and not kept["line"].contains("starts over"), "Endless Fuse never starts over")
 	t.check(not say.choose(8, 5, _facts(20), 2.0).get("full", true), "the x1 line was one of the three")
 
@@ -122,39 +122,39 @@ func _test_screen() -> void:
 	t.check(facts.end_of(events, 0) > 0, "a real Detonate card ends the Mult")
 	play._apply_events(events.duplicate(), false)
 	t.check(_of(screen).is_empty(), "none in a skipped fight")
+	var stage: Node = screen.find_child("WispStage", false, false)
+	stage.set_process(false)
+	screen._brew_events = true
 	for i in events.size():
 		say.hear(screen, events, i)
+	t.check(not finish.wisp_speaks(), "nothing in a recipe")
+	screen._brew_events = false
+	for i in events.size():
+		say.hear(screen, events, i)
+	screen._fx_hold = false # The spell of the skipped batch above is still in the air.
+	screen._number_left = 0.0
+	for child in screen._fx.get_children():
+		child.free()
+	stage.advance(0.05)
 	var shown := _of(screen)
 	t.check(shown.size() == 1 and shown[0].full, "HaloWisp tells what it did")
 	if shown.size() == 1:
 		t.check(shown[0].line.contains("x3.0") or shown[0].line.contains("x6.0"), "with its Mult: %s" % shown[0].line)
 		t.check(shown[0].mouse_filter == Control.MOUSE_FILTER_IGNORE, "the mouse goes through")
 	t.check(finish.wisp_speaks(), "the Victory screen waits for him")
-	play.show_cheer()
-	if shown.size() == 1:
-		shown[0].advance(0.05)
-		t.check(shown[0].is_queued_for_deletion(), "a later cheer frees him")
-	await t.process_frame
-	var again: Array[Dictionary] = events.duplicate(true)
-	for i in again.size():
-		say.hear(screen, again, i)
-	t.check(_of(screen).is_empty(), "nothing beside a cheer")
-	screen._brew_events = true
-	say.reset()
-	for i in events.size():
-		say.hear(screen, events, i)
-	t.check(_of(screen).is_empty(), "nothing in a recipe")
-	screen._brew_events = false
-	_test_hero_skill(screen)
 	screen.free()
 	run.deck.clear()
+	await _test_hero_skill()
 
 
 ## A hero skill ends the Mult when it is played and hits when it is cast, in a later batch.
-func _test_hero_skill(screen: Control) -> void:
+func _test_hero_skill() -> void:
 	say.reset()
-	for old in _of(screen) + screen.find_children("CheerFx*", "", false, false):
-		old.free()
+	var screen: Control = await t._battle_screen(0, {}) # A new fight has its own one appearance.
+	screen._start_fight()
+	screen.set_process(false)
+	var stage: Node = screen.find_child("WispStage", false, false)
+	stage.set_process(false)
 	var foe: String = screen.sim.living(BattleSim.Team.ENEMY)[0].id
 	var played: Array[Dictionary] = [{"type": "skill_queued", "unit": "ally"},
 		{"type": "mult", "value": 1.0, "gain": -1.5, "id": &"detonate"}]
@@ -165,9 +165,12 @@ func _test_hero_skill(screen: Control) -> void:
 		{"type": "damage", "target": foe, "amount": 60}, {"type": "attack", "unit": "other"},
 		{"type": "damage", "target": foe, "amount": 9}]
 	say.hear(screen, cast, 0)
+	stage.advance(0.05)
 	var shown := _of(screen)
 	t.check(shown.size() == 1 and shown[0].line.contains("60") and shown[0].line.contains("x2.5"),
 		"the cast of a hero skill is told, without what came after")
+	screen.free()
+	t._fresh_run().deck.clear()
 
 
 func _of(screen: Control) -> Array[Node]:

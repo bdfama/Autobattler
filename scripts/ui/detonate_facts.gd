@@ -48,11 +48,6 @@ static func skill_end(events: Array[Dictionary], from: int) -> int:
 	return events.size()
 
 
-## PERFECT or a cheer comes with these events: he keeps quiet.
-static func others_speak(events: Array[Dictionary]) -> bool:
-	return events.any(func(e: Dictionary) -> bool: return e["type"] in ["perfect", "big_play"])
-
-
 ## What the card counts, "" for a card that counts nothing to name.
 static func what_of(card: CardData) -> String:
 	if card != null:

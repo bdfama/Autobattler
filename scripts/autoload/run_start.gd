@@ -34,6 +34,7 @@ static func start_run(run: Node, p_class: PlayerClassData, p_seed: int = 0, p_de
 	run.shop_locked = false
 	run.shop_kept = {}
 	run.pack_state = PackRules.new()
+	run.starter_levels = StarterLevels.new()
 	run.quota = RarityQuota.new()
 	run.quota.begun = true
 	run.board.clear()
@@ -120,6 +121,7 @@ static func _join_deck(run: Node) -> void:
 	if run.player_class.hero_limit > 0 and run.places_heroes():
 		for data: CardData in run.reserve.filter(run._is_hero):
 			run.acquire(data, true)
+			run.starter_levels.note(data) # After, so joining takes no shop level.
 	else:
 		run._queue_pick(&"deck_hero", &"start")
 	if run.player_class.item_limit > 0:
