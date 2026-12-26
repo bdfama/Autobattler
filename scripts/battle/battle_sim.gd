@@ -140,6 +140,7 @@ var biggest_hit: int = 0
 var cards_played: int = 0
 
 var _events: Array[Dictionary] = []
+var recorder := Callable() ## Gets every batch of events once (FightLog).
 ## The player's gear holder; null = no You rules (no own attacks).
 var _you: CardInstance = null
 var _you_fights: bool = false
@@ -1238,6 +1239,7 @@ func _emit(type: String, data: Dictionary) -> void:
 func _take_events() -> Array[Dictionary]:
 	var out := _events
 	_events = []
+	if recorder.is_valid() and not out.is_empty(): recorder.call(out)
 	return out
 
 

@@ -186,7 +186,8 @@ static func _drawn_away(sim: BattleSim, unit: BattleUnit) -> bool:
 		or (sim.totem_rules != null and sim.totem_rules.nearest_taunt(sim, unit) != null)
 
 
-## The hero next to a walker or flyer that it has as target (first choice) or that has it as target.
+## The hero next to a walker or flyer that it has as target (first choice) or that has it as target, or picks it
+## when the turn runs: so an enemy that is about to be held is never announced as going for You.
 func _melee_hero(unit: BattleUnit) -> BattleUnit:
 	var sim: BattleSim = _sim.get_ref()
 	if unit.team != BattleSim.Team.ENEMY or not unit.is_alive() or unit.flags.has("wake") \
@@ -198,7 +199,7 @@ func _melee_hero(unit: BattleUnit) -> BattleUnit:
 			continue
 		if hero == unit.target:
 			return hero
-		if hero.target == unit and found == null:
+		if found == null and MoveRules.next_target(sim, hero) == unit:
 			found = hero
 	return found
 

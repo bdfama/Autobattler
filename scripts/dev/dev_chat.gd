@@ -117,5 +117,6 @@ func _context() -> Dictionary:
 	return {
 		"screen": EventBus.current_screen,
 		"run": RunState.summary(),
+		"last_fight": FightLog.last_fight(),
 		"game_version": ProjectSettings.get_setting("application/config/version", "dev"),
 	}

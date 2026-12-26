@@ -351,7 +351,7 @@ func _test_held_in_melee() -> void:
 		heroes[0].target = null
 		heroes[1].target = null
 		foe.target = null
-		t.check(sim.marks.goes_for_you(foe), "next to heroes that ignore it, it goes for You")
+		t.check(sim.marks.held_by(foe) == heroes[0], "a hero next to it that is about to pick it holds it already")
 		heroes[0].target = foe
 		t.check(not sim.marks.goes_for_you(foe) and sim.marks.held_by(foe) == heroes[0], "a hero in melee holds it (flies %s)" % case[0])
 		for hero in heroes:
