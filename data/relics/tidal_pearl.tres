@@ -20,6 +20,5 @@ id = &"tidal_pearl"
 display_name = "Tidal Pearl"
 art = ExtResource("art")
 rarity = 4
-start_choice = true
 element = 1
 effects = Array[ExtResource("1")]([SubResource("rule")])

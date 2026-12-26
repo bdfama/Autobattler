@@ -38,6 +38,7 @@ func run() -> void:
 	await _test_lock()
 	await _test_pack_kinds()
 	await _test_deed_news()
+	await _test_eternal_news()
 	await _test_boss()
 	await _test_curses()
 	bus.screen_requested.disconnect(listen)
@@ -456,6 +457,26 @@ func _test_deed_news() -> void:
 			"shop ui: a deed card is announced, other news stays")
 	await _close(screen)
 	state.new_unlocks.clear()
+
+
+## Eternal has no rewards screen: the shop names what the boss's world and its fight unlocked.
+func _test_eternal_news() -> void:
+	_start()
+	state.act = db.rules.worlds_per_run + 1
+	state.pending_next_act = true
+	var cards: Array = db.library.cards.values()
+	state.world_unlocks.assign([cards[0]])
+	state.new_unlocks.assign([cards[1].id])
+	var screen := await _open(SHOP)
+	var line := screen.find_child("Unlocks", true, false) as Label
+	t.check(line != null and cards[0].display_name in line.text and cards[1].display_name in line.text,
+			"shop ui: Eternal unlocks in the shop")
+	t.check((screen.find_child("Lock", true, false) as Button).tooltip_text.contains("next boss"), "shop ui: next shop after the boss")
+	screen._build()
+	t.check(screen.find_child("Unlocks", true, false) != null, "shop ui: the line stays after a rebuild")
+	await _close(screen)
+	state.world_unlocks.clear()
+	state.pending_next_act = false
 
 
 ## The most on screen at once: a world's last boss of the Mage with 3 curses, and an elite with a fallen hero.

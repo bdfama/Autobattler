@@ -25,6 +25,5 @@ id = &"storm_conductor"
 display_name = "Storm Conductor"
 art = ExtResource("art")
 rarity = 4
-start_choice = true
 element = 6
 effects = Array[ExtResource("1")]([SubResource("rule"), SubResource("more")])

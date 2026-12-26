@@ -37,7 +37,7 @@ func _ready() -> void:
 	ScreenBackdrop.add_to(self)
 	_free.assign(RunState.open_rewards())
 	_note_free()
-	_take_deeds()
+	_deeds = UnlockNews.take_deeds()
 	var fought := RunState.current_node >= 0 and RunState.map[RunState.current_node].is_battle()
 	_chest_waits = fought and RunState.map[RunState.current_node].type == MapNode.Type.BOSS \
 			and not RunState.boss_chest.is_empty()
@@ -288,15 +288,6 @@ func _claimed() -> void:
 	LevelUpPicker.open_if_pending(self, _build)
 
 
-## Moves the cards unlocked by a deed from the run's news to this screen; other ids stay.
-func _take_deeds() -> void:
-	for id: StringName in RunState.new_unlocks.duplicate():
-		var card: CardData = CardDB.library.cards.get(id)
-		if card != null:
-			_deeds.append(card)
-			RunState.new_unlocks.erase(id)
-
-
 # ---------------------------------------------------------------- after the fight
 
 ## The fight's class (a boss: the chest, click to open it), the world that is cleared, what it
@@ -330,12 +321,7 @@ func _add_after_fight(column: VBoxContainer) -> void:
 		line.add_child(slot)
 	var won := _unlocked()
 	if not won.is_empty():
-		var names := PackedStringArray(won.slice(0, 3).map(func(c: CardData) -> String: return c.display_name))
-		var more := won.size() - names.size()
-		var unlocks := _line_label("Unlocked for your deck: %s%s" % [", ".join(names), " and %d more" % more if more > 0 else ""],
-				UiKit.COIN_COLOR)
-		unlocks.name = "Unlocks"
-		line.add_child(unlocks)
+		line.add_child(UnlockNews.line(won))
 	if line.get_child_count() == 0:
 		line.free()
 		return
