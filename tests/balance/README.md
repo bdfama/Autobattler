@@ -18,6 +18,9 @@
   and without one cast; margin change per energy, by `spell_group` and rarity (~2 min for all). Aim per rarity C/R/E/L = 1/1.2/1.3/1.5
   times the group's base (about damage and debuff 0.019, buff 0.024, healing 0.052). AoE elemental damage also sets marks for
   reactions, so it stays high however small the amount.
+- `FULL=1 MAXACT=14 BUILD=<style> SET=class=0.2/0.2/0.88,class_attack=0.1/0.1/0.95`: how far a build gets in Eternal with full level heroes: weak enemies in
+  worlds 1 and 2 bring every run there, then all heroes go to their highest level; prints `ETERNAL <fight it fell in>`. 2026-12-26, no passives yet, 48 runs per
+  style (seeds from 8000), median fight: water 6; burn, earth, light, heroes, gold, merge 5; dark, lightning, duo, mixed, spells 3; fire 2. 46% get past fight 3, 6% past 10, best 17.
 - `PLAIN=1 ... runs.sh` plays every fight on the full board without floor spots. 2026-12-22 (100 runs per build), plain -> with
   shapes, debuff spots and earned buff spots: mage 70 -> 75%, warrior 48 -> 58% with heroes; alone mage 28 -> 28%, warrior 25 -> 25%.
   Runs with heroes were already above the 40% target before the spots.
