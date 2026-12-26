@@ -66,12 +66,12 @@ func _stock_hero(run: Node, heroes: Array) -> int:
 	if not run.can_acquire(hero):
 		return 0
 	if not heroes.has(hero):
-		if heroes.size() < run.rules.shop_heroes - run._shop_fallen().size() or heroes.is_empty():
+		if heroes.size() < run.rules.shop_heroes - RunShop.shop_fallen(run).size() or heroes.is_empty():
 			heroes.append(hero)
 		else:
 			# A copy of your own hero stays for sale if there is another place.
 			var index := heroes.size() - 1
-			while index > 0 and run._is_known_hero(heroes[index]):
+			while index > 0 and RunOffers.is_known_hero(heroes[index], run):
 				index -= 1
 			heroes[index] = hero
 	return hero.get_shop_price()

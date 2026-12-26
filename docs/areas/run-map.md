@@ -1,6 +1,8 @@
 # Run: Map, worlds, bosses, bans, old saves
 
-- Map announcements: `choices_ahead(from)` (node -> [{id}], pure; keep it in step with `finish_battle`, `_offer_*` and `_free_offers`) and `places_to_hero_pick()` (fights left, boss included, until the next slot or spell; 0 = none).
+Code: `scripts/autoload/run_map.gd` (`RunMap`, static); `RunState` forwards its public functions.
+
+- Map announcements: `choices_ahead(from)` (node -> [{id}], pure; keep it in step with `finish_battle`, `_offer_*` and `RunShop.free_offers`) and `places_to_hero_pick()` (fights left, boss included, until the next slot or spell; 0 = none).
 - There are no campfire, rest or well screens. The REST and WELL node types only keep old saves readable: `settle_route` replaces their maps and `enter_node` returns "map".
 - Map (`_generate_map`): one line of `map_floors` (3): fight, elite (shown as "Epic", enum unchanged), boss. World 1 takes `fight` 0/1 encounters, later worlds any; they don't repeat while unused fitting ones remain (`used_encounters`). The SHOP/REST/WELL/TREASURE types only exist for old saves.
 - Bans and tricks: `bans` {"id", "element"} per world, rolled from the seed at its start (`ensure_bans()` for old saves). `swap_boss()` (`can_swap_boss`, `boss_swap_price`) brings another boss and other bans; a later boss trades places, beaten worlds keep theirs, and a beaten boss never comes back (Eternal: any). `buy_ban_breaker()` once per world. `prepare_sim(sim)` before `start()` sets bans (boss only), breaker and purse; `finish_battle` takes `sim.gold_lost()` (`last_gold_lost`, won or lost). Encounters: `fight` = place in the world, latest `min_act` first; an Epic brings a trick not in `used_tricks`.

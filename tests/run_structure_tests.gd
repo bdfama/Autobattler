@@ -832,8 +832,8 @@ func _test_upgrades() -> void:
 	_test_old_perk_choices(strike)
 	copies = run_state.copies_of(strike)
 	var grip: RelicData = db.library.relics[&"stone_grip"]
-	t.check(run_state._relic_useful(grip, run_state.heroes()), "the grip fits the Warrior")
-	t.check(not run_state._relic_useful(db.library.relics[&"dawn_prism"], run_state.heroes()), "the prism does not")
+	t.check(RunOffers.relic_useful(run_state, grip, run_state.heroes()), "the grip fits the Warrior")
+	t.check(not RunOffers.relic_useful(run_state, db.library.relics[&"dawn_prism"], run_state.heroes()), "the prism does not")
 	run_state.add_relic(grip)
 	copies = run_state.copies_of(t.card("earth_strike"))
 	t.check(run_state.copies_of(strike).is_empty() and copies.size() == 4, "a relic changes the element of a basic attack")
