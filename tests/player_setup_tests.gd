@@ -167,27 +167,32 @@ func _test_screen() -> void:
 		t._press(screen, "Skill_%s" % other.id)
 		t.check(_save.get_player_skills(player)[1] == other, "a click chooses %s" % other.id)
 		screen.show_tab(1)
-		var size: int = screen.deck.size()
-		screen.shown_card = screen.deck.filter(func(c: CardData) -> bool: return c.is_castable() and not player.own_cards.has(c))[0]
-		screen.refresh()
-		t._press(screen, "Minus")
-		t.check(screen.deck.size() == size - 1 and (screen.find_child("Start", true, false) as Button).disabled, "a deck of 19 can't start")
-		screen._set_filter(3)
-		var locked: CardData = screen._collection().filter(func(c: CardData) -> bool: return c.is_castable() and not _save.is_card_unlocked(c) and c.unlock_cost_gems > 0 and c.unlock_cost_gems <= 50)[0]
-		screen.shown_card = locked
-		screen.refresh()
+		var editor: DeckEditorView = screen.editor
+		t.check(not (screen.find_child("BigPlayer", true, false) as Control).is_visible_in_tree(), "the deck editor takes the whole screen")
+		var size: int = editor.deck.size()
+		var out: CardData = editor.deck.filter(func(c: CardData) -> bool: return c.is_castable() and not player.own_cards.has(c))[0]
+		t._press(editor.find_child("Card_%s" % out.id, true, false), "Minus")
+		var start := screen.find_child("Start", true, false) as Button
+		t.check(screen.deck.size() == size - 1 and start.disabled and start.is_visible_in_tree(), "a deck one card short can't start")
+		var locked: CardData = DeckEditorView.collection(player).filter(func(c: CardData) -> bool:
+			return c.is_castable() and not _save.is_card_unlocked(c) and c.unlock_cost_gems > 0 and c.unlock_cost_gems <= 50 \
+					and _save.can_buy(c) and not player.starting_deck.has(c))[0]
+		_click(editor, locked)
+		t.check(not screen.deck.has(locked), "a locked card is not added")
 		t._press(screen, "Unlock")
 		t.check(_save.is_card_unlocked(locked) and _save.gems < 60, "gems open a card")
-		t._press(screen, "Plus")
+		_click(editor, locked)
 		t.check(screen.deck.has(locked) and not (screen.find_child("Start", true, false) as Button).disabled, "and it completes the deck")
-		var deed: CardData = screen._collection().filter(func(c: CardData) -> bool:
-			return UnlockRules.is_deed(c, _db.unlock_goals) and not _save.is_card_unlocked(c))[0]
-		screen.shown_card = deed
-		screen.refresh()
+		var deed: CardData = DeckEditorView.collection(player).filter(func(c: CardData) -> bool:
+			return UnlockRules.is_deed(c, _db.unlock_goals) and not _save.is_card_unlocked(c) and not player.starting_deck.has(c))[0]
+		_click(editor, deed)
 		var shown := screen.find_child("Deed", true, false)
 		t.check(shown != null and screen.find_child("Unlock", true, false) == null, "a deed card has no gem button")
 		t.check((shown.find_child("Goal", true, false) as Label).text == _save.goal_of(deed.id).text
 				and (shown.find_child("Progress", true, false) as Label).text.begins_with("0 / "), "but its deed and progress")
+		t._press(screen, "ClosePopup")
+		t._press(screen, "Done")
+		t.check(screen.editor == null and (screen.find_child("BigPlayer", true, false) as Control).is_visible_in_tree(), "Done goes back to the setup")
 		screen.show_tab(2)
 		t._press(screen, "Look_rune")
 		t.check(CardLook.for_class(player).id == player.card_look, "a locked design can't be used")
@@ -207,3 +212,7 @@ func _test_screen() -> void:
 			t.check(slot.find_child("Deed", true, false) != null and slot.find_child("Unlock", true, false) == null,
 					"%s shows its deed, not a price" % card.id)
 	unlocks.free()
+
+
+func _click(editor: DeckEditorView, card: CardData) -> void:
+	(editor.find_child("Card_%s" % card.id, true, false).get_node("View") as CardView).pressed.emit()
