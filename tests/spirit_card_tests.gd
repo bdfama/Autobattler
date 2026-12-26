@@ -353,12 +353,12 @@ func _test_encore() -> void:
 		var sim := _fight(1, ["encore"], world)
 		var hero: BattleUnit = _heroes(sim)[0]
 		var plain := _hit(sim)
-		sim.relic_rules.on_cast(sim, hero, {"unit": hero.data}, [] as Array[BattleUnit], 1.0)
+		RelicCasts.on_cast(sim.relic_rules, sim, hero, {"unit": hero.data}, [] as Array[BattleUnit], 1.0)
 		t.check(_hit(sim) == plain + world, "Encore: +1 per world, world %d: %d" % [world, _hit(sim) - plain])
-		sim.relic_rules.on_cast(sim, hero, {"unit": hero.data}, [] as Array[BattleUnit], 1.0)
+		RelicCasts.on_cast(sim.relic_rules, sim, hero, {"unit": hero.data}, [] as Array[BattleUnit], 1.0)
 		t.check(_hit(sim) == plain + 2 * world, "Encore stacks")
 		for i in 20:
-			sim.relic_rules.on_cast(sim, hero, {"unit": hero.data}, [] as Array[BattleUnit], 1.0)
+			RelicCasts.on_cast(sim.relic_rules, sim, hero, {"unit": hero.data}, [] as Array[BattleUnit], 1.0)
 		t.check(_hit(sim) == plain + 10 * world, "Encore: at most 10 per world: %d" % (_hit(sim) - plain))
 
 

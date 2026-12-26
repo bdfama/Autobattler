@@ -86,7 +86,7 @@ func cast(sim: BattleSim, unit: BattleUnit, entry: Dictionary, strength: float) 
 		_:
 			foes = _set_cast(sim, made)
 	if sim.relic_rules != null and not sim.finished:
-		sim.relic_rules.on_cast(sim, unit, entry, foes, power)
+		RelicCasts.on_cast(sim.relic_rules, sim, unit, entry, foes, power)
 
 
 ## A CARD, SKILL or ULTIMATE: its amounts are a stat of the hero times the values of the move.
@@ -104,7 +104,7 @@ func _cast_move(sim: BattleSim, unit: BattleUnit, entry: Dictionary, strength: f
 	if sim.finished or data.slot != HeroMoveData.Slot.SKILL:
 		return
 	if sim.relic_rules != null:
-		sim.relic_rules.on_cast(sim, unit, entry, foes, power)
+		RelicCasts.on_cast(sim.relic_rules, sim, unit, entry, foes, power)
 	if sim.hero_rules != null:
 		sim.hero_rules.on_skill(sim, unit)
 
