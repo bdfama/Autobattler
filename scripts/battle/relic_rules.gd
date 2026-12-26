@@ -1033,7 +1033,7 @@ func heal_amount(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount:
 
 func _cleanse(sim: BattleSim, unit: BattleUnit) -> void:
 	for status in DEBUFFS:
-		if status != BattleUnit.Status.POISON and unit.get_status(status) > 0:
+		if unit.get_status(status) > 0:
 			sim.cleanse(unit, 0, [status] as Array[int])
 			return
 

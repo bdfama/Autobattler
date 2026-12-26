@@ -15,6 +15,8 @@ var stolen := StolenHour.new()
 var deja := DejaVu.new()
 var prism := PrismNight.new()
 var army := ArmyOfTheFallen.new()
+var reckoning := Reckoning.new()
+var shared := SharedFate.new()
 
 
 static func is_legend(data: CardData) -> bool:
@@ -34,6 +36,10 @@ func refusal(sim: BattleSim, card: CardInstance) -> String:
 		return deja.refusal(sim)
 	if is_kind(card.data, LegendEffect.Kind.ARMY):
 		return army.refusal(sim)
+	if is_kind(card.data, LegendEffect.Kind.RECKONING):
+		return reckoning.refusal(sim)
+	if is_kind(card.data, LegendEffect.Kind.SHARED_FATE):
+		return shared.refusal(sim)
 	return ""
 
 
@@ -47,12 +53,17 @@ func play(sim: BattleSim, kind: LegendEffect.Kind, level: int) -> void:
 			prism.play(sim)
 		LegendEffect.Kind.ARMY:
 			army.play(sim, level)
+		LegendEffect.Kind.RECKONING:
+			reckoning.play(sim)
+		LegendEffect.Kind.SHARED_FATE:
+			shared.play(sim)
 
 
 ## A new turn is there.
 func on_turn(sim: BattleSim) -> void:
 	stolen.turn_over()
 	prism.on_turn(sim)
+	shared.on_turn(sim)
 
 
 ## What BattleBot adds to the worth of a Legendary card from `hand`; below 0 = keep it.
@@ -75,6 +86,10 @@ func bot_worth(sim: BattleSim, card: CardInstance, hand: Array[CardInstance], en
 			if other.data.element != CardData.Element.NEUTRAL:
 				elements[other.data.element] = true
 		return BOT_FIRST if elements.size() >= 2 and not prism.active(sim) else -1.0
+	if is_kind(card.data, LegendEffect.Kind.RECKONING):
+		return 0.0 if reckoning.bot_wants(sim, card) else -1.0
+	if is_kind(card.data, LegendEffect.Kind.SHARED_FATE):
+		return BOT_FIRST if shared.hero(sim) == null else -1.0
 	return BOT_FIRST if army.count(sim) >= BOT_ARMY else -1.0
 
 

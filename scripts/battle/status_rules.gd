@@ -51,12 +51,14 @@ static func gain_block(sim: BattleSim, target: BattleUnit) -> void:
 	if giver.team == BattleSim.Team.PLAYER:
 		sim._booked(giver)["shield"] += amount
 	sim._emit("block", {"target": target.id, "amount": amount, "block": target.block})
+	sim.legends.shared.on_block(sim, target)
 	if sim.hero_rules != null:
 		sim.hero_rules.share_buff(sim, target, sim.gain_block)
 
 
 ## Returns what did not fit (overheal).
 static func heal(sim: BattleSim, target: BattleUnit, amount: int, source: BattleUnit = null) -> int:
+	var tick := sim.legends.shared.take_skip()
 	if target.companion or is_poisoned(target):
 		return 0
 	amount = sim._scaled(amount)
@@ -74,6 +76,8 @@ static func heal(sim: BattleSim, target: BattleUnit, amount: int, source: Battle
 	if source.team == BattleSim.Team.PLAYER:
 		sim._booked(source)["healing"] += target.hp - before
 	sim._emit("heal", {"target": target.id, "amount": target.hp - before, "hp": target.hp})
+	if not tick:
+		sim.legends.shared.on_heal(sim, target, amount)
 	BuildRelics.on_healed(sim, target, target.hp - before)
 	var over := maxi(amount - (target.hp - before), 0)
 	if sim.hero_rules != null and not sim.finished:
@@ -162,6 +166,7 @@ static func add_status(sim: BattleSim, target: BattleUnit, status: BattleUnit.St
 			target.status_rows[status] = sim._source
 	sim._emit("status", {"target": target.id, "status": BattleUnit.STATUS_NAMES[status], "stacks": stacks,
 		"text": target.status_text()})
+	sim.legends.shared.on_status(sim, target, status, stacks)
 	if stacks > 0 and status == BattleUnit.Status.BURN:
 		BuildRelics.on_burn(sim, target)
 	elif status == BattleUnit.Status.REGEN:
@@ -373,8 +378,7 @@ static func drain_mana(sim: BattleSim, unit: BattleUnit, amount: int) -> void:
 static func cleanse(sim: BattleSim, unit: BattleUnit, count: int = 0, only: Array[int] = []) -> void:
 	var removed := 0
 	for status: int in BattleSim.DEBUFF_STATUSES if only.is_empty() else only:
-		# Poison only runs out.
-		if status == BattleUnit.Status.POISON or (count > 0 and removed >= count) \
+		if (count > 0 and removed >= count) \
 				or unit.get_status(status as BattleUnit.Status) <= 0:
 			continue
 		if status == BattleUnit.Status.STUN:
@@ -561,6 +565,7 @@ static func _turn_statuses(sim: BattleSim, unit: BattleUnit) -> void:
 	var regen := unit.get_status(BattleUnit.Status.REGEN)
 	if regen > 0 and unit.is_alive():
 		sim._source = unit.status_rows.get(BattleUnit.Status.REGEN, {})
+		sim.legends.shared.skip_next_heal()
 		heal(sim, unit, regen * BattleUnit.REGEN_POWER, sim._status_source(unit, BattleUnit.Status.REGEN))
 		sim._source = {}
 		unit.change_status(BattleUnit.Status.REGEN, -1)

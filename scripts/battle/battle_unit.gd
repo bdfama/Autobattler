@@ -8,7 +8,7 @@ const MAX_HITS := 10.0
 ## Numbers are stored in data, so they never change.
 enum Status {
 	BURN = 0, ## When the turn ends: lose BURN_POWER HP per point, then all of it is gone.
-	POISON = 1, ## Gains no HP from anything, for this many turns (at most GameRules.max_poison). No cleanse removes it.
+	POISON = 1, ## Gains no HP from anything, for this many turns (at most GameRules.max_poison).
 	REGEN = 2, ## When the turn ends: heal REGEN_POWER HP per point, then -1 point.
 	STRENGTH = 3, ## Points of Strength (+1 damage per hit, FlatHits). Lasts the whole fight.
 	WEAK = 4, ## Deal 35% less damage. -1 when a turn ends.

@@ -827,6 +827,7 @@ func overheal_block(sim: BattleSim, effect: Dictionary, target: BattleUnit) -> v
 	sim._booked(owner)["shield"] += 1
 	sim._source = previous
 	sim._emit("block", {"target": target.id, "amount": 1, "block": target.block})
+	sim.legends.shared.on_block(sim, target)
 	if sim.tick >= int(target.flags.get("swarm_step", 0)):
 		target.flags["swarm_step"] = sim.tick + BattleSim.TICKS_PER_SECOND
 		step(sim, effect["cast"], "overheal", [target], [target.cell])

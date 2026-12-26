@@ -80,6 +80,7 @@ static func _on_died(sim: BattleSim, unit: BattleUnit, killer: BattleUnit = null
 	sim.counts.on_died(unit, sim.mult.is_detonating(), sim.mult.prism)
 	UnitPassives.on_died(sim, unit)
 	sim.legends.army.note(unit)
+	sim.legends.shared.on_died(sim, unit)
 	if unit.team == BattleSim.Team.ENEMY:
 		sim.ultimates.on_enemy_died(sim, unit)
 	if unit.team == BattleSim.Team.PLAYER and not unit.is_commander:

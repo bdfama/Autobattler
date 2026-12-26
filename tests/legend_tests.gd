@@ -21,6 +21,9 @@ func run() -> void:
 	_test_deja_vu()
 	_test_prism_night()
 	_test_army()
+	_test_reckoning()
+	_test_shared_fate()
+	_test_shared_bot()
 	_test_bot()
 
 
@@ -205,3 +208,97 @@ func _test_bot() -> void:
 	while not sim.finished and not sim.planning:
 		sim.step()
 	t.check(sim.turn == turn + 1 and deck.hand.is_empty(), "the bot ends the turn")
+
+
+func _test_reckoning() -> void:
+	var sim := _sim()
+	var foes := sim.living(BattleSim.Team.ENEMY)
+	for foe in foes:
+		foe.max_hp = 100000
+		foe.hp = 100000
+		foe.block = 0
+		foe.statuses.clear()
+	var card := _card(LegendEffect.Kind.RECKONING, CardData.Element.LIGHT, CardData.ComboType.DETONATE, 2)
+	t.check(sim.card_refusal(card) == "No status on any enemy", "nothing to reckon")
+	sim.add_status(foes[0], BURN, 4)
+	sim.add_status(foes[0], BattleUnit.Status.POISON, 2)
+	sim.add_status(foes[0], BattleUnit.Status.STUN, 2)
+	sim.add_status(foes[1], WEAK, 3)
+	foes[1].change_status(STRENGTH, 2)
+	t.check(sim.card_refusal(card) == "", "playable")
+	var hits := sim.legends.reckoning.hits(sim)
+	t.check(hits.size() == 2 and hits[0]["amount"] == 60.0 and hits[1]["amount"] == 20.0, "20 per different status")
+	var preview := DamagePreview.card(sim, card)
+	t.check(preview.size() == 2 and foes[0].get_status(BURN) == 4 and foes[0].hp == 100000, "the preview changes nothing")
+	var other := foes[2] if foes.size() > 2 else null
+	sim.play_spell(card)
+	for i in 2:
+		var lost: int = 100000 - foes[i].hp
+		t.check(lost > 0 and lost == preview[foes[i].id]["lost"], "hit as previewed: %d / %d" % [lost, preview[foes[i].id]["lost"]])
+	t.check(foes[0].get_status(BURN) == 0 and foes[0].get_status(BattleUnit.Status.POISON) == 0 and foes[0].stun_ticks == 0
+		and foes[1].get_status(WEAK) == 0 and foes[1].get_status(STRENGTH) == 2, "only those statuses go")
+	t.check(other == null or other.hp == 100000, "an enemy without a status is not hit")
+
+
+func _test_shared_fate() -> void:
+	var sim := _sim()
+	var hero := sim.living(BattleSim.Team.PLAYER)[0]
+	var david := sim.commander
+	var shared := sim.legends.shared
+	hero.max_hp = 1000
+	hero.hp = 100
+	david.max_hp = 1000
+	david.hp = 100
+	hero.block = 0
+	david.block = 0
+	var card := _card(LegendEffect.Kind.SHARED_FATE, WATER, CardData.ComboType.BRIDGE, 2)
+	t.check(sim.card_picks(card) == ([hero] as Array[BattleUnit]) and not DavidTarget.takes(card.data), "a hero is clicked")
+	sim.gain_block(david)
+	t.check(hero.block == 0, "nothing before the card")
+	sim.play_spell(card, hero)
+	t.check(shared.hero(sim) == hero, "linked")
+	sim.gain_block(david)
+	t.check(david.block == 2 and hero.block == 1, "Block goes over")
+	for i in 4:
+		sim.gain_block(hero)
+	t.check(hero.block == sim.rules.max_block and david.block == sim.rules.max_block, "at most 3")
+	ShieldRules.give(sim, david, 14)
+	t.check(david.shield == 14 and hero.shield == 10, "the shown Shield: %d" % hero.shield)
+	ShieldRules.give(sim, hero, 10)
+	t.check(hero.shield == 20 and david.shield == 28, "and back once: %d / %d" % [hero.shield, david.shield])
+	sim.heal(hero, 10)
+	t.check(hero.hp == 110 and david.hp == 114, "a heal in the shown number: %d / %d" % [hero.hp, david.hp])
+	sim.add_status(david, BattleUnit.Status.THORNS, 2)
+	sim.add_status(hero, REGEN, 2)
+	sim.add_status(hero, STRENGTH, 2)
+	t.check(hero.get_status(BattleUnit.Status.THORNS) == 2 and david.get_status(REGEN) == 2 and david.get_status(STRENGTH) == 0,
+		"Thorns and Regen go over, Strength does not")
+	hero.hp = 100
+	david.hp = 100
+	hero.hp_regen = 0.0
+	sim._turn_statuses(hero)
+	sim._turn_statuses(david)
+	var tick := 2 * BattleUnit.REGEN_POWER
+	t.check(hero.hp == 100 + tick and david.hp == 100 + tick, "a Regen tick is not passed on: %d / %d" % [hero.hp, david.hp])
+	sim.lose_hp(hero, 100000, "Test")
+	var block := david.block
+	david.block = 0
+	sim.gain_block(david)
+	t.check(shared.hero(sim) == null and hero.block <= block and david.block == 1, "the link ends with the hero")
+
+
+func _test_shared_bot() -> void:
+	var sim := _sim()
+	var shared := _card(LegendEffect.Kind.SHARED_FATE, WATER, CardData.ComboType.BRIDGE, 2)
+	var hero := sim.living(BattleSim.Team.PLAYER)[0]
+	var hand: Array[CardInstance] = [shared]
+	t.check(BattleBot.pick_card(sim, hand, 3) == shared and BattleBot.pick_focus(sim, shared) == hero, "the bot links early")
+	sim.play_spell(shared, hero)
+	t.check(BattleBot.pick_card(sim, hand, 3) == null, "once is enough")
+	var reckon := _card(LegendEffect.Kind.RECKONING, CardData.Element.LIGHT, CardData.ComboType.DETONATE, 2)
+	for foe in sim.living(BattleSim.Team.ENEMY):
+		foe.statuses.clear()
+		foe.change_status(BURN, 1)
+		foe.change_status(WEAK, 1)
+		foe.change_status(BattleUnit.Status.SHOCK, 1)
+	t.check(sim.legends.reckoning.bot_wants(sim, reckon), "a big Reckoning")

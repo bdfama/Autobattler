@@ -177,6 +177,8 @@ static func pick_card(sim: BattleSim, cards: Array[CardInstance], energy: int = 
 static func pick_focus(sim: BattleSim, card: CardInstance) -> BattleUnit:
 	if WispCards.is_charm(card):
 		return sim.wisp_cards.best_charm(sim)
+	if LegendCards.is_kind(card.data, LegendEffect.Kind.SHARED_FATE):
+		return SharedFate.biggest(sim)
 	if DavidTarget.takes(card.data) and DavidTarget.bot_wants(sim):
 		return sim.commander
 	if sim.trick_rules != null:

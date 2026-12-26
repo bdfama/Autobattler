@@ -61,6 +61,8 @@ static func card(sim: BattleSim, card_instance: CardInstance, aim: Vector2 = Bat
 			elif data.ultimate and effect is PlayerSkillEffect:
 				sim.ultimates.preview(sim, effect, card_instance.effect_level() - 1, hits)
 			_statuses(sim, sim.commander, effect, card_instance.effect_level() - 1, null)
+			if effect is LegendEffect and effect.kind == LegendEffect.Kind.RECKONING:
+				_reckoning(sim, hits)
 	var merged := data.merge_combo()
 	if sure and merged != null:
 		sure = _pair(sim, merged, aim, data.aims_at_enemies(), card_instance.effect_level(), hits)
@@ -178,6 +180,16 @@ static func _statuses(sim: BattleSim, source: BattleUnit, effect: Effect, level:
 			stacks = sim.relic_rules.status_stacks(sim, source, target, status.status, stacks, sim._current_element)
 		var total := target.get_status(status.status) + stacks
 		target.statuses[status.status] = mini(total, sim.rules.max_poison) if status.status == BattleUnit.Status.POISON else total
+
+
+## Reckoning's own hits; the statuses go too, so a second cast finds none.
+static func _reckoning(sim: BattleSim, hits: Dictionary) -> void:
+	var reckoning := sim.legends.reckoning
+	for hit in reckoning.hits(sim):
+		var foe: BattleUnit = hit["unit"]
+		_hit(sim, sim.commander, foe, hit["amount"], reckoning.options(sim), hits)
+		for status: int in hit["statuses"]:
+			foe.statuses.erase(status)
 
 
 ## False when the targets are random.
