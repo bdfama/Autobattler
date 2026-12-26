@@ -24,13 +24,16 @@ static func of(sim: BattleSim) -> Dictionary:
 	var snapshot := SimSnapshot.take(sim)
 	sim.forecasting = true
 	sim.rng.seed = DICE + sim.turn
-	for event in _run(sim):
+	var events := _run(sim)
+	snapshot.restore() # First, so nothing below can leave the fight in the dry run.
+	sim.forecasting = false
+	for event in events:
 		match event["type"]:
 			"damage":
-				var kind := &"attack" if event["basic"] else &"skill"
-				_add(result, names, event["target"], event["source"], event["cause"], kind, event["amount"])
+				var kind := &"attack" if event.get("basic", false) else &"skill"
+				_add(result, names, event["target"], event["source"], event.get("cause", ""), kind, event["amount"])
 			"lose_hp":
-				var cause: String = event["cause"]
+				var cause: String = event.get("cause", "")
 				var kind := &"status"
 				if cause == WisphaloRules.CAUSE:
 					kind = &"world_end"
@@ -40,8 +43,6 @@ static func of(sim: BattleSim) -> Dictionary:
 			"died":
 				if result.has(event["unit"]):
 					result[event["unit"]]["falls"] = true
-	snapshot.restore()
-	sim.forecasting = false
 	return result
 
 

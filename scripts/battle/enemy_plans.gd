@@ -29,23 +29,39 @@ static func draw_targets(sim: BattleSim) -> void:
 	if sim.marks != null:
 		sim.marks.drawing = true
 	for unit in sim.living(BattleSim.Team.ENEMY):
-		unit.skill_aims.clear()
-		if not casts_now(sim, unit):
-			continue
-		var aims: Array[BattleUnit] = []
-		for effect in unit.ability_effects:
-			if effect == null or effect.target != Effect.Target.RANDOM_ENEMY:
-				continue
-			for i in _hits_of(effect):
-				aims.append_array(sim.get_targets(unit, effect.target, null, effect.target_count))
-		unit.skill_aims = aims
+		_draw_aims(sim, unit)
 	if sim.marks != null:
 		sim.marks.drawing = false
 
 
+## The same for one enemy whose skill was set off while you plan (BossRules.strikes_now); keeps what was drawn.
+static func draw_targets_of(sim: BattleSim, unit: BattleUnit) -> void:
+	if not unit.skill_aims.is_empty():
+		return
+	if sim.marks != null:
+		sim.marks.drawing = true
+	_draw_aims(sim, unit)
+	if sim.marks != null:
+		sim.marks.drawing = false
+
+
+static func _draw_aims(sim: BattleSim, unit: BattleUnit) -> void:
+	unit.skill_aims.clear()
+	if not casts_now(sim, unit):
+		return
+	var aims: Array[BattleUnit] = []
+	for effect in unit.ability_effects:
+		if effect == null or effect.target != Effect.Target.RANDOM_ENEMY:
+			continue
+		for i in _hits_of(effect):
+			aims.append_array(sim.get_targets(unit, effect.target, null, effect.target_count))
+	unit.skill_aims = aims
+
+
 ## Its skill goes off as soon as this turn runs.
 static func casts_now(sim: BattleSim, unit: BattleUnit) -> bool:
-	return unit.is_alive() and unit.max_mana > 0 and unit.mana >= unit.max_mana \
+	return unit.is_alive() \
+		and (unit.max_mana > 0 and unit.mana >= unit.max_mana or sim.boss_rules != null and sim.boss_rules.strikes_now(unit)) \
 		and not unit.ability_effects.is_empty() \
 		and unit.stun_ticks < sim.turn_ticks() and not unit.flags.has("wake")
 
@@ -57,8 +73,10 @@ static func of(sim: BattleSim, unit: BattleUnit) -> Dictionary:
 	var plan := {"target": null, "hits": 0, "damage": 0, "skills": [] as Array[Dictionary]}
 	if sim == null or sim.finished or not unit.is_alive() or unit.team != BattleSim.Team.ENEMY:
 		return plan
+	if sim.legends.stolen.misses_turn(unit):
+		return plan
 	if unit.flags.has(TrickRules.BOMB):
-		if sim.trick_rules != null and sim.trick_rules.turns_to_blast(sim) == 1:
+		if sim.trick_rules != null and sim.trick_rules.turns_to_blast(sim) <= 1: # 0: it waited out a stolen turn.
 			plan["skills"].append(_blast(sim))
 		return plan
 	if casts_now(sim, unit):

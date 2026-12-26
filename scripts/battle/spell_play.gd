@@ -27,6 +27,7 @@ static func play_spell(sim: BattleSim, card: CardInstance, focus: BattleUnit = n
 	var outer_skill := sim.begin_skill()
 	var from_hand := not sim.is_own_skill(card)
 	if from_hand:
+		sim.legends.deja.note(sim, card)
 		sim.ultimates.on_played(sim, &"card", card.data.combo_type)
 		sim.skill_rules.count_spell(int(card.data.element))
 		if sim.ban_rules != null:

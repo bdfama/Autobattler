@@ -8,7 +8,7 @@ const MAX_HITS := 10.0
 ## Numbers are stored in data, so they never change.
 enum Status {
 	BURN = 0, ## When the turn ends: lose BURN_POWER HP per point, then all of it is gone.
-	POISON = 1, ## Gains no HP from anything, for this many turns (at most GameRules.max_poison). No cleanse removes it.
+	POISON = 1, ## Gains no HP from anything, for this many turns (at most GameRules.max_poison).
 	REGEN = 2, ## When the turn ends: heal REGEN_POWER HP per point, then -1 point.
 	STRENGTH = 3, ## Points of Strength (+1 damage per hit, FlatHits). Lasts the whole fight.
 	WEAK = 4, ## Deal 35% less damage. -1 when a turn ends.
@@ -120,6 +120,8 @@ var nth_attacks: Array[Dictionary] = []
 var stun_ticks: int = 0
 var stun_immune_ticks: int = 0 ## After a stun, so a unit is never locked for good.
 var is_boss: bool = false ## Takes half stun duration.
+## PassiveData ids: the fixed ones of its data and those given for this fight (UnitPassives).
+var passives: Array[StringName] = []
 var is_elite: bool = false ## An Elite of a composed Eternal fight (EncounterSlot.elite).
 ## Fight totals. damage/taken = HP + block removed (no overkill; damage and kills count
 ## the other team only), blocked = damage that Block stopped, shield = Block points given.

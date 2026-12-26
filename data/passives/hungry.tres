@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="PassiveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/passive_data.gd" id="1_passive"]
+
+[resource]
+script = ExtResource("1_passive")
+id = &"hungry"
+display_name = "Hungry"
+text_template = "Heals {heal}% of its max HP when anything dies."
+values = {
+"heal": 4
+}

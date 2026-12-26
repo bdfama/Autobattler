@@ -282,6 +282,6 @@ static func describe(unit: UnitData, index: int, level: int, power: float) -> St
 		if not buff in [Buff.BLOCK, Buff.REGEN]:
 			text += " for %s" % GameRules.duration_text(BUFF_TURNS)
 		parts.append(text)
-	if skill.has("cleanse") and status != NO_STATUS and status != BattleUnit.Status.POISON:
+	if skill.has("cleanse") and status != NO_STATUS:
 		parts.append("Cleanses %s" % BattleUnit.STATUS_NAMES[status])
 	return ". ".join(parts) + "."

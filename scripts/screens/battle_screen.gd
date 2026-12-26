@@ -1126,6 +1126,7 @@ func _start_fight() -> void:
 	if RunState.player_class != null:
 		sim.card_power = RunState.player_class.card_power(RunState.act)
 		sim.damage_taken = RunState.player_class.damage_taken
+	FightLog.watch(sim)
 	sim.hold_skills = true
 	sim.use_player_skills(RunState.player_skills, RunState.ultimate_charge)
 	sim.use_companions(RunState.companions())

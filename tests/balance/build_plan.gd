@@ -528,24 +528,6 @@ func take_free(offer: Dictionary) -> void:
 	level_ups()
 
 
-## The free level of a world boss: the best hero, for spells the best spell.
-func raise() -> void:
-	if not run.has_card_raise():
-		return
-	var list: Array = run.raisable()
-	var worth := func(c: CardInstance) -> float:
-		if style == "burn" and is_payoff(c.data):
-			return 1000.0
-		if style == "burn" and c.data.kind != CardData.Kind.HERO and burns(c.data):
-			return 500.0 + run.copies_of(c.data).size()
-		if c.data.kind == CardData.Kind.HERO:
-			return (0.0 if style == "spells" else 100.0) + c.level
-		return 10.0 * _fit(c.data.element) + run.copies_of(c.data).size() * 3.0 + (2.0 if _hits(c.data) else 0.0)
-	list.sort_custom(func(a, b): return worth.call(a) > worth.call(b))
-	run.raise_card(list[0])
-	level_ups()
-
-
 ## How many heroes it puts on the board.
 func hero_cap() -> int:
 	return 1 if style == "spells" else 99

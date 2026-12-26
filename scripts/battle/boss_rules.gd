@@ -81,6 +81,7 @@ func on_card(sim: BattleSim, element: int, type: int) -> void:
 		&"fair_duel":
 			if sim.mult.broke and value("strikes") > 0.0:
 				_strike = true
+				EnemyPlans.draw_targets_of(sim, boss) # So that the player sees whom it hits.
 		&"dizzying_dust":
 			if type == CardData.ComboType.CHAIN and element != CardData.Element.NEUTRAL:
 				_dizzy(sim)
@@ -109,6 +110,11 @@ func damage_factor(sim: BattleSim, source: BattleUnit, basic_attack: bool) -> fl
 		&"fair_duel":
 			factor *= duel_factor(sim)
 	return factor
+
+
+## `unit` is the boss and uses its skill as soon as this turn runs, whatever its bar says.
+func strikes_now(unit: BattleUnit) -> bool:
+	return _strike and unit == boss
 
 
 func duel_factor(sim: BattleSim) -> float:

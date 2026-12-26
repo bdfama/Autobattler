@@ -15,7 +15,6 @@ func run() -> void:
 	_test_no_item_slot()
 	await _test_even_choices()
 	_test_rules_colors()
-	await _test_card_raise()
 	await _test_legendary()
 
 
@@ -58,45 +57,6 @@ func _test_rules_colors() -> void:
 			["Strength", RulesText.ATTACK_TEXT], ["Crit", RulesText.CRIT_TEXT]]:
 		t.check(made.contains("[color=#%s]%s[/color]" % [(part[1] as Color).to_html(false), part[0]]), "color of " + part[0])
 		t.check(RulesText.contrast(part[1], UiKit.DEEP_TEAL) >= 4.5, part[0] + " reads")
-
-
-## The boss's free level: offered on the rewards screen, stays until used or skipped.
-func _test_card_raise() -> void:
-	state.start_run(t.lib.classes[&"warrior"], 1)
-	state.card_raise = true
-	for skip: bool in [false, true]:
-		state.card_raise = true
-		var shop: Control = load("res://scenes/screens/rewards.tscn").instantiate()
-		t.root.add_child(shop)
-		await t.process_frame
-		var picker := shop.get_node_or_null("CardRaise")
-		t.check(picker != null, "the rewards offer the raise")
-		var card: CardInstance = state.upgradable_spells()[0]
-		var level := card.level
-		var gold: int = state.gold
-		var close := picker.find_child("CloseDeck", true, false) as Button
-		t.check(close.text.contains(str(state.rules.card_raise_skip_gold)), "Skip names the gold")
-		if skip:
-			close.pressed.emit()
-			t.check(state.gold == gold + state.rules.card_raise_skip_gold, "skipping pays the gold")
-		else:
-			picker.picked.emit(card)
-			t.check(card.level == level + 1, "the picked card gains a level")
-		t.check(not state.has_card_raise(), "and the raise is gone")
-		shop.free()
-	# A hero is in the list too, and its level-up choices open at once.
-	state.pending_level_ups.clear()
-	var heroes: Array = state.raisable().filter(func(c: CardInstance) -> bool: return c.data.kind == CardData.Kind.HERO)
-	t.check(not heroes.is_empty(), "a hero can be raised")
-	if not heroes.is_empty():
-		state.card_raise = true
-		var shop: Control = load("res://scenes/screens/rewards.tscn").instantiate()
-		t.root.add_child(shop)
-		await t.process_frame
-		(shop.get_node("CardRaise") as DeckPicker).picked.emit(heroes[0])
-		t.check(shop.get_children().any(func(c: Node) -> bool: return c is LevelUpPicker), "the hero's level-up opens")
-		shop.free()
-	state.pending_level_ups.clear()
 
 
 func _test_legendary() -> void:

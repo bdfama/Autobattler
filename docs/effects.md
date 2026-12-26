@@ -2,7 +2,7 @@
 
 Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it here.
 
-324 effects: 45 final, 279 dummy (about 1995 PixelLab generations).
+331 effects: 45 final, 286 dummy (about 2037 PixelLab generations).
 
 | Group | Final | Dummy | Shows nothing | Ugly | Cost |
 |---|---|---|---|---|---|
@@ -20,7 +20,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | Boss bans | 0 | 7 | 0 | 7 | 42 |
 | Epic tricks | 0 | 7 | 0 | 7 | 42 |
 | Burning, thorny and wet cells | 0 | 7 | 0 | 2 | 40 |
-| Other | 0 | 15 | 0 | 5 | 107 |
+| Other | 0 | 22 | 0 | 12 | 149 |
 
 ## Priority 1: in almost every fight (26, about 234 generations)
 
@@ -40,7 +40,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `skill/earth` | Earth skill | ugly | code | 8 | rocks and roots that burst out of the floor |
 | `skill/light` | Light skill | ugly | code | 8 | holy light that comes down with a star burst |
 | `skill/lightning` | Lightning skill | ugly | code | 8 | thick bolt with a bright core and sparks; now a thin line |
-| `spell/buff` | Buff (42 cards) | ugly | code | 6 | rising arrows and a shield glint, recolored per element |
+| `spell/buff` | Buff (48 cards) | ugly | code | 6 | rising arrows and a shield glint, recolored per element |
 | `spell/heal` | Heal (25 cards) | ugly | code | 6 | rising ring of light with small crosses, recolored per element |
 | `spell/light` | Light (7 cards) | ugly | code | 8 | pillar of holy light that bursts on the floor |
 | `other/shot_hit` | Hit of a projectile | plain | code | 4 | small burst per element |
@@ -53,7 +53,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `spell/dark` | Dark (6 cards) | plain | borrowed | 8 | shadow orb that implodes and bursts; now the vortex of Abyssal Drown |
 | `spell/neutral_strike` | Neutral Strike (1 cards) | plain | code | 6 | white sword slash without an element |
 
-## Priority 2: often (164, about 1236 generations)
+## Priority 2: often (165, about 1242 generations)
 
 | Effect | Name | Now | Made with | Cost | To draw |
 |---|---|---|---|---|---|
@@ -141,6 +141,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `move/wildspark` | Phoenix Rush | ugly | code | 10 | big show over the field: Rush burning through the enemies for some damage each run. Goes on until a run kills nobody. |
 | `other/dark_storm` | Eclipse Battery storm | ugly | code | 8 | dark storm cloud that strikes all enemies when a turn ends, bigger as it grows |
 | `other/detonate_say` | Detonate line | ugly | code | 6 | HaloWisp flies by after a Detonate and tells in pixel letters what it did |
+| `other/passive` | Enemy passive | ugly | code | 6 | A small shield-like emblem flashing under the passive's name over the enemy. |
 | `other/tide_rain` | Tidal Pearl rain | ugly | code | 6 | rain over the field that gets heavier with every Water card |
 | `recipe/black_thunder` | Black Thunder | ugly | borrowed | 12 | big version for the whole field; now pictures of other elements |
 | `recipe/dawn_bloom` | Dawn Bloom | ugly | borrowed | 12 | big version for the whole field; now pictures of other elements |
@@ -222,7 +223,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `zone/poison` | Poisoned cells | plain | code | 6 | green gas with bubbles over a floor cell |
 | `zone/storm` | Stormy cells | plain | code | 6 | small lightning strikes on a floor cell |
 
-## Priority 3: now and then (89, about 525 generations)
+## Priority 3: now and then (95, about 561 generations)
 
 | Effect | Name | Now | Made with | Cost | To draw |
 |---|---|---|---|---|---|
@@ -298,7 +299,13 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `move/whirlwind` | Whirlwind | ugly | code | 6 | short effect: Attack every enemy around it some times. |
 | `move/wildfire` | Wildfire | ugly | code | 6 | short effect: Copy the Burn of one enemy to all enemies around it, and deal some damage to all of them. |
 | `move/wither` | Wither | ugly | code | 6 | short effect: Deal some times the Poison on an enemy as damage. The Poison stays. |
+| `other/army_of_the_fallen` | Army of the Fallen | ugly | code | 6 | Green ghosts rising out of the ground around your heroes. |
+| `other/deja_vu` | Déjà Vu | ugly | code | 6 | Two pale blue arrows turning over the hand while last turn's cards come back. |
 | `other/jump_puff` | Landing of an Assassin | ugly | code | 2 | puff of dust |
+| `other/prism_night` | Prism Night | ugly | code | 6 | A night rainbow that arcs open beside the Mult, and a small rainbow sign that stays. |
+| `other/reckoning` | Reckoning | ugly | code | 6 | A blade of light dropping on every judged enemy with a golden ring on impact. |
+| `other/shared_fate` | Shared Fate | ugly | code | 6 | A glowing thread tying David to the chosen hero, then two linked rings on both. |
+| `other/stolen_hour` | Stolen Hour | ugly | code | 6 | A golden clock face whose hand sweeps around once while the enemies stand frozen in grey. |
 | `other/strip_blessings` | Strip Blessings (Elite Healer) | ugly | code | 6 | pale wave from the healer that pulls the shields and glows off your heroes |
 | `spell/earth_strike` | Earth Strike (1 cards) | ugly | code | 6 | a heavy stone or root slams into one enemy and throws up dust and bits of earth |
 | `spell/light_debuff` | Light Debuff (3 cards) | ugly | code | 6 | blinding flash with stars |

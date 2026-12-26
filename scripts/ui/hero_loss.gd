@@ -43,7 +43,7 @@ func hit_by(enemy_id: String) -> Array[String]:
 static func tag_of(entry: Dictionary, incoming: Dictionary) -> Array[Dictionary]:
 	var parts: Array[Dictionary] = []
 	if entry.get("falls", false):
-		parts.append({"icon": "boss", "text": "Falls", "color": Color.WHITE, "alarm": true})
+		parts.append({"icon": "boss", "text": _fall_text(entry["sources"]), "color": Color.WHITE, "alarm": true})
 	elif entry.get("total", 0) > 0:
 		parts.append({"icon": _icon_of(entry["sources"]), "text": "-%s" % UiKit.number(entry["total"]), "color": IntentTag.DANGER})
 	elif not incoming.is_empty():
@@ -52,6 +52,19 @@ static func tag_of(entry: Dictionary, incoming: Dictionary) -> Array[Dictionary]
 			quiet["stopped"] = quiet["count"]
 		parts = IntentTag.of_incoming(quiet)
 	return parts
+
+
+## "Falls", with the skill that takes at least half of what it loses: one big blow has a name.
+static func _fall_text(sources: Array) -> String:
+	var total := 0
+	var big := {}
+	for source: Dictionary in sources:
+		total += source["damage"]
+		if big.is_empty() or source["damage"] > big["damage"]:
+			big = source
+	if big.is_empty() or big["kind"] != &"skill" or big["name"] == "" or big["damage"] * 2 < total:
+		return "Falls"
+	return "Falls: %s" % big["name"]
 
 
 ## The list of the details: one line per source, then the sum.

@@ -193,7 +193,8 @@ func _drunk_cast(sim: BattleSim) -> void:
 
 
 static func _is_spell(data: CardData) -> bool:
-	return data.is_castable() and data.moves.is_empty() and not data.ultimate and data.choices.is_empty() and not is_wisp_card(data)
+	return data.is_castable() and data.moves.is_empty() and not data.ultimate and data.choices.is_empty() and not is_wisp_card(data) \
+		and not LegendCards.is_legend(data)
 
 
 ## Never a spell that costs HP, adds curses or moves the Mult.

@@ -11,6 +11,7 @@ static func give(sim: BattleSim, target: BattleUnit, amount: int) -> void:
 		return
 	target.shield += amount
 	sim._emit("shield", {"target": target.id, "amount": amount, "shield": target.shield})
+	sim.legends.shared.on_shield(sim, target, amount)
 
 
 ## The part of a normal attack of `total` that the Shield of `target` takes, and uses up.

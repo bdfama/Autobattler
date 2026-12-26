@@ -12,6 +12,7 @@ func _init(tests) -> void:
 func run() -> void:
 	print("Turn forecast")
 	_test_comes_true()
+	_test_summons()
 	_test_sources()
 	_test_died()
 	_test_plan_uses_defense()
@@ -53,6 +54,25 @@ func _fight(encounter: String) -> BattleSim:
 	for unit in sim.units:
 		unit.crit_chance = 0
 	return sim
+
+
+## A summoned unit that is hit sends a shorter event: the forecast still ends and puts everything back.
+func _test_summons() -> void:
+	var sim := _fight("goblin_warband")
+	var spirit := SpiritEffect.new()
+	spirit.elder = true # Every enemy attacks it.
+	var made := spirit.summon(sim, 0, FightSources.source(&"spell", &"test", "Test", sim.commander), CardData.Element.EARTH)
+	var before := made.hp
+	var hit := false
+	for turn in 3:
+		if not made.is_alive() or sim.finished:
+			break
+		var hp := made.hp
+		TurnForecast.of(sim)
+		t.check(not sim.forecasting and sim.planning and made.hp == hp, "with a Spirit, turn %d: all is put back" % (turn + 1))
+		sim.run_turn()
+		hit = hit or made.hp < before
+	t.check(hit, "the Spirit was hit")
 
 
 func _test_sources() -> void:

@@ -1,7 +1,7 @@
 class_name StarterLevels
 extends RefCounted
 ## The starter hero of a class with a hero limit (David): the shop sells one level of it per world,
-## and nothing else gives it one (the free level of a world boss aside). One lives in
+## and nothing else gives it one. One lives in
 ## RunState.starter_levels and is saved with the run. Without ids (Gwyn, old saves) nothing changes.
 
 ## Card id of the starter: at first that of the deck, later of the hero that replaced it when it fell.

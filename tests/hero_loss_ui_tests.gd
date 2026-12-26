@@ -24,6 +24,8 @@ func _test_words() -> void:
 	hit["falls"] = true
 	tag = loss.tag_of(hit, {})
 	t.check(tag.size() == 1 and tag[0]["icon"] == "boss" and tag[0]["text"] == "Falls" and tag[0]["alarm"], "a red tag when it falls")
+	hit["sources"].append({"unit": "e", "name": "Magma Slam", "kind": &"skill", "hits": 1, "damage": 90})
+	t.check(loss.tag_of(hit, {})[0]["text"] == "Falls: Magma Slam", "one big blow is named")
 	tag = loss.tag_of({}, {"count": 1, "damage": 5, "stopped": 0})
 	t.check(tag.size() == 1 and tag[0]["icon"] == "block", "Shield takes it all: a shield, no number")
 	var shows: GDScript = load("res://scripts/ui/fallen_show.gd")

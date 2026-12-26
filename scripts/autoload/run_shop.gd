@@ -25,7 +25,7 @@ static func free_offers(run: Node) -> Array[Dictionary]:
 	var chest: Dictionary = run.boss_chest if run.map[run.current_node].type == MapNode.Type.BOSS else {}
 	if run.pending_relic_choice:
 		add.call(&"relic", run.chest_relics() if run.map[run.current_node].type == MapNode.Type.BOSS else RunOffers.random_relics(run, 3), 1)
-	# The elite pays in bonus gold instead; after a boss, classes that place heroes only get the CardRaise.
+	# The elite pays in bonus gold instead; after a boss, classes that place heroes get no card.
 	if not (run.is_elite_node() or (run.places_heroes() and run.map[run.current_node].type == MapNode.Type.BOSS)):
 		var picks := 1
 		var count: int = run.rules.reward_options

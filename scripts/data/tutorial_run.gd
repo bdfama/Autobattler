@@ -107,6 +107,8 @@ func _fix_map(run: Node) -> void:
 			run.used_encounters.append(part.id)
 			if part.trick != null:
 				run.used_tricks.append(part.trick.id)
+	for node: MapNode in run.map:
+		RunPassives.draw(run, node) # The fixed ones of TutorialPlan.
 	run.bans.assign([{"id": TutorialPlan.BAN, "element": 0}])
 
 

@@ -88,6 +88,7 @@ func _sync_hover() -> void:
 	if _tipping == null and screen.sim != null:
 		_tipping = TippingPreview.new().setup(screen)
 		screen.add_child(_tipping)
+		LegendShow.of(screen) # Its marks look after themselves.
 	var control := screen.get_viewport().gui_get_hovered_control()
 	var target := hover_target(control)
 	light(target)

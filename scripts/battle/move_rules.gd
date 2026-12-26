@@ -55,7 +55,8 @@ static func will_jump(sim: BattleSim, unit: BattleUnit) -> bool:
 
 
 ## The turn starts to run: every hunter looks up its target again, as it was announced, and whoever is held
-## in melee (MarkRules) turns to that hero before it casts.
+## in melee (MarkRules) turns to that hero before it casts. An enemy without a target takes the one that was
+## announced now, before heroes that move first change who is nearest.
 static func _aim_hunters(sim: BattleSim) -> void:
 	for unit in sim.units:
 		var held: BattleUnit = sim.marks.held_by(unit) if sim.marks != null and unit.is_alive() else null
@@ -63,6 +64,10 @@ static func _aim_hunters(sim: BattleSim) -> void:
 			unit.target = held
 		elif unit.is_alive() and is_hunter(sim, unit) and not _taunted_by_totem(sim, unit):
 			unit.target = hunt_target(sim, unit)
+		elif unit.team == BattleSim.Team.ENEMY and unit.is_alive() and not unit.summoned and not unit.flags.has("wake") \
+				and (unit.target == null or not unit.target.is_alive() or unit.target.flags.has("wake")) \
+				and not (sim.marks != null and sim.marks.goes_for_you(unit)) and not _taunted_by_totem(sim, unit):
+			unit.target = sim._find_target(unit)
 
 
 ## _act() hands the target of a taunting totem out itself, with its event.
@@ -155,6 +160,20 @@ static func place_behind(sim: BattleSim, unit: BattleUnit, prey: BattleUnit) -> 
 	return false
 
 
+## Whom a hero of yours fights at its next tick, as _act() picks it: its order, the target it has, or a new one.
+## Changes nothing. An assassin that still has to jump keeps the target it has.
+static func next_target(sim: BattleSim, hero: BattleUnit) -> BattleUnit:
+	var ordered := sim.ordered_target(hero)
+	if ordered != null:
+		return ordered
+	var target := hero.target
+	if hero.flags.has("opening_jump") or hero.flags.has("jump_at"):
+		return target
+	if target == null or not target.is_alive() or target.flags.has("wake"):
+		target = sim._find_target(hero)
+	return ReachRules.hittable(sim, hero, target)
+
+
 static func _act(sim: BattleSim, unit: BattleUnit) -> void:
 	if unit.flags.has("wake"):
 		return
@@ -165,6 +184,8 @@ static func _act(sim: BattleSim, unit: BattleUnit) -> void:
 			sim._end_stun(unit)
 		return
 	unit.stun_immune_ticks = maxi(unit.stun_immune_ticks - 1, 0)
+	if sim.legends.stolen.misses_turn(unit):
+		return
 	if unit.is_totem() or unit.flags.has(TrickRules.BOMB):
 		return
 	unit.attack_cooldown -= 1
@@ -506,7 +527,7 @@ static func pull(sim: BattleSim, targets: Array[BattleUnit]) -> void:
 			if center.distance_squared_to(Vector2(unit.cell)) < center.distance_squared_to(Vector2(next.cell)):
 				next = unit
 		rest.erase(next)
-		if next.is_boss or next.is_commander:
+		if next.is_boss or next.is_commander or UnitPassives.has(next, &"rooted"):
 			continue
 		var cell := sim._free_cell(center, next)
 		if center.distance_squared_to(Vector2(cell)) < center.distance_squared_to(Vector2(next.cell)):

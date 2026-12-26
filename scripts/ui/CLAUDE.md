@@ -32,6 +32,7 @@ New details go in the matching file; only rules that prevent mistakes go here. K
 - `battle_screen.gd` keeps the state, the loop and input; its parts in `scripts/screens/` (`screen._play` etc.): `battle_playback` (sim events, shots), `battle_stage` (units, spells), `battle_threat_show` (gold, bans, tricks), `battle_preparation`, `battle_rounds`, `battle_slot`, `battle_hand_show`, `battle_previews` (hover, intents, enemy panel), `battle_finish`. New code goes in a part. A part starts a timer with `screen._after`, never a lambda on `get_tree()` (it outlives the screen).
 - Effects run on the clock `BattleScreen._process` advances: no tweens or particle nodes in fusion and boss effects. New effects are dummies (root CLAUDE.md).
 - Board geometry only through `BoardView`'s static functions.
+- Legendary card shows and passive words: `LegendShow`; passive names and texts: `PassiveLines`.
 - Panels over the board must be listed in `_ui_covers`, popups and shows also in `WispStage._interrupted`. `BattlePreparation._sync_prep_ui` alone decides what shows while preparing.
 - Every sim of the battle screen goes through `RunState.prepare_sim`. Ask `_refusal(card)` and `deck.cost_of(card)`, never `get_cost()` alone.
 - `RunState.you` is a `CardInstance` with null `data`: check `is_you` first. Its HP is in points: convert sim values (`PlayerHp`) before showing them; damage You deal stays. Never write "You" next to a picture, or Block/status as words over the field.
@@ -51,4 +52,4 @@ New details go in the matching file; only rules that prevent mistakes go here. K
 
 ## Effect scripts (`tests/fx_list_tests.gd` needs every `*_fx.gd` named here)
 - `scripts/ui/`: `fusion_fx.gd` `recipe_fx.gd`
-- `scripts/ui/fx/`: `battle_fx.gd` `boss_fx.gd` `cheer_fx.gd` `detonate_say_fx.gd` `perfect_fx.gd` `shot_fx.gd` `surge_fx.gd` `wisp_card_fx.gd` `world_end_fx.gd`
+- `scripts/ui/fx/`: `battle_fx.gd` `boss_fx.gd` `cheer_fx.gd` `detonate_say_fx.gd` `legend_fx.gd` `perfect_fx.gd` `shot_fx.gd` `surge_fx.gd` `wisp_card_fx.gd` `world_end_fx.gd`

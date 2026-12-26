@@ -1033,7 +1033,7 @@ func heal_amount(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount:
 
 func _cleanse(sim: BattleSim, unit: BattleUnit) -> void:
 	for status in DEBUFFS:
-		if status != BattleUnit.Status.POISON and unit.get_status(status) > 0:
+		if unit.get_status(status) > 0:
 			sim.cleanse(unit, 0, [status] as Array[int])
 			return
 
@@ -1178,6 +1178,7 @@ func target_score(unit: BattleUnit, distance: int) -> int:
 ## Anchor Vine: a melee enemy at your middle or back rows is pulled to a front hero, once per enemy.
 func intercept(sim: BattleSim, unit: BattleUnit, foe: BattleUnit) -> bool:
 	if not has(&"anchor_vine") or unit.team != BattleSim.Team.ENEMY or unit.attack_range > 1 or foe.is_commander or foe.summoned \
+			or UnitPassives.has(unit, &"rooted") \
 			or foe.flags.get("zone", -1) == UnitData.Zone.FRONT:
 		return false
 	var guard: BattleUnit = null

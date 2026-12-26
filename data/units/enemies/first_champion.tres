@@ -24,6 +24,7 @@ target = 3
 script = ExtResource("4_fc3ud")
 id = &"first_champion"
 display_name = "First Champion"
+passives = Array[StringName]([&"timeless", &"sharp_eyes"])
 element = 5
 block = 2
 art = ExtResource("5_art")
