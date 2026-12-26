@@ -24,6 +24,7 @@ display_name = "Dawn Lion"
 element = 5
 art = ExtResource("9_art")
 unit_class = 5
+flies = true
 max_hp = 99
 attack = 12
 attack_interval = 1.0

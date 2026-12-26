@@ -106,9 +106,10 @@ static func skills_on(plans: Dictionary) -> Dictionary:
 
 
 ## What comes for You in `plans` (see all()): {"attackers" (enemies going for You), "attacks" (their damage),
-## "skills" (what gets through Block), "shield", "loss" (HP you lose), "deadly"}.
+## "skills" (what gets through Block), "shield", "loss" (HP you lose), "deadly", "running" (marked walkers that
+## come for You but do not hit this turn)}.
 static func on_you(plans: Dictionary, sim: BattleSim) -> Dictionary:
-	var result := {"attackers": 0, "attacks": 0, "skills": 0, "shield": sim.commander.shield, "loss": 0, "deadly": false}
+	var result := {"attackers": 0, "attacks": 0, "skills": 0, "shield": sim.commander.shield, "loss": 0, "deadly": false, "running": 0}
 	for id: String in plans:
 		var plan: Dictionary = plans[id]
 		var coming := false
@@ -123,6 +124,8 @@ static func on_you(plans: Dictionary, sim: BattleSim) -> Dictionary:
 						result["skills"] += entry["damage"]
 		if coming:
 			result["attackers"] += 1
+		elif sim.marks != null and plan["target"] == sim.commander and sim.marks.is_running(sim.find_unit(id)):
+			result["running"] += 1
 	result["loss"] = maxi(result["attacks"] - result["shield"], 0) + result["skills"]
 	result["deadly"] = result["loss"] > 0 and result["loss"] >= sim.commander.hp
 	return result
@@ -229,8 +232,10 @@ static func _hits_of(effect: Effect) -> int:
 
 ## As in BattleSim._act: the target it has, else the nearest; You when no hero is left.
 static func _attack_target(sim: BattleSim, unit: BattleUnit) -> BattleUnit:
-	if sim.skill_rules.draws(unit) or (sim.marks != null and sim.marks.goes_for_you(unit)):
+	if sim.skill_rules.draws(unit):
 		return sim.commander
+	if sim.marks != null and sim.marks.goes_for_you(unit):
+		return sim.marks.plan_target(unit)
 	var taunt := sim.fusion_rules.taunter(sim, unit) if sim.fusion_rules != null else null
 	if taunt == null and sim.totem_rules != null:
 		taunt = sim.totem_rules.taunter(sim, unit)
@@ -248,6 +253,8 @@ static func _attack_target(sim: BattleSim, unit: BattleUnit) -> BattleUnit:
 
 ## Attacks left this turn: every step to its target costs one, a Stun its share of the turn.
 static func _attacks_left(sim: BattleSim, unit: BattleUnit, target: BattleUnit) -> int:
+	if target.is_commander and sim.marks != null and sim.marks.is_running(unit):
+		return sim.marks.hits_after_run(unit)
 	var cell := BattleSim.PLAYER_CELL if target.is_commander else target.cell
 	var steps := maxi(BattleSim.cells_apart(unit.cell, cell) - unit.attack_range, 0)
 	if sim.will_jump(unit) or sim.skill_rules.draws(unit) or (sim.marks != null and sim.marks.goes_for_you(unit)):
