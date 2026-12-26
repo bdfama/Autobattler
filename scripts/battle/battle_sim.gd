@@ -685,6 +685,7 @@ func _next_turn() -> void:
 		marks.draw()
 	EnemyPlans.draw_targets(self)
 	_emit("turn_start", {"turn": turn})
+	counts.on_turn_start()
 	BuildRelics.on_turn_start(self)
 	if trick_rules != null:
 		trick_rules.on_turn(self)

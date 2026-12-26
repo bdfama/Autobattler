@@ -563,6 +563,16 @@ func _own_spirits() -> Array[Dictionary]:
 	return _spirits.filter(func(s: Dictionary) -> bool: return s["unit"].is_alive())
 
 
+## Spirits on your side that live now.
+func spirit_count() -> int:
+	return _own_spirits().size()
+
+
+## A Spirit of a card: `made` needs "unit" (the owner), "data", "turns", "magic" and "source".
+func summon_spirit(core: FusionRules, sim: BattleSim, made: Dictionary, near: Vector2, hp: int, attack: int) -> void:
+	_add_spirit(core, sim, made, "Spirit", near, hp, attack, null)
+
+
 func _cast_spirit_call(core: FusionRules, sim: BattleSim, made: Dictionary) -> void:
 	var unit: BattleUnit = made["unit"]
 	_show(core, sim, made, [])
@@ -589,7 +599,8 @@ func _add_spirit(core: FusionRules, sim: BattleSim, made: Dictionary, title: Str
 		spirit.attack_range = look.attack_range
 	spirit.flags["cast"] = made
 	# Called while you plan: this turn counts as the first.
-	_spirits.append({"unit": spirit, "until": sim.tick + sim.turn_ticks_left() + sim.turn_ticks() * (int(made["data"].value("turns")) - 1 + BuildRelics.spirit_turns(sim))})
+	var turns: int = made["turns"] if made.has("turns") else int(made["data"].value("turns"))
+	_spirits.append({"unit": spirit, "until": sim.tick + sim.turn_ticks_left() + sim.turn_ticks() * (turns - 1 + BuildRelics.spirit_turns(sim))})
 	core.step(sim, made, "sprout", [spirit], [spirit.cell])
 
 

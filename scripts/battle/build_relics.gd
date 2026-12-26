@@ -56,10 +56,16 @@ static func on_burn(sim: BattleSim, target: BattleUnit) -> void:
 	_you_shield(sim, relics, &"smoke_screen")
 
 
-## Rain Gauge: every SKILL of a hero.
+## Rain Gauge and Encore: every SKILL of a hero.
 static func on_cast(sim: BattleSim, relics: RelicRules, unit: BattleUnit) -> void:
-	if relics.has(&"rain_gauge") and not unit.is_commander:
+	if unit.is_commander:
+		return
+	if relics.has(&"rain_gauge"):
 		_you_shield(sim, relics, &"rain_gauge")
+	if relics.has(&"encore"):
+		relics.build_state["encore"] = minf(relics.build_state.get("encore", 0.0) + relics.val(&"encore", "damage"),
+			relics.val(&"encore", "max"))
+		relics.flash(sim, &"encore")
 
 
 ## Static Cloak: after a card was counted in FightCounts.cards_this_turn.

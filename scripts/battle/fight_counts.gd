@@ -17,6 +17,10 @@ enum Kind {
 	MULT, ## The Mult now, without the extra of a Detonate.
 	FIGHTERS, ## Your heroes that stand now, totems not counted.
 	OPEN_PLACES, ## Hero places on the board nobody was put on.
+	SPIRITS, ## Your Spirits that live now.
+	TOP_STRENGTH, ## Strength of your strongest living hero.
+	CRITS_LAST_TURN, ## Crits of your side from the start of the last turn until this one.
+	SKILLS_TURN, ## SKILL cards played this turn.
 }
 
 const FULL_TEAM := 4
@@ -36,6 +40,10 @@ const WORDS := {
 	Kind.MULT: ["point of Mult", "points of Mult"],
 	Kind.FIGHTERS: ["hero you have", "heroes you have"],
 	Kind.OPEN_PLACES: ["empty hero place", "empty hero places"],
+	Kind.SPIRITS: ["Spirit you have", "Spirits you have"],
+	Kind.TOP_STRENGTH: ["Strength on your strongest hero", "Strength on your strongest hero"],
+	Kind.CRITS_LAST_TURN: ["Crit last turn", "Crits last turn"],
+	Kind.SKILLS_TURN: ["SKILL used this turn", "SKILLs used this turn"],
 }
 
 var deaths: int = 0
@@ -47,6 +55,10 @@ var last_element: Dictionary = {}
 ## In points, like all HP in a fight.
 var you_lost: int = 0
 var cards_this_turn: int = 0
+var skills_this_turn: int = 0
+var crits_last_turn: int = 0
+## `crits` when the running turn started.
+var _crits_at_start: int = 0
 ## Unit id -> turn its SKILL was played in (SkillCards).
 var skill_turn: Dictionary = {}
 ## Totals of your side for the unlock goals (totals()), damage in points.
@@ -57,6 +69,13 @@ var crits: int = 0
 var burn_damage: int = 0
 var thorns_damage: int = 0
 var detonate_kills: int = 0
+
+
+## The next turn starts: what counts per turn moves on.
+func on_turn_start() -> void:
+	crits_last_turn = crits - _crits_at_start
+	_crits_at_start = crits
+	skills_this_turn = 0
 
 
 func on_died(unit: BattleUnit, detonating: bool = false) -> void:
@@ -137,6 +156,15 @@ func of(kind: Kind, sim: BattleSim, target: BattleUnit) -> float:
 		Kind.OPEN_PLACES:
 			var placed := _heroes(sim, false).filter(func(u: BattleUnit) -> bool: return not u.is_totem()).size()
 			return maxi(sim.rules.slots_after(sim.world - 1) - placed, 0)
+		Kind.SPIRITS:
+			var core := sim.wisp_cards.summons(sim)
+			return core.moves.spirit_count() if core != null else 0
+		Kind.TOP_STRENGTH:
+			return _heroes(sim, true).reduce(func(best: int, u: BattleUnit) -> int: return maxi(best, u.strength_total()), 0)
+		Kind.CRITS_LAST_TURN:
+			return crits_last_turn
+		Kind.SKILLS_TURN:
+			return skills_this_turn
 	return 0.0
 
 
