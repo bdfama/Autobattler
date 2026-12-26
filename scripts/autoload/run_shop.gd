@@ -13,10 +13,10 @@ static func interest(run: Node) -> int:
 
 ## What the won fight of this node gives away, in this order and only what there is:
 ## {"kind": &"totem" | &"relic" | &"card", "options": Array, "picks": int}.
-## Empty on a node without a fight (the SHOP nodes of old saves). Picks (next_pick) are not in it.
+## Empty in Eternal and on a node without a fight (the SHOP nodes of old saves). Picks (next_pick) are not in it.
 static func free_offers(run: Node) -> Array[Dictionary]:
 	var free: Array[Dictionary] = []
-	if run.current_node < 0 or not run.map[run.current_node].is_battle():
+	if run.is_eternal() or run.current_node < 0 or not run.map[run.current_node].is_battle():
 		return free
 	var add := func(kind: StringName, options: Array, picks: int) -> void:
 		if not options.is_empty():
