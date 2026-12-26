@@ -1,5 +1,5 @@
 extends RefCounted
-## The start relic, relic prices, the Epics after a boss and the shop that fits your build.
+## The start relic and its rerolls, relic prices, the Epics after a boss and the shop that fits your build.
 ## Part of tests/run_tests.gd.
 
 var t ## The test run: check(), card() and lib.
@@ -25,6 +25,8 @@ func run() -> void:
 	_test_start_options()
 	_test_take()
 	_test_save()
+	_test_rerolls()
+	_test_strong_relics()
 	_test_prices()
 	_test_build()
 	_test_shop_fits()
@@ -44,6 +46,64 @@ func _neutral(r: RelicData) -> bool:
 	return r.element == CardData.Element.NEUTRAL
 
 
+func _modest(r: RelicData) -> bool:
+	return r.rarity == CardData.Rarity.COMMON or r.rarity == CardData.Rarity.UNCOMMON
+
+
+func _test_rerolls() -> void:
+	var saves: GDScript = load("res://scripts/autoload/run_save.gd")
+	var file: String = saves.file_path
+	saves.file_path = "user://run_build_test.json"
+	for class_id: StringName in [&"warrior", &"mage"]:
+		_start(class_id)
+		var seen: Array = state.next_pick()["options"].duplicate()
+		var left: Array = [state.start_relic_rerolls_left()]
+		var bad := 0
+		for i in 2:
+			bad += int(not state.reroll_start_relics())
+			var options: Array = state.next_pick()["options"]
+			bad += int(options.size() != 3 or not options.all(_modest) or options.any(seen.has))
+			bad += int(not options.all(func(r: RelicData) -> bool:
+					return state.start_relic_cards(r).size() == (0 if _neutral(r) else 2)))
+			seen.append_array(options)
+			left.append(state.start_relic_rerolls_left())
+		saves.checkpoint("map")
+		var kept: Array = state.next_pick()["options"].duplicate()
+		state.pending_picks.clear()
+		t.check(saves.resume() == "map" and state.next_pick()["options"] == kept and state.start_relic_rerolls_left() == 3,
+				"%s: rerolls are saved" % class_id)
+		for i in 3:
+			var before: Array = state.next_pick()["options"].duplicate()
+			bad += int(not state.reroll_start_relics())
+			var options: Array = state.next_pick()["options"]
+			bad += int(not options.all(_modest) or options.any(before.has))
+			left.append(state.start_relic_rerolls_left())
+		var last: Array = state.next_pick()["options"].duplicate()
+		t.check(bad == 0 and left == [5, 4, 3, 2, 1, 0], "%s: five rerolls with other relics: %d bad, %s" % [class_id, bad, left])
+		t.check(not state.reroll_start_relics() and state.next_pick()["options"] == last, "%s: then no more" % class_id)
+		state.take_pick(0)
+		t.check(state.start_relic_rerolls_left() == 0 and not state.reroll_start_relics(), "%s: none without the pick" % class_id)
+	saves.clear()
+	saves.file_path = file
+	state.owns_save = false
+
+
+## The strong relics come from shops and bosses: in the normal pool once your run can use them.
+func _test_strong_relics() -> void:
+	var missing: Array = []
+	for id: String in preload("res://tests/start_relic_tests.gd").STRONG:
+		var relic: RelicData = db.library.relics[StringName(id)]
+		_start()
+		for card: CardData in db.library.cards.values():
+			if card.kind == CardData.Kind.HERO and not card.is_totem() and card.id in [&"wildspark", &"cryo_frame"]:
+				state.acquire(card)
+			elif card.is_castable() and card.element == relic.element and state.deck.size() < 40:
+				state.acquire(card)
+		if not state._relic_pool().has(relic):
+			missing.append(id)
+	t.check(missing.is_empty(), "strong relics in shop and chest: missing %s" % [missing])
+
+
 func _test_start_options() -> void:
 	var bad := {}
 	for class_id: StringName in [&"warrior", &"mage"]:
@@ -54,7 +114,7 @@ func _test_start_options() -> void:
 			if pick.get("kind") != &"relic" or pick.get("why") != &"start" or options.size() != 3:
 				bad["pick"] = p_seed
 				continue
-			if not options.all(func(r: RelicData) -> bool: return r.start_choice and (state.places_heroes() or not r.needs_heroes)):
+			if not options.all(func(r: RelicData) -> bool: return _modest(r) and state._relic_pool().has(r)):
 				bad["flags"] = p_seed
 			if not options.any(_neutral) or options.all(_neutral):
 				bad["mix"] = p_seed
@@ -63,7 +123,7 @@ func _test_start_options() -> void:
 				if cards.size() != (0 if _neutral(relic) else 2) or not cards.all(func(c: CardData) -> bool:
 						return c.is_castable() and c.element == relic.element and c.rarity == CardData.Rarity.COMMON):
 					bad["cards"] = "%s %s" % [relic.id, p_seed]
-	t.check(bad.is_empty(), "start relic: three flagged ones, with and without element: %s" % [bad])
+	t.check(bad.is_empty(), "start relic: three modest ones, with and without element: %s" % [bad])
 	_start()
 	var first: Array = state.next_pick()["options"].duplicate()
 	_start()

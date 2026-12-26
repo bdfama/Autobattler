@@ -1,8 +1,8 @@
 extends RefCounted
-## The strong relics a run starts with (RelicData.start_choice). Part of tests/run_tests.gd.
+## The strong relics of the shop and the bosses. Part of tests/run_tests.gd.
 
 const HIGH_HP := 100000
-const START: Array[String] = ["phoenix_feather", "tidal_pearl", "verdant_crown", "storm_conductor", "eclipse_battery",
+const STRONG: Array[String] = ["phoenix_feather", "tidal_pearl", "verdant_crown", "storm_conductor", "eclipse_battery",
 	"path_of_light", "endless_fuse", "wild_deck", "weightless_deck", "echoing_hourglass", "blood_mana_inverter",
 	"lonely_wolf_chip", "zero_mana_juggernaut"]
 
@@ -77,11 +77,10 @@ func _total(sim: BattleSim) -> int:
 
 
 func _test_data() -> void:
-	var marked: Array = t.lib.relics.values().filter(func(r: RelicData) -> bool: return r.start_choice)
-	t.check(marked.size() == START.size(), "13 start relics: %d" % marked.size())
-	for id in START:
+	for id in STRONG:
 		var relic: RelicData = t.lib.relics[StringName(id)]
-		t.check(relic.start_choice and relic.art != null and not relic.build_description().contains("{"), "%s: start relic with a text" % id)
+		t.check(relic.rarity in [CardData.Rarity.EPIC, CardData.Rarity.LEGENDARY] and relic.art != null
+				and not relic.build_description().contains("{"), "%s: strong, with a text" % id)
 	for id: Array in [["phoenix_feather", 3], ["tidal_pearl", 1], ["verdant_crown", 2], ["storm_conductor", 6], ["eclipse_battery", 4], ["path_of_light", 5]]:
 		var relic: RelicData = t.lib.relics[StringName(id[0])]
 		t.check(relic.element == id[1] and relic.rarity == CardData.Rarity.EPIC
@@ -89,7 +88,7 @@ func _test_data() -> void:
 
 
 func _test_fights() -> void:
-	for id in START:
+	for id in STRONG:
 		var hero := CardInstance.new(t.card("cryo_frame"), 3)
 		var sim := BattleSim.new(t.lib.rules, 200, 200, [{"card": hero, "cell": Vector2i(3, 5)}],
 			t.lib.encounters[&"slimes"], 1, _relics([id]), 11)

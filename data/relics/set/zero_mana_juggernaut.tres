@@ -23,6 +23,5 @@ id = &"zero_mana_juggernaut"
 display_name = "Zero-Charge Juggernaut"
 art = ExtResource("art")
 rarity = 4
-start_choice = true
 needs_heroes = true
 effects = Array[ExtResource("1")]([SubResource("rule")])
