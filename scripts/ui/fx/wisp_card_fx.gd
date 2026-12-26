@@ -1,7 +1,8 @@
 class_name WispCardFx
 extends Control
 ## The shows of the four HaloWisp Legendary cards (DUMMY: his walk sheet, a sheet of props per look
-## and the rest in code): he arrives drunk, hyper, holy or as a swimsuit model and says a line in pixel
+## and the rest in code): he arrives drunk, hyper or holy, or turns himself into a woman in beachwear
+## for a moment, and says a line in pixel
 ## letters. Drawn from its own clock (`advance`), real time, holds nothing, takes no clicks and frees
 ## itself. The drunk one can `stay` small on the field, `cast_at` a point and `leave`.
 
@@ -17,10 +18,11 @@ const LINES := {
 			"Ooh, shiny. Where was I?", "I had an idea. I had nine."],
 	&"saint": ["Behold. Try not to drool.", "I am holy now. Do not touch.",
 			"Finally, a deck with standards.", "Kneel. Or don't. I'm floating."],
-	&"sexy": ["Darling, you fight for me now.", "Yes, this counts as armour.",
-			"Paparazzi, please. One at a time.", "Don't ask. Just clap."],
+	&"sexy": ["Not a word about this.", "He bought it. They always do.",
+			"It's called acting.", "Same wisp. Better disguise."],
 }
 const SECONDS := 3.5
+const SEXY_SECONDS := 4.2 ## The disguise takes a little longer.
 const SAY := 0.5
 const GONE := 2.8 ## The line leaves from here.
 const TYPE_SPEED := 40.0
@@ -31,8 +33,16 @@ const SMALL := 2
 const MIDDLE := Vector2(640, 232) ## Where his middle is when he stands in the show.
 const STAY_AT := Vector2(214, 330) ## The drunk one, beside your side of the field.
 const BOLT_SECONDS := 0.45
+## The disguise: six frames side by side (idle, wave, wave, sunglasses, hand at her mouth, hand out).
+const LADY_SHEET := "res://art/units/halowisp/looks/beach.png"
+const LADY_CELL := Vector2(80, 120)
+const LADY_ZOOM := 2
+const LADY_AT := Vector2(560, 142) ## Top left of her frame on the screen.
+const CHANGE := 1.15 ## He is gone in the smoke from here.
+const BACK := 3.45 ## And is himself again from here.
 const TOPPLE_SECONDS := 0.9
 const DOT := 4.0 ## Screen pixels of one pixel of the code-drawn bits.
+const PUFF_SECONDS := 0.6
 const HEART := [".##.##.", "#######", "#######", ".#####.", "..###..", "...#..."]
 const STAR := ["..#..", ".###.", "#####", ".###.", ".#.#."]
 const BUBBLE := [".###.", "#+..#", "#...#", "#...#", ".###."]
@@ -61,6 +71,7 @@ var target := Vector2(905, 235)
 var covered := Callable()
 
 var _figure: HaloWispFigure
+var _lady: Texture2D
 var _front := Control.new() ## Effects in front of him.
 var _text: PixelLine
 var _stays := false
@@ -82,7 +93,10 @@ func _init(p_kind: StringName = &"drunk", p_line: String = "") -> void:
 	z_index = 39
 	_text = PixelLine.new(WispLine.balanced(line, MOST_IN_A_ROW), LINE_AT, line.hash())
 	_figure = HaloWispFigure.new(ZOOM)
-	_figure.look = kind
+	if kind == &"sexy":
+		_lady = load(LADY_SHEET)
+	else:
+		_figure.look = kind
 	add_child(_figure)
 	_front.size = size
 	_front.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -112,6 +126,16 @@ func stay() -> void:
 
 func is_small() -> bool:
 	return _stays and time >= SECONDS
+
+
+## How long the show of this card lasts.
+func seconds() -> float:
+	return SEXY_SECONDS if kind == &"sexy" else SECONDS
+
+
+## True while he is the woman and not himself.
+func is_disguised() -> bool:
+	return kind == &"sexy" and time >= CHANGE and time < BACK
 
 
 ## A bolt of a random colour from him to `point`.
@@ -147,7 +171,7 @@ func advance(delta: float) -> void:
 	time += delta
 	if _leaving >= 0.0:
 		_leaving += delta
-	if (not _stays and time >= SECONDS) or _leaving >= TOPPLE_SECONDS:
+	if (not _stays and time >= seconds()) or _leaving >= TOPPLE_SECONDS:
 		queue_free()
 		return
 	visible = not (covered.is_valid() and covered.call())
@@ -220,28 +244,26 @@ func _move() -> void:
 				at.y += sin(PerfectFx.phase(time, 1.7, 1.95) * PI) * 22.0
 				at.y -= pow(PerfectFx.phase(time, 2.9, SECONDS), 2.0) * 460.0
 			&"sexy":
-				var walk := PerfectFx.phase(time, 0.0, 1.45)
-				at.x = lerpf(190.0, MIDDLE.x, walk)
-				if walk < 1.0:
-					at.y -= absf(sin(time * 11.0)) * 14.0
-					tilt = sin(time * 11.0) * 0.17
-				elif time < 2.75:
-					tilt = -0.14 if time < 2.05 else 0.14
-				else:
-					at.x = lerpf(MIDDLE.x, 1100.0, PerfectFx.phase(time, 2.75, SECONDS))
-					at.y -= absf(sin(time * 11.0)) * 14.0
-					tilt = sin(time * 11.0) * 0.17
+				var come := PerfectFx.ease_out(PerfectFx.phase(time, 0.0, 0.5))
+				at.x = lerpf(-140.0, MIDDLE.x, come)
+				at.y += sin(time * 10.0) * 24.0 * (1.0 - come)
+				if time > 0.55 and time < CHANGE:
+					tilt = -0.2 # Chin up, pleased with himself.
+				var off := pow(PerfectFx.phase(time, 3.75, SEXY_SECONDS), 2.0)
+				at = at.lerp(Vector2(1430, 130), off)
+				tilt += off * 0.35
 	_figure.zoom = zoom
 	_figure.tilt = tilt
 	_figure.position = (at - HaloWispFigure.size_at(zoom) * 0.5).round()
 	_figure.modulate.a = _fade()
+	_figure.visible = not is_disguised()
 
 
 func _fade() -> float:
 	if kind == &"saint" and not is_small():
 		return 1.0 - PerfectFx.phase(time, 3.15, SECONDS)
 	if kind == &"sexy":
-		return minf(PerfectFx.phase(time, 0.0, 0.2), 1.0 - PerfectFx.phase(time, 3.25, SECONDS))
+		return minf(PerfectFx.phase(time, 0.0, 0.2), 1.0 - PerfectFx.phase(time, 4.05, SEXY_SECONDS))
 	return 1.0
 
 
@@ -270,7 +292,7 @@ func _draw() -> void:
 		&"saint":
 			_draw_beam()
 		&"sexy":
-			_draw_catwalk()
+			_draw_shadow()
 
 
 func _draw_speed() -> void:
@@ -315,16 +337,9 @@ func _draw_beam() -> void:
 					Color(1.0, 0.9, 0.4, there))
 
 
-func _draw_catwalk() -> void:
-	var there := minf(PerfectFx.phase(time, 0.0, 0.2), 1.0 - PerfectFx.phase(time, 3.2, SECONDS))
-	var top := 308.0
-	draw_rect(Rect2(150, top, 980, 40), Color(EDGE, there))
-	draw_rect(Rect2(154, top + 4, 972, 20), Color(Color("ff8fc0"), there))
-	draw_rect(Rect2(154, top + 24, 972, 12), Color(Color("c2347a"), there))
-	for i in 20:
-		draw_rect(Rect2(170 + i * 48, top + 4, 20, 20), Color(Color("ffb3d6"), there))
-		var lit := (i + int(time * 8.0)) % 3 == 0
-		_block(self, Rect2(178 + i * 48, top + 28, 8, 4), Color(Color("fff6a8") if lit else PINK, there))
+func _draw_shadow() -> void:
+	if is_disguised():
+		_oval(self, LADY_AT + Vector2(40, 117) * LADY_ZOOM, Vector2(46, 9), Color(0, 0, 0, 0.35))
 
 
 # --- in front of him ---
@@ -341,17 +356,19 @@ func _draw_front() -> void:
 			&"saint":
 				_draw_blessing()
 			&"sexy":
-				_draw_glamour()
+				_draw_disguise()
 		_draw_line()
 
 
 func _draw_line() -> void:
-	if time < SAY:
+	var say := 1.5 if kind == &"sexy" else SAY
+	var gone := 3.6 if kind == &"sexy" else GONE
+	if time < say:
 		return
 	var middle := PixelLine.rect_of(WispLine.balanced(line, MOST_IN_A_ROW), LINE_AT).get_center()
 	var look := KINDS.find(kind) * 2 % WispLine.LOOKS
-	_text.paint((time - SAY) * TYPE_SPEED, func(at: Vector2, luck: float, drift: float) -> Vector3:
-		return Looks.leave(look, at, luck, drift, time, GONE, middle))
+	_text.paint((time - say) * TYPE_SPEED, func(at: Vector2, luck: float, drift: float) -> Vector3:
+		return Looks.leave(look, at, luck, drift, time, gone, middle))
 	_text.draw(_front)
 
 
@@ -467,36 +484,85 @@ static func _card_width(v: float, i: int) -> float:
 	return maxf(18.0, 48.0 * absf(cos((1.0 - v) * 5.0 + i * 0.3 * (1.0 - v))))
 
 
-func _draw_glamour() -> void:
-	for flash in [Vector3(0.4, 330, 150), Vector3(0.8, 930, 110), Vector3(1.15, 420, 80),
-			Vector3(1.5, 860, 260), Vector3(1.62, 420, 240)]:
-		var v := PerfectFx.phase(time, flash.x, flash.x + 0.2)
-		if v <= 0.0 or v >= 1.0:
-			continue
-		var at := Vector2(flash.y, flash.z)
-		_front.draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, 0.14 * (1.0 - v)))
-		for i in 8:
-			var reach := (70.0 if i % 2 == 0 else 38.0) * (1.0 - v)
-			for step in range(0, int(reach), 8):
-				_block(_front, Rect2(at + Vector2.from_angle(i * TAU / 8.0) * step, Vector2(8, 8)),
-						Color(1, 1, 1, 1.0 - v))
-	var mouth := _on_him(Vector2(46, 55))
-	if time > 1.75 and time < 1.95:
-		_stamp(_front, HEART, mouth, 6.0, Color("ff2f6e"))
+func _draw_disguise() -> void:
+	if time > 0.55 and time < CHANGE:
+		_draw_smug()
+	if is_disguised():
+		_front.draw_texture_rect_region(_lady, Rect2(LADY_AT, LADY_CELL * LADY_ZOOM),
+				Rect2(Vector2(_lady_frame() * LADY_CELL.x, 0), LADY_CELL))
+	var hand := LADY_AT + Vector2(70, 30) * LADY_ZOOM
 	for i in 6:
-		var v := PerfectFx.phase(time, 1.9 + i * 0.08, 2.5 + i * 0.08)
+		var v := PerfectFx.phase(time, 2.75 + i * 0.07, 3.25 + i * 0.07)
 		if v <= 0.0 or v >= 1.0:
 			continue
-		var at := mouth.lerp(target, v) + Vector2(0, -sin(v * PI) * (50.0 + i % 3 * 35.0)
-				+ sin(v * 14.0 + i) * 12.0)
+		var at := hand.lerp(target, v) + Vector2(0, -sin(v * PI) * (40.0 + i % 3 * 30.0)
+				+ sin(v * 14.0 + i) * 10.0)
 		_stamp(_front, HEART, at, 6.0 if i == 0 else 4.0, PINK if i % 2 == 0 else Color("ff2f6e"))
-	var pop := PerfectFx.phase(time, 2.5, 3.2)
+	var pop := PerfectFx.phase(time, 3.25, 3.95)
 	if pop > 0.0 and pop < 1.0:
 		var big := 6.0 + roundf(sin(minf(pop * 2.0, 1.0) * PI * 0.5) * 6.0)
 		_stamp(_front, HEART, target, big, Color(PINK, 1.0 - PerfectFx.phase(pop, 0.6, 1.0)))
 		for i in 9:
 			var at := target + Vector2.from_angle(i * TAU / 9.0) * (30.0 + PerfectFx.ease_out(pop) * 80.0)
 			_stamp(_front, HEART, at, 3.0, Color(Color("ff8fc0"), 1.0 - pop))
+	for start in [CHANGE - 0.2, BACK - 0.2]:
+		_draw_puff(PerfectFx.phase(time, start, start + PUFF_SECONDS))
+
+
+func _lady_frame() -> int:
+	if time >= 2.75:
+		return 5
+	if time >= 2.5:
+		return 4
+	if time >= 2.1:
+		return 3
+	if time >= 1.45:
+		return 1 + int((time - 1.45) / 0.16) % 2
+	return 0
+
+
+## Half-shut eyes and a grin on one side, over his own face, and a glint.
+func _draw_smug() -> void:
+	var corner := Vector2(36, 46) # The top left of his face in the frame.
+	_front.draw_set_transform(_on_him(corner), _figure.tilt, Vector2(_figure.zoom, _figure.zoom))
+	for eye in [Vector2(36, 46), Vector2(49, 46)]:
+		_front.draw_rect(Rect2(eye - corner, Vector2(8, 4)), Color("eef3ea"))
+		_front.draw_rect(Rect2(eye - corner + Vector2(0, 4), Vector2(8, 1)), EDGE)
+	_front.draw_rect(Rect2(Vector2(43, 54) - corner, Vector2(7, 3)), Color("e4eee8"))
+	for at in [Vector2(43, 55), Vector2(44, 56), Vector2(45, 56), Vector2(46, 56), Vector2(47, 56),
+			Vector2(48, 55), Vector2(49, 54)]:
+		_front.draw_rect(Rect2(at - corner, Vector2.ONE), EDGE)
+	_front.draw_set_transform(Vector2.ZERO)
+	if time > 0.7 and time < 0.95:
+		_stamp(_front, STAR, _on_him(Vector2(62, 40)), DOT * 1.5, Color.WHITE)
+
+
+## Smoke from head to foot, thickest at the change, with sparkles thrown out of it.
+func _draw_puff(v: float) -> void:
+	if v <= 0.0 or v >= 1.0:
+		return
+	var middle := Vector2(640, 262)
+	var grow := PerfectFx.ease_out(minf(v / 0.35, 1.0))
+	var thin := 1.0 - PerfectFx.phase(v, 0.45, 1.0)
+	for i in 34:
+		var way := Vector2.from_angle(i * 2.4)
+		var reach := sqrt((i + 0.5) / 34.0)
+		var at := middle + way * reach * Vector2(72, 122) * (0.4 + 0.6 * grow + 0.5 * v)
+		var half := (20.0 + i * 7 % 17) * grow * (0.35 + 0.65 * thin)
+		var color := Color.WHITE if i % 3 == 0 else (Color("ffd0e4") if i % 3 == 1 else Color("ff9cc6"))
+		_puff_ball(at, half, Color(color, minf(thin * 1.6, 1.0)))
+	for i in 14:
+		var at := middle + Vector2.from_angle(i * TAU / 14.0 + 0.2) * Vector2(110, 140) * (0.5 + v)
+		_stamp(_front, STAR, at, 4.0 if i % 2 == 0 else 3.0,
+				Color(Color("fff3a0"), 1.0 - PerfectFx.phase(v, 0.6, 1.0)))
+
+
+## A round of smoke in whole pixels.
+func _puff_ball(at: Vector2, half: float, color: Color) -> void:
+	var rows := int(half / DOT)
+	for y in range(-rows, rows + 1):
+		var wide := roundf(sqrt(maxf(half * half - y * DOT * y * DOT, 0.0)) / DOT) * DOT
+		_block(_front, Rect2(at.x - wide, at.y + y * DOT, wide * 2.0, DOT), color)
 
 
 # --- pixels ---

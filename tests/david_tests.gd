@@ -120,9 +120,9 @@ func _test_ready_decks() -> void:
 ## The HaloWisp Legendaries in a run: they never level or merge, and the run says what HaloWisp picks from.
 func _test_wisp_cards() -> void:
 	run_state.start_run(warrior, 3, save.ready_deck(warrior, "HaloWisp Party"))
-	var ids: Array[StringName] = [&"drunk_halowisp", &"adhd_halowisp", &"saint_halowisp"]
+	var ids: Array[StringName] = [&"drunk_halowisp", &"adhd_halowisp", &"saint_halowisp", &"charming_halowisp"]
 	var wisps: Array = run_state.deck.filter(func(c: CardInstance) -> bool: return ids.has(c.data.id))
-	t.check(wisps.size() == 3 and wisps.all(func(c: CardInstance) -> bool:
+	t.check(wisps.size() == 4 and wisps.all(func(c: CardInstance) -> bool:
 		return c.data.rarity == CardData.Rarity.LEGENDARY and c.data.combo_type == CardData.ComboType.BRIDGE and c.get_cost() <= 3 \
 			and run_state.max_level_of(c.data) == 1 and not run_state.upgradable_spells().has(c) \
 			and not run_state.can_acquire(c.data)), "HaloWisp cards: Legendary Bridges that never level")
