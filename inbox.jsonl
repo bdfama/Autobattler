@@ -65,3 +65,4 @@
 {"context":{"game_version":"","run":{"active":false},"screen":"deck_builder"},"message":"Cinder Slash deal 20 dmg and apply 4 burn","screenshot":"screenshots/2026-12-26_10-28-55.png","status":"new","time":"2026-12-26 10:28:55"}
 {"context":{"game_version":"","run":{"active":false},"screen":"deck_builder"},"message":"single target","screenshot":"screenshots/2026-12-26_10-29-05.png","status":"new","time":"2026-12-26 10:29:05"}
 {"context":{"game_version":"","run":{"active":false},"screen":"deck_builder"},"message":"Collant flush Heal for 25% missing health (can't overheal)","screenshot":"screenshots/2026-12-26_10-29-43.png","status":"new","time":"2026-12-26 10:29:43"}
+{"context":{"game_version":"","run":{"active":false},"screen":"deck_builder"},"message":"Curse of Dread Circle (mid groot 3 blokken breed zeg maar) apply weak for 2 turns","screenshot":"screenshots/2026-12-26_10-32-17.png","status":"new","time":"2026-12-26 10:32:17"}
