@@ -47,6 +47,8 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
 ## Where things are
 - `scripts/battle/`: `battle_sim.gd` (fight), `battle_unit.gd`, `battle_bot.gd` (headless player), `fight_deck.gd`,
   `board_layout.gd`, `damage_preview.gd`, `enemy_plans.gd`, `fight_counts.gd`, `fight_sources.gd`, `flat_hits.gd` (hit/hurt), `gear_stats.gd` (item numbers).
+- Damage and picking live outside the sim, which keeps thin calls to them: `hit_rules.gd` (hits, HP loss, basic attack), `block_rules.gd`,
+  `reaction_rules.gd` (marks, reactions), `target_rules.gd` (effect and unit targets), `aim_rules.gd` (card aim and click picks).
 - Rules, one file each (`*_rules.gd`): `team_mult.gd`, recipe, ultimate, player_skill,
   relic (+`element_relics`, `relic_points`), bond (+`bond_more`), boss (+`boss_skills`), ban, trick, linger, totem, perk, mark, wisphalo,
   gold, shield (+`world_growth`: enemy Thorns/Burn/Poison damage and card Shield x`card_power`), bench (`set_bench`, only before the first End turn), hero (+`hero_moves`), fusion (+`fusion_set`, `fusion_nature`, `fusion_mech`).

@@ -985,18 +985,6 @@ func start() -> Array[Dictionary]:
 	return _take_events()
 
 
-## The living enemy with the lowest HP; ties: the nearest, then the first.
-func _lowest_hp_foe(unit: BattleUnit) -> BattleUnit:
-	var best: BattleUnit = null
-	for foe in living(Team.ENEMY):
-		if foe.flags.has("wake"):
-			continue
-		if best == null or foe.hp < best.hp \
-				or (foe.hp == best.hp and _distance_sq(unit.cell, foe.cell) < _distance_sq(unit.cell, best.cell)):
-			best = foe
-	return best
-
-
 ## The enemy the player sent this hero at, while it is there to be hit; else null. The order itself
 ## stays until that enemy dies or the player aims another skill of the hero at an enemy.
 func ordered_target(unit: BattleUnit) -> BattleUnit:
@@ -1801,234 +1789,9 @@ func _cast_pair(pair: SkillComboData, kind: StringName, level: int = 0) -> void:
 	_chosen = previous[8]
 
 
-## Living units an aimed card would hit with its area at `aim`: not everyone inside when it only
-## picks some of them (a random pick shows all it can choose from). `chosen` is the clicked unit.
-func aim_targets(card: CardInstance, aim: Vector2, chosen: BattleUnit = null) -> Array[BattleUnit]:
-	var result: Array[BattleUnit] = []
-	if not card.data.is_aimed():
-		return result
-	var enemies := card.data.aims_at_enemies()
-	var side := living(Team.ENEMY if enemies else Team.PLAYER)
-	var inside := _in_area(side, aim, spell_radius(card), card.data.aim_shape)
-	for effect in card.data.effects:
-		if effect == null or effect.targets_enemies() != enemies:
-			continue
-		for unit in _aim_picks(effect, inside, aim, chosen):
-			if not result.has(unit):
-				result.append(unit)
-	# A player without fighters is their own ally, wherever they aim.
-	if not enemies and _stands_alone() and commander.is_alive():
-		result.append(commander)
-	return result
-
-
-## The units `inside` the area that `effect` picks, like get_targets() does.
-func _aim_picks(effect: Effect, inside: Array[BattleUnit], aim: Vector2, chosen: BattleUnit) -> Array[BattleUnit]:
-	match effect.target:
-		Effect.Target.ENEMY, Effect.Target.ALLY:
-			var rest := inside.duplicate()
-			var result: Array[BattleUnit] = []
-			while result.size() < effect.target_count and not rest.is_empty():
-				var next := chosen if rest.has(chosen) else _closest_to(rest, aim)
-				result.append(next)
-				rest.erase(next)
-			return result
-		Effect.Target.WEAKEST_ALLY, Effect.Target.STRONGEST_ALLY, Effect.Target.WEAKEST_ENEMY, \
-				Effect.Target.STRONGEST_ENEMY, Effect.Target.FULLEST_ENEMY:
-			return _pick(inside, effect.target, effect.target_count, chosen)
-		Effect.Target.SELF:
-			return []
-	return inside
-
-
 ## The enemy the player clicked for what is being played, or null.
 func chosen_foe() -> BattleUnit:
 	return _chosen if _chosen != null and _chosen.is_alive() and _chosen.team == Team.ENEMY else null
-
-
-## Units to click one of when playing `card`, which has no area to aim: enemies for a card that hits
-## one of them, heroes and You for one that goes on a chosen hero. Empty = it is played at once.
-func card_picks(card: CardInstance) -> Array[BattleUnit]:
-	var result: Array[BattleUnit] = []
-	if card.data.is_aimed() or not card.data.is_castable():
-		return result
-	for move in card.data.moves:
-		for unit in _move_picks(move, unit_of(card)):
-			if not result.has(unit):
-				result.append(unit)
-	if Effect.any_picks_enemy(card.data.effects):
-		result.append_array(living(Team.ENEMY))
-	if is_own_skill(card):
-		# Skills of the Player are about the Player, but for the one that calls a hero.
-		if PlayerSkillRules.mode_of(card.data) == PlayerSkillEffect.Mode.WAR_HORN:
-			result.append_array(skill_rules.callable_heroes(self))
-	elif card.data.needs_target() and not living(Team.PLAYER).is_empty():
-		result.append_array(living(Team.PLAYER))
-		result.append(commander)
-	return result
-
-
-## Who you can click for a CARD, SKILL or ULTIMATE.
-func _move_picks(move: HeroMoveData, unit: BattleUnit) -> Array[BattleUnit]:
-	match move.pick:
-		HeroMoveData.Pick.ENEMY:
-			return living(Team.ENEMY)
-		HeroMoveData.Pick.HERO, HeroMoveData.Pick.OTHER_HERO:
-			var heroes := living(Team.PLAYER)
-			heroes.assign(heroes.filter(func(u: BattleUnit) -> bool:
-				return not u.is_totem() and (u != unit or move.pick == HeroMoveData.Pick.HERO)))
-			return heroes
-	return [] as Array[BattleUnit]
-
-
-## The same for the next skill of `unit` when it has no shape to aim: enemies when a fusion or gear
-## skill or an ability hits one of them, heroes in reach when it helps the weakest one.
-func skill_picks(unit: BattleUnit) -> Array[BattleUnit]:
-	var result: Array[BattleUnit] = []
-	if not skill_aim(unit).is_empty():
-		return result
-	var at_enemy := Effect.any_picks_enemy(unit.ability_effects) \
-		or (not unit.part_ability.is_empty() and Effect.any_picks_enemy(unit.part_ability["effects"])) \
-		or unit.skill_casts.any(func(cast: Dictionary) -> bool: return Effect.any_picks_enemy(cast["effects"]))
-	if not unit.hero_skills.is_empty():
-		var entry := _hero_entry(unit, unit.next_skill)
-		if entry.has("fusion") and entry["fusion"] is HeroMoveData:
-			result.append_array(_move_picks(entry["fusion"], unit))
-			at_enemy = at_enemy and not result.any(func(u: BattleUnit) -> bool: return u.team == Team.ENEMY)
-		elif entry.has("fusion"):
-			at_enemy = at_enemy or FusionRules.PICKS.has(entry["fusion"].id)
-		else:
-			var skill: Dictionary = HeroSkill.TEMPLATES[entry["index"]]
-			if (skill.has("shield") or skill.has("heal") or skill.get("buff", "") == "allies") and not unit.companion \
-					and (entry["unit"] as UnitData).hero_class.support_reach == HeroClassData.Reach.WEAKEST_ALLY:
-				result.append_array(_support_picks(unit))
-	if at_enemy:
-		result.append_array(living(Team.ENEMY))
-	return result
-
-
-## Heroes within the cast range of `unit`.
-func _support_picks(unit: BattleUnit) -> Array[BattleUnit]:
-	var result: Array[BattleUnit] = []
-	result.assign(living(unit.team).filter(func(u: BattleUnit) -> bool: return _in_reach(unit.cell, Vector2(u.cell), _cast_range(unit))))
-	return result
-
-
-## Where to aim when nobody does (a cell; lines and circles smaller than a cell also try half cells): most units in the area, then most missing HP (heals)
-## or closest to your side, then the best centered. Does not use the rng.
-func best_aim(card: CardInstance) -> Vector2:
-	if PlayerSkillRules.mode_of(card.data) == PlayerSkillEffect.Mode.BANNER:
-		return Vector2(skill_rules.banner_spot(self, card.data, NO_AIM))
-	var enemies := card.data.aims_at_enemies()
-	var side := living(Team.ENEMY if enemies else Team.PLAYER)
-	var heals := card.data.effects.any(func(e: Effect) -> bool:
-		return (e is HealEffect or e is ReviveEffect) and not e.targets_enemies())
-	var wanted := _wanted_target(card.data, side, enemies, heals)
-	var best := Vector2(BOARD_WIDTH / 2, 2 if enemies else PLAYER_FIRST_ROW + 2)
-	var best_score: Array = []
-	var radius := spell_radius(card)
-	# A line or a small circle that hits everyone inside can sit between cells to cover more.
-	var small := card.data.aim_shape == CardData.AimShape.CIRCLE and radius < 1.0 \
-		and card.data.effects.any(func(e: Effect) -> bool: return e != null and e.target == Effect.Target.ALL_ENEMIES)
-	var step_x := 0.5 if small or card.data.aim_shape == CardData.AimShape.COLUMN else 1.0
-	var step_y := 0.5 if small or card.data.aim_shape == CardData.AimShape.ROW else 1.0
-	for row in int((BOARD_HEIGHT - 1) / step_y) + 1:
-		for column in int((BOARD_WIDTH - 1) / step_x) + 1:
-			var spot := Vector2(column * step_x, row * step_y)
-			var hit := _in_area(side, spot, radius, card.data.aim_shape)
-			if hit.is_empty():
-				continue
-			var priority := 0
-			var spread := 0.0
-			for unit in hit:
-				priority += unit.max_hp - unit.hp if heals else unit.cell.y
-				spread += spot.distance_squared_to(Vector2(unit.cell))
-			var has_wanted := 0
-			var near := 0.0
-			if not wanted.is_empty():
-				var unit: BattleUnit = wanted["unit"]
-				has_wanted = int(hit.has(unit))
-				if wanted["center"]:
-					near = -spot.distance_squared_to(Vector2(unit.cell))
-			# Compared in order, higher wins.
-			var score: Array = [has_wanted, near, hit.size(), priority, -spread, spot.y, -absf(spot.x - BOARD_WIDTH / 2), -spot.x]
-			if best_score.is_empty() or score > best_score:
-				best = spot
-				best_score = score
-	return best
-
-
-## The one unit a single-target card must reach: {"unit", "center": aim right at it}; empty = none.
-func _wanted_target(data: CardData, side: Array[BattleUnit], enemies: bool, heals: bool) -> Dictionary:
-	if side.is_empty():
-		return {}
-	for effect in data.effects:
-		if effect == null or effect.targets_enemies() != enemies:
-			continue
-		var kind := effect.target
-		var center := false
-		if kind == Effect.Target.ALLY and not heals:
-			kind = Effect.Target.STRONGEST_ALLY
-			center = true
-		elif kind == Effect.Target.ENEMY and (effect is StatModEffect or effect is ManaEffect or effect is CorruptEffect):
-			kind = Effect.Target.STRONGEST_ENEMY
-			center = true
-		elif kind == Effect.Target.ALLY:
-			kind = Effect.Target.WEAKEST_ALLY
-			center = true
-		elif not kind in [Effect.Target.WEAKEST_ENEMY, Effect.Target.STRONGEST_ENEMY, Effect.Target.FULLEST_ENEMY,
-				Effect.Target.STRONGEST_ALLY]:
-			continue
-		return {"unit": _ranked(side, kind), "center": center}
-	return {}
-
-
-## The first of `candidates` that is the weakest, strongest or fullest.
-func _ranked(candidates: Array[BattleUnit], kind: Effect.Target) -> BattleUnit:
-	var best := candidates[0]
-	for unit in candidates:
-		match kind:
-			Effect.Target.WEAKEST_ALLY, Effect.Target.WEAKEST_ENEMY:
-				if unit.hp * best.max_hp < best.hp * unit.max_hp:
-					best = unit
-			Effect.Target.STRONGEST_ALLY, Effect.Target.STRONGEST_ENEMY:
-				if unit.attack > best.attack:
-					best = unit
-			Effect.Target.FULLEST_ENEMY:
-				if unit.mana * maxi(best.max_mana, 1) > best.mana * maxi(unit.max_mana, 1):
-					best = unit
-	return best
-
-
-## A cone starts at `origin` and points at `center`; with `center` on the origin, to `forward`.
-func _in_area(candidates: Array[BattleUnit], center: Vector2, radius: float, shape: CardData.AimShape,
-		origin: Vector2 = Vector2.ZERO, forward: Vector2 = Vector2.UP, half_length: float = INF) -> Array[BattleUnit]:
-	var result: Array[BattleUnit] = []
-	var direction := center - origin
-	if direction.length() <= AIM_EPSILON:
-		direction = forward
-	for unit in candidates:
-		var cell := Vector2(unit.cell)
-		var distance: float
-		match shape:
-			CardData.AimShape.ROW:
-				if absf(cell.x - center.x) > half_length + AIM_EPSILON:
-					continue
-				distance = absf(cell.y - center.y)
-			CardData.AimShape.COLUMN:
-				if absf(cell.y - center.y) > half_length + AIM_EPSILON:
-					continue
-				distance = absf(cell.x - center.x)
-			CardData.AimShape.CONE:
-				var to_cell := cell - origin
-				if absf(direction.angle_to(to_cell)) > deg_to_rad(CONE_HALF_ANGLE) + AIM_EPSILON:
-					continue
-				distance = to_cell.length()
-			_:
-				distance = cell.distance_to(center)
-		if distance <= radius + AIM_EPSILON:
-			result.append(unit)
-	return result
 
 
 ## A curse card was drawn: its effects hit your side. Source is the player.
@@ -2247,78 +2010,6 @@ func world_end_spares(p_turn: int) -> bool:
 ## Turns that still run in full before WISPHALO strikes; 0 = it strikes when this turn ends.
 func turns_until_world_end() -> int:
 	return maxi(world_end_start() - turn, 0)
-
-
-func _attack(unit: BattleUnit, foe: BattleUnit) -> void:
-	_emit("attack", {"unit": unit.id, "target": foe.id})
-	unit.attacks_made += 1
-	if unit.team == Team.PLAYER:
-		counts.attacks += 1
-	var attack_source := _unit_source(unit, &"attack", &"", "Basic attack")
-	if not attack_source.is_empty():
-		_row(attack_source)["uses"] += 1
-	if _misses(unit, foe) \
-			or (perk_rules != null and perk_rules.dodges(self, unit, foe)):
-		_emit("miss", {"source": unit.id, "target": foe.id})
-		return
-	gold_rules.on_attack(unit) # Before the damage: the last hit of a fight still pays.
-	var strength := unit.attack if hero_rules == null else hero_rules.swing(self, unit)
-	var previous_source := _source
-	_source = attack_source
-	deal_damage(unit, foe, strength, true)
-	if foe.is_alive() or foe.is_commander:
-		_caster = unit
-		for effect in unit.on_hit_effects:
-			if effect != null:
-				effect.apply(self, unit, unit.level - 1, foe)
-		for entry in unit.part_on_hit:
-			_current_element = entry["element"]
-			(entry["effect"] as Effect).apply(self, unit, entry["level"] - 1, foe)
-		_current_element = -1
-		for entry in unit.item_on_hit:
-			_current_element = entry["element"]
-			_source = _gear_source(unit, entry["skill"], attack_source)
-			(entry["effect"] as Effect).apply(self, unit, entry["level"] - 1, foe)
-			_current_element = -1
-		_caster = null
-	_source = attack_source
-	_count_attack(unit, foe)
-	if perk_rules != null:
-		perk_rules.after_attack(self, unit, foe, strength)
-	if fusion_rules != null:
-		fusion_rules.after_attack(self, unit, foe, strength)
-	if hero_rules != null and not finished:
-		hero_rules.after_attack(self, unit, foe, strength)
-	if totem_rules != null:
-		totem_rules.after_attack(self, unit, foe)
-	_source = previous_source
-	if unit.team == Team.PLAYER and foe.is_alive():
-		_relic_hook(func(effect: RelicEffect) -> bool: return effect.on_attack(self, unit, foe))
-
-
-## "miss" of the attacker and "dodge" of the target. No rng roll when both are 0.
-func _misses(unit: BattleUnit, foe: BattleUnit) -> bool:
-	var miss := unit.mod_of("miss") / 100.0
-	var dodge := foe.mod_of("dodge") / 100.0
-	var chance := 1.0 - (1.0 - miss) * (1.0 - dodge)
-	return chance > 0.0 and rng.randf() < chance
-
-
-## Hit-count passives: every Nth basic attack adds its bonus .
-func _count_attack(unit: BattleUnit, foe: BattleUnit) -> void:
-	for passive in unit.nth_attacks:
-		passive["count"] += 1
-		if passive["count"] % int(passive["every"]) != 0 or not foe.is_alive():
-			continue
-		var previous_source := _source
-		_source = _gear_source(unit, passive["skill"], _source)
-		if passive["damage"] > 0:
-			_current_element = passive["element"]
-			deal_damage(unit, foe, passive["damage"])
-			_current_element = -1
-		_source = previous_source
-		if passive["stun_ticks"] > 0:
-			stun(foe, passive["stun_ticks"])
 
 
 ## Stuns for a number of ticks (bosses: half). Ignored while stunned or just recovered,
@@ -3242,70 +2933,6 @@ func _deal_skill_damage(source: BattleUnit, target: BattleUnit, amount: float, m
 	_magic = false
 
 
-## Units a hero skill reaches (HeroClassData.Reach). Allies only within `cast_range` of the
-## caster; You always counts.
-func reach_targets(unit: BattleUnit, reach: HeroClassData.Reach, cast_range: float = INF) -> Array[BattleUnit]:
-	var foes := living(Team.ENEMY if unit.team == Team.PLAYER else Team.PLAYER)
-	var result: Array[BattleUnit] = []
-	if unit.companion and reach in [HeroClassData.Reach.SELF, HeroClassData.Reach.SELF_AND_ADJACENT,
-			HeroClassData.Reach.WEAKEST_ALLY, HeroClassData.Reach.ALL_ALLIES]:
-		var team := _companion_team()
-		return _pick(team, Effect.Target.WEAKEST_ALLY, 1) if reach == HeroClassData.Reach.WEAKEST_ALLY else team
-	match reach:
-		HeroClassData.Reach.SELF:
-			result.append(unit)
-			return result
-		HeroClassData.Reach.ALL_ALLIES:
-			result.assign(living(unit.team).filter(func(u: BattleUnit) -> bool: return _in_reach(unit.cell, Vector2(u.cell), cast_range)))
-			return result
-		HeroClassData.Reach.SELF_AND_ADJACENT:
-			result.assign(living(unit.team).filter(func(u: BattleUnit) -> bool: return _distance(u.cell, unit.cell) <= 1))
-			return result
-		HeroClassData.Reach.WEAKEST_ALLY:
-			var all := get_targets(unit, Effect.Target.WEAKEST_ALLY)
-			if _chosen != null and _support_picks(unit).has(_chosen):
-				result.append(_chosen)
-				result.append_array(all.filter(func(u: BattleUnit) -> bool: return u.is_commander))
-				return result
-			if cast_range == INF or all.all(func(u: BattleUnit) -> bool: return u.is_commander or _in_reach(unit.cell, Vector2(u.cell), cast_range)):
-				return all
-			var near := living(unit.team).filter(func(u: BattleUnit) -> bool: return _in_reach(unit.cell, Vector2(u.cell), cast_range))
-			result.assign(_pick(near, Effect.Target.WEAKEST_ALLY, 1))
-			result.append_array(all.filter(func(u: BattleUnit) -> bool: return u.is_commander))
-			return result
-	if foes.is_empty():
-		return result
-	var front := unit.target if unit.target != null and unit.target.is_alive() else _closest_to_source(unit, foes)
-	match reach:
-		HeroClassData.Reach.MARKED:
-			var marked := foes.filter(func(u: BattleUnit) -> bool: return u.mark != CardData.Element.NEUTRAL)
-			result.append(front if marked.is_empty() or marked.has(front) else marked[0])
-		HeroClassData.Reach.LOWEST_HP:
-			var weakest := foes[0]
-			for foe in foes:
-				if foe.hp < weakest.hp:
-					weakest = foe
-			result.append(weakest)
-		HeroClassData.Reach.REAR:
-			var rear := foes[0].cell.y
-			for foe in foes:
-				rear = mini(rear, foe.cell.y)
-			result.assign(foes.filter(func(u: BattleUnit) -> bool: return u.cell.y <= rear + 1))
-		HeroClassData.Reach.ALL_ENEMIES:
-			result = foes
-		HeroClassData.Reach.ADJACENT:
-			result.assign(foes.filter(func(u: BattleUnit) -> bool: return _distance(u.cell, unit.cell) <= 1))
-		HeroClassData.Reach.LINE:
-			result.assign(foes.filter(func(u: BattleUnit) -> bool: return u.cell.x == front.cell.x))
-		HeroClassData.Reach.CONE:
-			result.assign(foes.filter(func(u: BattleUnit) -> bool: return _distance(u.cell, front.cell) <= 1 and u.cell.y <= front.cell.y))
-		HeroClassData.Reach.WIDE:
-			result.assign(foes.filter(func(u: BattleUnit) -> bool: return _distance(u.cell, front.cell) <= 2))
-	if result.is_empty():
-		result.append(front)
-	return result
-
-
 ## A hero skill's buff of `amount` points (Crit: percent). Block and Regen are used up; the
 ## others wear off after HeroSkill.BUFF_TURNS, and the same buff again only renews them.
 func add_buff(target: BattleUnit, stat: HeroSkill.Buff, amount: int) -> void:
@@ -3369,23 +2996,6 @@ func apply_affliction(affliction: RelicData) -> void:
 	for effect in affliction.effects:
 		if effect != null:
 			_start_relic(affliction, effect)
-
-
-func _find_target(unit: BattleUnit) -> BattleUnit:
-	if hero_rules != null and hero_rules.prey(self, unit) != null:
-		return hero_rules.prey(self, unit)
-	var best: BattleUnit = null
-	var best_distance := 999
-	for other in units:
-		if other.team == unit.team or not other.is_alive() or other.flags.has("wake"):
-			continue
-		var d := _distance(unit.cell, other.cell)
-		if relic_rules != null:
-			d = relic_rules.target_score(other, d)
-		if d < best_distance:
-			best = other
-			best_distance = d
-	return best
 
 
 func _move_towards(unit: BattleUnit, goal: Vector2i) -> void:
@@ -3883,582 +3493,8 @@ func _on_died(unit: BattleUnit, killer: BattleUnit = null) -> void:
 
 # ---------------------------------------------------------------- API for effects
 
-## Targets of an effect, remembered for the level bonuses of a spell.
-func effect_targets(source: BattleUnit, effect: Effect, focus: BattleUnit = null) -> Array[BattleUnit]:
-	var result := living(Team.ENEMY) if _hits_all(source, effect) \
-		else get_targets(source, effect.target, focus, effect.target_count, _chosen)
-	# A protecting card for heroes covers you too: you are not on the board, so no area leaves you out.
-	# A heal for all heroes reaches you whatever it comes from (HealRules).
-	if effect.target == Effect.Target.ALL_ALLIES and commander.is_alive() and not result.has(commander) \
-			and (HealRules.reaches_you(effect) and source.team == Team.PLAYER or effect.covers_player() \
-			and source.is_commander and _source.get("kind", &"") == &"spell" and not _reacting) \
-			and not ShieldRules.names_you(_spell.get("effects", []), effect):
-		result.append(commander)
-	if not _spell.is_empty():
-		for unit in result:
-			if not _spell["touched"].has(unit):
-				_spell["touched"].append(unit)
-	return result
-
-
-## Totality: the damage of a card from the hand reaches everybody, also of one that hits a single enemy.
-func _hits_all(source: BattleUnit, effect: Effect) -> bool:
-	return _total and effect is DamageEffect and effect.targets_enemies() and source.is_commander and not _spell.is_empty() \
-		and not _reacting
-
-
-## `focus` is the unit being hit; `chosen` the one the player clicked, taken first when it can be reached.
-func get_targets(source: BattleUnit, target: Effect.Target, focus: BattleUnit = null, count: int = 1,
-		chosen: BattleUnit = null) -> Array[BattleUnit]:
-	var foe_team := Team.ENEMY if source.team == Team.PLAYER else Team.PLAYER
-	var foes := living(foe_team)
-	var allies := living(source.team)
-	if fusion_rules != null and source.team == Team.ENEMY:
-		foes = fusion_rules.seen_by_enemies(self, foes)
-	if ban_rules != null and source.team == Team.ENEMY:
-		foes = ban_rules.seen_by_enemies(foes)
-	# Without heroes on the board (totems are none) the player is their own ally, also outside the area.
-	var solo := source.team == Team.PLAYER and not source.companion and _stands_alone()
-	if source.companion:
-		allies = _companion_team()
-	# An aimed card only reaches its area on the side it aims at.
-	var aimed := source.is_commander and _aim != NO_AIM
-	if aimed and _aim_enemies:
-		foes = _in_area(foes, _aim, _aim_radius, _aim_shape)
-	elif aimed:
-		allies = _in_area(allies, _aim, _aim_radius, _aim_shape)
-	var result: Array[BattleUnit] = []
-	match target:
-		Effect.Target.ENEMY:
-			var rest := foes.duplicate()
-			if focus != null and focus.is_alive():
-				result.append(focus)
-				rest.erase(focus)
-			elif rest.has(chosen) and count > 0 and not _reacting:
-				result.append(chosen)
-				rest.erase(chosen)
-			while result.size() < count and not rest.is_empty() and not _reacting:
-				var next := _closest_to_aim(rest) if aimed and _aim_enemies else _closest_to_source(source, rest)
-				result.append(next)
-				rest.erase(next)
-		Effect.Target.RANDOM_ENEMY:
-			var rest := foes.duplicate()
-			# The targets this enemy announced, as far as they still stand.
-			while result.size() < count and _in_skill and not source.skill_aims.is_empty():
-				var next: BattleUnit = source.skill_aims.pop_front()
-				if rest.has(next):
-					result.append(next)
-					rest.erase(next)
-			while result.size() < count and not rest.is_empty():
-				var next: BattleUnit = rest[rng.randi_range(0, rest.size() - 1)]
-				result.append(next)
-				rest.erase(next)
-		Effect.Target.ALL_ENEMIES:
-			result = foes
-		Effect.Target.SELF:
-			if source.is_commander and _spell_focus != null:
-				if _spell_focus.is_alive():
-					result.append(_spell_focus)
-			elif source.companion:
-				if commander.is_alive():
-					result.append(commander)
-			elif source.is_alive():
-				result.append(source)
-		Effect.Target.ALL_ALLIES:
-			result = allies
-		Effect.Target.YOU:
-			if source.team == Team.PLAYER and commander.is_alive():
-				result.append(commander)
-		Effect.Target.WEAKEST_ALLY, Effect.Target.STRONGEST_ALLY:
-			result = _pick(allies, target, count, chosen)
-		Effect.Target.WEAKEST_ENEMY, Effect.Target.STRONGEST_ENEMY, Effect.Target.FULLEST_ENEMY:
-			result = _pick(foes, target, count, chosen)
-		Effect.Target.ALLY:
-			var rest := allies.duplicate()
-			while result.size() < count and not rest.is_empty():
-				var next: BattleUnit = chosen
-				if not rest.has(chosen):
-					next = _closest_to_aim(rest) if aimed and not _aim_enemies else _closest_to_source(source, rest)
-				result.append(next)
-				rest.erase(next)
-	if target in Effect.ENEMY_TARGETS:
-		result = skill_rules.aimed_at(self, source, result)
-		if marks != null:
-			result = marks.aimed_at(source, target, result)
-	var friendly := target in [Effect.Target.ALL_ALLIES, Effect.Target.WEAKEST_ALLY, Effect.Target.STRONGEST_ALLY, Effect.Target.ALLY]
-	if solo and commander.is_alive() and friendly:
-		result.append(commander)
-	# Enemies with no heroes in front of them target the player.
-	if result.is_empty() and source.team == Team.ENEMY and target != Effect.Target.SELF and not friendly \
-			and (fusion_rules == null or not fusion_rules.any_hidden(self)):
-		result.append(commander)
-	return result
-
-
-func _pick(candidates: Array[BattleUnit], kind: Effect.Target, count: int, chosen: BattleUnit = null) -> Array[BattleUnit]:
-	var rest := candidates.duplicate()
-	var result: Array[BattleUnit] = []
-	while result.size() < count and not rest.is_empty():
-		var next := chosen if rest.has(chosen) else _ranked(rest, kind)
-		result.append(next)
-		rest.erase(next)
-	return result
-
-
-func _closest_to_aim(candidates: Array[BattleUnit]) -> BattleUnit:
-	return _closest_to(candidates, _aim)
-
-
-func _closest_to(candidates: Array[BattleUnit], spot: Vector2) -> BattleUnit:
-	var best := candidates[0]
-	for unit in candidates:
-		if Vector2(unit.cell).distance_squared_to(spot) < Vector2(best.cell).distance_squared_to(spot):
-			best = unit
-	return best
-
-
-## Spells hit the enemy closest to your side; units hit the closest enemy to themselves.
-func _closest_to_source(source: BattleUnit, candidates: Array[BattleUnit]) -> BattleUnit:
-	var best := candidates[0]
-	for unit in candidates:
-		if source.is_commander or source.companion:
-			if unit.cell.y > best.cell.y or (unit.cell.y == best.cell.y and absi(unit.cell.x - 3) < absi(best.cell.x - 3)):
-				best = unit
-		elif _distance(source.cell, unit.cell) < _distance(source.cell, best.cell):
-			best = unit
-	return best
-
-
-## `basic_attack` hits can crit. The attacker's Strength raises every hit (FlatHits).
-## `options` come from hit_options() for card and ability effects.
-func deal_damage(source: BattleUnit, target: BattleUnit, amount: float, basic_attack: bool = false,
-		options: Dictionary = {}) -> void:
-	if not target.is_alive() or target.companion or target.flags.has("wake"):
-		return
-	if skill_rules.mirrors(self, target):
-		skill_rules.note_hit(self, source, target, amount)
-		return
-	if target.summoned:
-		var hit := FlatHits.add(self, _scaled_hit(amount), source, target,
-			source.element_of_hit(_current_element, basic_attack))
-		fusion_rules.hurt_summon(self, source, target, int(round(hit)), "", basic_attack)
-		return
-	if (perk_rules != null and not basic_attack and perk_rules.dodges(self, source, target)) or _untouchable(target, source):
-		_emit("miss", {"source": source.id, "target": target.id})
-		return
-	var element := source.element_of_hit(_current_element, basic_attack)
-	if relic_rules != null:
-		element = relic_rules.hit_element(self, source, element, basic_attack)
-		if relic_rules.elements.tracking and target.team == Team.ENEMY:
-			relic_rules.elements.card_hits[target] = true
-	var damage := _scaled_hit(amount)
-	if source.get_status(BattleUnit.Status.WEAK) > 0:
-		damage *= rules.weak_factor
-	# A direct hit of the spell itself: not of a reaction, a relic or a pair skill on the way.
-	if not _spell.is_empty() and source.is_commander and target.team == Team.ENEMY and not _reacting and not _no_marks:
-		damage *= _spell["factor"]
-		if not _spell["helped"].has(target):
-			_spell["helped"][target] = true
-			damage += _spell["team_hit"] * _repeat_factor
-		_spell["hits"].append({"target": target, "element": element, "amount": amount * float(_spell["factor"])})
-	var crit := false
-	var crit_factor := rules.crit_multiplier
-	if relic_rules != null:
-		crit_factor = relic_rules.crit_multiplier(source, crit_factor)
-	crit_factor += source.mod_of("crit_damage") / 100.0
-	if options.get("crit", 0) > 0 and rng.randi_range(1, 100) <= options["crit"]:
-		crit = true
-		damage *= crit_factor
-	var crits: bool = basic_attack or (source.kit and _in_hero_skill and not _reacting)
-	if crits and source.crit_chance > 0 and rng.randi_range(1, 100) <= mini(source.crit_chance, 100 if source.data == null or source.data.hero_class == null else rules.max_crit):
-		crit = true
-		damage *= crit_factor
-	if basic_attack and source.team == Team.PLAYER and source.attacks_made == 1:
-		var sure_crit := _first_attack_crit()
-		if sure_crit > 0.0:
-			damage *= maxf(sure_crit / (crit_factor if crit else 1.0), 1.0)
-			crit = true
-	if perk_rules != null and not crit and perk_rules.forced_crit(source, basic_attack):
-		crit = true
-		damage *= crit_factor
-	if source.kit and not _reacting:
-		if not crit and ((crits and fusion_rules != null and fusion_rules.moves.forced_crit(self, source, target, basic_attack))
-				or (basic_attack and hero_rules != null and hero_rules.forced_crit(source))):
-			crit = true
-			damage *= crit_factor
-		if basic_attack:
-			damage *= HeroMoves.aim_factor(source)
-	if relic_rules != null:
-		damage *= relic_rules.damage_factor(self, source)
-	damage *= _enemy_factor(source, basic_attack)
-	if ban_rules != null:
-		damage *= ban_rules.damage_factor(self, source, element, basic_attack, _source.get("kind", &""))
-	var true_damage: bool = options.get("true", false)
-	var pierce := 100 if true_damage else block_pierce(source, element, options.get("pierce", 0))
-	var wheel := relic_rules.wheel(self, source, target, element) if relic_rules != null else element_factor(rules, element, target.defense_element())
-	if true_damage:
-		wheel = 1.0
-	damage = _target_side(damage, source, target, element, options, wheel)
-	if basic_attack and not true_damage:
-		damage *= defense_factor(target)
-	var returned := 0.0
-	if target == commander and skill_rules.draws(source):
-		returned = damage / maxf(damage_taken, 0.01) # In full: as it would hit a hero.
-		damage *= skill_rules.strike_share()
-	if marks != null and target == commander and (basic_attack or _in_skill):
-		damage *= marks.damage_factor(source)
-	damage = FlatHits.add(self, damage, source, target, element, basic_attack, crit)
-	var total := maxi(int(round(damage)), 0)
-	# What rounding cut off comes back under the Mult, so a hit is only rounded once.
-	var rest := damage - total
-	if fusion_rules != null:
-		total = fusion_rules.incoming(self, source, target, total, basic_attack)
-	if relic_rules != null:
-		total = relic_rules.absorb(self, target, total)
-	if boss_rules != null:
-		total = boss_rules.incoming(target, total)
-	if options.get("strip_block", false):
-		target.block = 0
-		_stopped.erase(target)
-	# The Mult goes in here, once. Whatever derives from this hit (healing, reflects, relics)
-	# gets the amounts without it.
-	var unmultiplied := total
-	if total > 0:
-		total = maxi(int(round((total + rest) * _mult_factor(source, target))), 0)
-	if perk_rules != null and perk_rules.guard(self, source, target,
-			total - (mini(total, target.shield) if basic_attack else (stopped_part(total, pierce) if would_block(target) else 0))):
-		total = 0
-	var blocked := 0 if basic_attack else take_block(target, total, pierce)
-	var shielded := ShieldRules.absorb(self, target, total) if basic_attack else 0
-	var hp_loss := total - blocked - shielded
-	var hp_before := target.hp
-	_drop_hp(target, hp_loss)
-	target.stats["blocked"] += blocked + shielded
-	var removed := hp_before - target.hp
-	var base_blocked := mini(blocked, unmultiplied)
-	var base_shielded := mini(shielded, unmultiplied - base_blocked)
-	var base_removed := mini(removed, unmultiplied - base_blocked - base_shielded)
-	if fusion_rules != null:
-		fusion_rules.note_taken(target, base_blocked + base_shielded + base_removed)
-	if target == commander:
-		counts.you_lost += removed
-	_cheat_death(target)
-	_record_damage(source, target, blocked + shielded + removed, damage_type(_reaction_element if _reacting else element, _magic),
-		wheel, base_blocked + base_shielded + base_removed)
-	counts.on_hit(source, target, blocked + shielded + removed, _magic and not basic_attack, crit)
-	counts.last_element[target.id] = element
-	_emit("damage", {"source": source.id, "target": target.id, "amount": hp_loss, "blocked": blocked, "shielded": shielded,
-		"hp": target.hp, "block": target.block, "element": element, "crit": crit, "basic": basic_attack,
-		"effect": signi(int(signf(wheel - 1.0)))})
-	if source.team == Team.PLAYER and target.team == Team.ENEMY:
-		biggest_hit = maxi(biggest_hit, hp_loss)
-	var thorns := HeroRules.thorns(target)
-	if thorns > 0 and source != target and not source.is_commander and source.is_alive():
-		var thorns_source := _status_source(target, BattleUnit.Status.THORNS)
-		var previous_source := _source
-		_source = target.status_rows.get(BattleUnit.Status.THORNS, {})
-		lose_hp(source, WorldGrowth.dot(self, source, thorns * BattleUnit.THORNS_POWER), "Thorns", thorns_source if thorns_source != null else target)
-		_source = previous_source
-	if returned > 0.0:
-		skill_rules.strike_back(self, source, returned)
-	var burn := int(target.mod_of("burn_attackers"))
-	if burn > 0 and source != target and not source.is_commander and source.is_alive():
-		var caster := _caster
-		_caster = target
-		var previous_source := _source
-		_source = _mod_source(target, "burn_attackers")
-		add_status(source, BattleUnit.Status.BURN, burn)
-		_source = previous_source
-		_caster = caster
-	_mod_leech(source, target, base_removed)
-	_check_half_hp(target)
-	if not target.is_alive():
-		_on_died(target, source)
-	elif hp_loss > 0 and source.team == Team.PLAYER and target.team == Team.ENEMY:
-		_mark_or_react(source, target, element)
-	if relic_rules != null:
-		relic_rules.after_hit(self, source, target, base_removed, base_blocked, basic_attack, element)
-	if perk_rules != null:
-		perk_rules.after_hit(self, source, target)
-	if fusion_rules != null and source.team != target.team:
-		fusion_rules.after_hit(self, source, target)
-		fusion_rules.moves.on_hp_lost(fusion_rules, self, source, target, removed)
-	if hero_rules != null and source.team != target.team and not finished:
-		hero_rules.after_hit(self, source, target, base_removed, basic_attack, crit)
-
-
-## DEFENSE of a hero: each point takes 1% off a basic attack.
-static func defense_factor(target: BattleUnit) -> float:
-	return 1.0 - clampi(target.skill_armor, 0, HeroMoves.DEFENSE_CAP) / 100.0 if target.kit else 1.0
-
-
-## Nothing of the other side can hit it now (Smoke Bomb, First Shadow).
-func _untouchable(target: BattleUnit, source: BattleUnit) -> bool:
-	return source.team != target.team and target.kit and \
-			(HeroMoves.untouchable(self, target) or (hero_rules != null and hero_rules.untouchable(self, target)))
-
-
-## Percent of a hit that ignores Block: the effect's own and relics.
-func block_pierce(source: BattleUnit, element: int, pierce: int) -> int:
-	if relic_rules != null:
-		pierce += relic_rules.block_pierce(source, element)
-	return clampi(pierce, 0, 100)
-
-
-## What the damage of an enemy is multiplied by: the size of its skills, and the rule of a boss.
-func _enemy_factor(source: BattleUnit, basic_attack: bool) -> float:
-	var factor := 1.0
-	if not basic_attack and source.team == Team.ENEMY and not (boss_skills != null and boss_skills.casting):
-		factor = source.skill_factor
-	if boss_rules != null:
-		factor *= boss_rules.damage_factor(self, source, basic_attack)
-	return factor
-
-
-# Block stops skills, never basic attacks: 1 point stops everything one cast does to a unit, all its hits and
-# debuffs. What hits outside a cast (an area on the ground, a relic) counts as a skill of one hit.
-
-## A card, skill or recipe starts to resolve. Give the result to end_skill() when it is done.
-func begin_skill() -> Array:
-	var previous := [_in_skill, _stopped]
-	_in_skill = true
-	_stopped = {}
-	return previous
-
-
-func end_skill(previous: Array) -> void:
-	_in_skill = previous[0]
-	_stopped = previous[1]
-
-
-## Whether Block stops (or already stopped) the skill that resolves now, for `target`.
-func would_block(target: BattleUnit) -> bool:
-	return target.block > 0 or _stopped.has(target)
-
-
-## Block stopped the skill that resolves now for `target`.
-func is_stopped(target: BattleUnit) -> bool:
-	return _stopped.has(target)
-
-
-## The skill that resolves now is over for `target` (bonds that hold Block for others use this).
-func stop_skill(target: BattleUnit) -> void:
-	if _in_skill:
-		_stopped[target] = true
-
-
-## The skill meets the Block of `target`: the first time one point is used up. True when it is stopped.
-func use_block(target: BattleUnit) -> bool:
-	if _stopped.has(target):
-		return true
-	if hero_rules != null:
-		var holder := hero_rules.shield_of(self, target)
-		if holder != target:
-			holder.block -= 1
-			stop_skill(target)
-			_emit("block", {"target": holder.id, "amount": -1, "block": holder.block})
-			return true
-	if target.block <= 0:
-		return false
-	target.block -= 1
-	stop_skill(target)
-	if hero_rules != null:
-		hero_rules.on_blocked(self, _caster, target)
-	return true
-
-
-## Damage that Block stops of a hit of `total`: all but the pierced part.
-static func stopped_part(total: int, pierce: int) -> int:
-	return 0 if total <= 0 or pierce >= 100 else total - int(round(total * pierce / 100.0))
-
-
-## A hit of a skill meets Block. Returns the damage it stopped (damage_preview, bonds and guards use it too).
-func take_block(target: BattleUnit, total: int, pierce: int = 0) -> int:
-	return stopped_part(total, pierce) if total > 0 and pierce < 100 and use_block(target) else 0
-
-
-## Something harmful of a skill of the other side, other than damage: true when Block stops it.
-func _debuff_stopped(target: BattleUnit) -> bool:
-	if not _in_skill or _caster == null or _caster.team == target.team:
-		return false
-	if _untouchable(target, _caster):
-		return true
-	var before := target.block
-	var stopped := use_block(target)
-	if target.block < before:
-		_emit("block", {"target": target.id, "amount": -1, "block": target.block})
-	return stopped
-
-
-## Everything on the target's side of a hit.
-func _target_side(damage: float, source: BattleUnit, target: BattleUnit, element: int, options: Dictionary,
-		wheel: float) -> float:
-	if target.get_status(BattleUnit.Status.SHOCK) > 0:
-		damage *= rules.shock_factor
-	var poison := target.get_status(BattleUnit.Status.POISON)
-	if poison > 0:
-		damage *= 1.0 + minf(poison * rules.poison_damage_taken, rules.poison_damage_cap)
-	damage *= wheel
-	damage *= 1.0 + target.mod_of("taken") / 100.0
-	if source.team == Team.PLAYER:
-		for relic in relics:
-			for effect in relic.effects:
-				if effect != null:
-					damage *= effect.damage_multiplier(element)
-	if target.is_commander and source.team == Team.ENEMY:
-		damage *= damage_taken
-	return damage
-
-
-## The Mult on a hit: only your side's damage to enemies (uncredited damage counts as yours).
-func _mult_factor(source: BattleUnit, target: BattleUnit) -> float:
-	if target.team != Team.ENEMY or (source != null and source.team != Team.PLAYER):
-		return 1.0
-	return mult.hit_value() if _mult_override < 0.0 else _mult_override
-
-
 static func element_factor(p_rules: GameRules, attack_element: int, target_element: int) -> float:
 	return ElementWheel.factor(p_rules, attack_element, target_element)
-
-
-## Whether hits of this unit mark enemies and set off reactions: You (your cards) and totems do,
-## heroes and what they summon only with GameRules.hero_element_pairs.
-func mixes_elements(source: BattleUnit) -> bool:
-	return hero_pairs or source.is_commander or source.is_totem()
-
-
-## Player-side elemental damage marks an enemy; a different element on a marked enemy
-## consumes the mark and sets off the matching combo at reduced power.
-func _mark_or_react(source: BattleUnit, target: BattleUnit, element: int) -> void:
-	if not mixes_elements(source):
-		return
-	var mark_bonus := 0
-	if _spell_level(CardData.SpellGroup.DAMAGE) >= 2:
-		mark_bonus = roundi((CardData.LEVEL_MARK_HIGH if _spell["level"] >= 4 else CardData.LEVEL_MARK) * card_power)
-	if not _reacting and not _no_marks and element != CardData.Element.NEUTRAL and element == target.mark:
-		target.mark_bonus = maxi(target.mark_bonus, mark_bonus)
-	if finished or _reacting or _no_marks or element == CardData.Element.NEUTRAL or element == target.mark \
-			or (tick < target.mark_ready_tick and not _trigger_mark) \
-			or (_in_hero_skill and _skill_reacted):
-		return
-	var rain := fusion_rules.rain_cooldown(turn_ticks()) if fusion_rules != null else 0
-	if rain > 0 and tick < int(target.flags.get("rain_ready", 0)):
-		return
-	var combo := _combo_for(target.mark, element) if target.mark != CardData.Element.NEUTRAL else null
-	if combo == null:
-		target.mark = element
-		target.mark_bonus = mark_bonus
-		_emit("mark", {"target": target.id, "element": element})
-		return
-	var strength := target.mark_bonus
-	target.mark_bonus = 0
-	var old_mark := target.mark
-	target.mark = CardData.Element.NEUTRAL
-	target.mark_ready_tick = tick + ticks(rules.reaction_cooldown_turns)
-	if rain > 0:
-		target.mark_ready_tick = tick + rain
-		target.flags["rain_ready"] = tick + rain
-	_emit("mark", {"target": target.id, "element": target.mark})
-	var shape := _effect_shape(combo.effects)
-	_emit("reaction", {"unit": source.id, "target": target.id, "name": combo.display_name, "fx": _combo_fx(combo),
-		"aoe": shape["aoe"], "allies": shape["allies"]})
-	var previous := [_current_element, _magic, _caster, _spell_focus, _aim, _spell, _source, _chosen]
-	_source = _unit_source(source, &"reaction", combo.id, combo.display_name)
-	if not _source.is_empty():
-		_row(_source)["uses"] += 1
-	_spell = {}
-	_current_element = combo.element_a
-	_magic = true
-	_caster = source
-	_spell_focus = null
-	_aim = NO_AIM
-	_chosen = null
-	_reacting = true
-	_reaction_name = combo.display_name
-	_reaction_element = element
-	_reaction_damage = source.mod_of("reaction_hit") + strength
-	_full_reaction = _amplify_mark
-	_skill_reacted = true
-	for effect in combo.effects:
-		if effect != null:
-			effect.apply(self, source, source.level - 1, target)
-	_reacting = false
-	_full_reaction = false
-	_current_element = previous[0]
-	_magic = previous[1]
-	_caster = previous[2]
-	_spell_focus = previous[3]
-	_aim = previous[4]
-	_spell = previous[5]
-	_source = previous[6]
-	_chosen = previous[7]
-	if relic_rules != null:
-		relic_rules.on_reaction(self, source, target, combo, old_mark)
-
-
-## Leaves a mark (or sets off a reaction) as if this unit hit the enemy with `element`. At most
-## one reaction together with the skill that was just cast.
-func mark_enemy(source: BattleUnit, target: BattleUnit, element: int) -> void:
-	_in_hero_skill = true
-	_mark_or_react(source, target, element)
-	_in_hero_skill = false
-
-
-func set_mark(target: BattleUnit, element: int) -> void:
-	target.mark = element
-	target.mark_bonus = 0
-	_emit("mark", {"target": target.id, "element": element})
-
-
-## Damage by a relic on behalf of a hero: a fixed amount that leaves no mark.
-func relic_damage(source: BattleUnit, target: BattleUnit, amount: int, element: int) -> void:
-	if finished or amount <= 0:
-		return
-	var previous := [_current_element, _magic, _reacting, _no_marks]
-	_current_element = element
-	_reacting = false
-	_no_marks = true
-	_deal_skill_damage(source, target, amount, element != CardData.Element.NEUTRAL)
-	_current_element = previous[0]
-	_magic = previous[1]
-	_reacting = previous[2]
-	_no_marks = previous[3]
-
-
-## A hit of a fusion skill, apart from whatever is resolving. `reacted` says whether this cast
-## already set off its reaction; returns that for the next hit. Without `marks` it leaves none.
-func isolated_hit(source: BattleUnit, target: BattleUnit, amount: float, element: int, magic: bool,
-		from: Dictionary, reacted: bool, marks: bool) -> bool:
-	if finished or not target.is_alive():
-		return reacted
-	var previous := [_current_element, _magic, _caster, _source, _reacting, _no_marks, _in_hero_skill, _skill_reacted,
-		_spell, _aim, _trigger_mark, _amplify_mark]
-	_current_element = element
-	_caster = source
-	_source = from
-	_reacting = false
-	_no_marks = not marks
-	_in_hero_skill = true
-	_skill_reacted = reacted
-	_spell = {}
-	_aim = NO_AIM
-	_trigger_mark = false
-	_amplify_mark = false
-	_deal_skill_damage(source, target, amount, magic)
-	var result := _skill_reacted
-	_current_element = previous[0]
-	_magic = previous[1]
-	_caster = previous[2]
-	_source = previous[3]
-	_reacting = previous[4]
-	_no_marks = previous[5]
-	_in_hero_skill = previous[6]
-	_skill_reacted = previous[7]
-	_spell = previous[8]
-	_aim = previous[9]
-	_trigger_mark = previous[10]
-	_amplify_mark = previous[11]
-	return result
 
 
 func is_reacting() -> bool:
@@ -4473,15 +3509,6 @@ func is_magic() -> bool:
 	return _magic
 
 
-## _scaled() for a hit, which is not rounded yet.
-func _scaled_hit(amount: float) -> float:
-	if _repeat_factor != 1.0 and amount > 0.0:
-		amount = maxf(amount * _repeat_factor, 1.0)
-	if not _reacting or amount <= 0.0:
-		return amount
-	return maxf(amount * (1.0 if _full_reaction else rules.reaction_power), 1.0)
-
-
 ## Damage, healing, block and status amounts while a reaction resolves.
 func _scaled(amount: int) -> int:
 	if _repeat_factor != 1.0 and amount > 0:
@@ -4489,47 +3516,6 @@ func _scaled(amount: int) -> int:
 	if not _reacting or amount <= 0:
 		return amount
 	return maxi(int(round(amount * (1.0 if _full_reaction else rules.reaction_power))), 1)
-
-
-## HP loss that ignores Block and Strength (Burn, Poison, Thorns). `amount` is before the Mult; pass
-## `multiplied` false for damage by the target's max HP.
-func lose_hp(target: BattleUnit, amount: int, cause: String, source: BattleUnit = null, multiplied: bool = true) -> void:
-	if not target.is_alive() or target.companion or target.flags.has("wake") or skill_rules.mirrors(self, target):
-		return
-	if target.summoned:
-		fusion_rules.hurt_summon(self, source, target, amount, cause)
-		return
-	if fusion_rules != null:
-		amount = fusion_rules.reduced(target, amount)
-		if cause != "Guard":
-			amount = fusion_rules.redirected(self, source, target, amount)
-	if boss_rules != null:
-		amount = boss_rules.incoming(target, amount)
-	var unmultiplied := amount
-	if multiplied and not cause in NO_MULT_CAUSES:
-		amount = int(round(amount * _mult_factor(source, target)))
-	if perk_rules != null and cause != "Guard" and perk_rules.guard(self, source, target, amount):
-		amount = 0
-	var hp_before := target.hp
-	_drop_hp(target, amount)
-	var removed := hp_before - target.hp
-	var base_removed := mini(removed, unmultiplied)
-	if fusion_rules != null:
-		fusion_rules.note_taken(target, base_removed)
-	if target == commander:
-		counts.you_lost += removed
-	_cheat_death(target)
-	_record_damage(source, target, removed, CAUSE_TYPES.get(cause, &"other"), 1.0, base_removed)
-	counts.on_loss(source, target, removed, cause)
-	counts.last_element[target.id] = CardData.Element.DARK if cause == "Poison" else CardData.Element.NEUTRAL
-	if relic_rules != null and (cause == "Burn" or cause == "Poison"):
-		relic_rules.after_dot(self, source, base_removed)
-	_emit("lose_hp", {"target": target.id, "amount": amount, "cause": cause, "hp": target.hp})
-	_check_half_hp(target)
-	if not target.is_alive():
-		_on_died(target, source)
-	if fusion_rules != null and target.team == Team.ENEMY and (source == null or source.team == Team.PLAYER):
-		fusion_rules.moves.on_hp_lost(fusion_rules, self, source, target, removed)
 
 
 ## Tells the screen that a relic changed a unit's HP outside heal() and lose_hp().
@@ -5054,6 +4040,145 @@ func pull(targets: Array[BattleUnit]) -> void:
 		var cell := _free_cell(center, next)
 		if center.distance_squared_to(Vector2(cell)) < center.distance_squared_to(Vector2(next.cell)):
 			place_unit(next, cell)
+
+
+# ---------------------------------------------------------------- damage and target picking
+# The rules live in their own files; these keep the calls on the sim.
+
+# HitRules (hit_rules.gd)
+
+func deal_damage(source: BattleUnit, target: BattleUnit, amount: float, basic_attack: bool = false,
+		options: Dictionary = {}) -> void:
+	HitRules.deal_damage(self, source, target, amount, basic_attack, options)
+
+static func defense_factor(target: BattleUnit) -> float:
+	return HitRules.defense_factor(target)
+
+func block_pierce(source: BattleUnit, element: int, pierce: int) -> int:
+	return HitRules.block_pierce(self, source, element, pierce)
+
+func _enemy_factor(source: BattleUnit, basic_attack: bool) -> float:
+	return HitRules.enemy_factor(self, source, basic_attack)
+
+func _target_side(damage: float, source: BattleUnit, target: BattleUnit, element: int, options: Dictionary,
+		wheel: float) -> float:
+	return HitRules.target_side(self, damage, source, target, element, options, wheel)
+
+func _mult_factor(source: BattleUnit, target: BattleUnit) -> float:
+	return HitRules.mult_factor(self, source, target)
+
+func _scaled_hit(amount: float) -> float:
+	return HitRules.scaled_hit(self, amount)
+
+func lose_hp(target: BattleUnit, amount: int, cause: String, source: BattleUnit = null, multiplied: bool = true) -> void:
+	HitRules.lose_hp(self, target, amount, cause, source, multiplied)
+
+func relic_damage(source: BattleUnit, target: BattleUnit, amount: int, element: int) -> void:
+	HitRules.relic_damage(self, source, target, amount, element)
+
+func isolated_hit(source: BattleUnit, target: BattleUnit, amount: float, element: int, magic: bool,
+		from: Dictionary, reacted: bool, marks: bool) -> bool:
+	return HitRules.isolated_hit(self, source, target, amount, element, magic, from, reacted, marks)
+
+func _attack(unit: BattleUnit, foe: BattleUnit) -> void:
+	HitRules.attack(self, unit, foe)
+
+# BlockRules (block_rules.gd)
+
+func begin_skill() -> Array:
+	return BlockRules.begin_skill(self)
+
+func end_skill(previous: Array) -> void:
+	BlockRules.end_skill(self, previous)
+
+func would_block(target: BattleUnit) -> bool:
+	return BlockRules.would_block(self, target)
+
+func is_stopped(target: BattleUnit) -> bool:
+	return BlockRules.is_stopped(self, target)
+
+func stop_skill(target: BattleUnit) -> void:
+	BlockRules.stop_skill(self, target)
+
+func use_block(target: BattleUnit) -> bool:
+	return BlockRules.use_block(self, target)
+
+static func stopped_part(total: int, pierce: int) -> int:
+	return BlockRules.stopped_part(total, pierce)
+
+func take_block(target: BattleUnit, total: int, pierce: int = 0) -> int:
+	return BlockRules.take_block(self, target, total, pierce)
+
+func _debuff_stopped(target: BattleUnit) -> bool:
+	return BlockRules.debuff_stopped(self, target)
+
+# ReactionRules (reaction_rules.gd)
+
+func mixes_elements(source: BattleUnit) -> bool:
+	return ReactionRules.mixes_elements(source)
+
+func _mark_or_react(source: BattleUnit, target: BattleUnit, element: int) -> void:
+	ReactionRules.mark_or_react(self, source, target, element)
+
+func mark_enemy(source: BattleUnit, target: BattleUnit, element: int) -> void:
+	ReactionRules.mark_enemy(self, source, target, element)
+
+func set_mark(target: BattleUnit, element: int) -> void:
+	ReactionRules.set_mark(self, target, element)
+
+# TargetRules (target_rules.gd)
+
+func effect_targets(source: BattleUnit, effect: Effect, focus: BattleUnit = null) -> Array[BattleUnit]:
+	return TargetRules.effect_targets(self, source, effect, focus)
+
+func _hits_all(source: BattleUnit, effect: Effect) -> bool:
+	return TargetRules.hits_all(self, source, effect)
+
+func get_targets(source: BattleUnit, target: Effect.Target, focus: BattleUnit = null, count: int = 1,
+		chosen: BattleUnit = null) -> Array[BattleUnit]:
+	return TargetRules.get_targets(self, source, target, focus, count, chosen)
+
+func _pick(candidates: Array[BattleUnit], kind: Effect.Target, count: int, chosen: BattleUnit = null) -> Array[BattleUnit]:
+	return TargetRules.pick(candidates, kind, count, chosen)
+
+func _closest_to_aim(candidates: Array[BattleUnit]) -> BattleUnit:
+	return TargetRules.closest_to_aim(self, candidates)
+
+func _closest_to(candidates: Array[BattleUnit], spot: Vector2) -> BattleUnit:
+	return TargetRules.closest_to(candidates, spot)
+
+func _closest_to_source(source: BattleUnit, candidates: Array[BattleUnit]) -> BattleUnit:
+	return TargetRules.closest_to_source(source, candidates)
+
+func reach_targets(unit: BattleUnit, reach: HeroClassData.Reach, cast_range: float = INF) -> Array[BattleUnit]:
+	return TargetRules.reach_targets(self, unit, reach, cast_range)
+
+func _ranked(candidates: Array[BattleUnit], kind: Effect.Target) -> BattleUnit:
+	return TargetRules.ranked(candidates, kind)
+
+func _in_area(candidates: Array[BattleUnit], center: Vector2, radius: float, shape: CardData.AimShape,
+		origin: Vector2 = Vector2.ZERO, forward: Vector2 = Vector2.UP, half_length: float = INF) -> Array[BattleUnit]:
+	return TargetRules.in_area(candidates, center, radius, shape, origin, forward, half_length)
+
+func _find_target(unit: BattleUnit) -> BattleUnit:
+	return TargetRules.find_target(self, unit)
+
+func _lowest_hp_foe(unit: BattleUnit) -> BattleUnit:
+	return TargetRules.lowest_hp_foe(self, unit)
+
+# AimRules (aim_rules.gd)
+
+func aim_targets(card: CardInstance, aim: Vector2, chosen: BattleUnit = null) -> Array[BattleUnit]:
+	return AimRules.aim_targets(self, card, aim, chosen)
+
+func card_picks(card: CardInstance) -> Array[BattleUnit]:
+	return AimRules.card_picks(self, card)
+
+func skill_picks(unit: BattleUnit) -> Array[BattleUnit]:
+	return AimRules.skill_picks(self, unit)
+
+func best_aim(card: CardInstance) -> Vector2:
+	return AimRules.best_aim(self, card)
 
 
 # ---------------------------------------------------------------- helpers
