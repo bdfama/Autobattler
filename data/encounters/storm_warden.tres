@@ -16,7 +16,7 @@ cell = Vector2i(3, 4)
 [sub_resource type="Resource" id="storm_warden_slot_2_storm_harpy"]
 script = ExtResource("slot_script")
 unit = ExtResource("unit_storm_harpy")
-cell = Vector2i(1, 3)
+cell = Vector2i(1, 1)
 
 [sub_resource type="Resource" id="storm_warden_slot_3_sparkmite"]
 script = ExtResource("slot_script")

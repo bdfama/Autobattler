@@ -294,7 +294,7 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 			taken[slot.cell] = true
 	for slot in encounter.enemies:
 		if slot != null and slot.unit != null:
-			var cell := FightSetup._start_cell(self, slot.cell, taken, 0, PLAYER_FIRST_ROW - 1)
+			var cell := FightSetup._start_cell(self, slot.cell, taken, 0, FightSetup.last_row(slot.unit))
 			# Beside a boss with a rule the others grow with the worlds too.
 			var level := slot.level if encounter.rule == null else mini(slot.level, act)
 			units.append(_make_unit(slot.unit, level, Team.ENEMY, cell))

@@ -22,7 +22,7 @@ cell = Vector2i(1, 4)
 script = ExtResource("1_web")
 unit = ExtResource("4_weim")
 level = 3
-cell = Vector2i(5, 4)
+cell = Vector2i(5, 1)
 
 [resource]
 script = ExtResource("5_wee")

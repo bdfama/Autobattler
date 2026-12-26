@@ -3,6 +3,10 @@ extends RefCounted
 ## Building the units of a fight: heroes with their gear and skills, You and the enemies.
 ## Static functions on the state of BattleSim; other scripts call them through it.
 
+## Enemies with this attack range or more start in the first BACK_ROWS rows.
+const FAR := 3
+const BACK_ROWS := 2
+
 
 ## Everything a hero brings: merged-in half, gear, perks and skills.
 static func _equip(sim: BattleSim, unit: BattleUnit, card: CardInstance) -> void:
@@ -33,6 +37,11 @@ static func _start_cell(sim: BattleSim, cell: Vector2i, taken: Dictionary, rows_
 	var free := sim.layout.nearest_free(cell, taken, rows_from, rows_to)
 	taken[free] = true
 	return free
+
+
+## The last row where an enemy may start: archers and mages stay at the back, away from your side (Davy).
+static func last_row(data: UnitData) -> int:
+	return BACK_ROWS - 1 if data.attack_range >= FAR else BattleSim.PLAYER_FIRST_ROW - 1
 
 
 ## The player as a fighter (with gear) and what relics give You (whenever `you` is given).
@@ -236,7 +245,7 @@ static func _add_reinforcements(sim: BattleSim, encounter: EncounterData, act: i
 		var slot := pool[sim.rng.randi_range(0, pool.size() - 1)]
 		var cell := Vector2i(-1, -1)
 		for attempt in 30:
-			var candidate := Vector2i(sim.rng.randi_range(0, BattleSim.BOARD_WIDTH - 1), sim.rng.randi_range(0, BattleSim.PLAYER_FIRST_ROW - 1))
+			var candidate := Vector2i(sim.rng.randi_range(0, BattleSim.BOARD_WIDTH - 1), sim.rng.randi_range(0, last_row(slot.unit)))
 			if not taken.has(candidate) and sim.layout.has_cell(candidate):
 				cell = candidate
 				break

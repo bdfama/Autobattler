@@ -20,7 +20,7 @@ cell = Vector2i(1, 4)
 [sub_resource type="Resource" id="Resource_2"]
 script = ExtResource("1_slot")
 unit = ExtResource("3_seraph_archer")
-cell = Vector2i(5, 4)
+cell = Vector2i(5, 1)
 
 [resource]
 script = ExtResource("2_enc")
