@@ -71,6 +71,8 @@ func _end_battle(event: Dictionary) -> void:
 	screen._refresh_hand()
 	var winner: String = event["winner"]
 	var won: bool = winner == "player" and event["player_hp"] > 0
+	if won and screen._slot != null: # Before any checkpoint or reward changes the deck.
+		RunRecipes.keep(RunState, screen.sim.recipes.carried())
 	if not won and RunState.owns_save:
 		RunSave.clear() # Quitting on this screen does not bring the lost run back.
 	var enemy_elements: Array = []

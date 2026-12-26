@@ -22,6 +22,7 @@ static func start_run(run: Node, p_class: PlayerClassData, p_seed: int = 0, p_de
 	run.hp = run.max_hp
 	run.gold = run.player_class.starting_gold
 	run.deck.clear()
+	run.recipe_slot.clear()
 	run.fallen.clear()
 	run._rolled_gold = -1
 	run.last_interest = 0

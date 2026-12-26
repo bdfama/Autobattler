@@ -75,7 +75,7 @@ func _test_slot() -> void:
 	var slot: Control = load("res://scripts/ui/recipe_slot.gd").new().setup(sim.recipes, book)
 	t.root.add_child(slot)
 	await t.process_frame
-	t.check(_texts(slot).has("Wait for your turn.") and _texts(slot).has("Recipe slot, free") and not slot.get_node("RecipesButton").visible,
+	t.check(_texts(slot).has("Wait for your turn.") and _texts(slot).has("Recipe") and _texts(slot).has("1 card per turn") and not slot.get_node("RecipesButton").visible,
 			"closed slot says when it opens, no book button yet")
 	t.check(not slot.takes(slot.get_global_rect().get_center()), "a closed slot takes nothing")
 	slot.refresh(true)
@@ -97,11 +97,14 @@ func _test_slot() -> void:
 	await t.process_frame
 	t.check(slot.get_node_or_null("Content/Cell_2/Ghost") == null, "no ghost beyond the order known")
 	t.check(slot.get_node("RecipesButton").visible, "the book button shows once something is known")
-	t.check(_texts(slot).has("Drag to reorder.") and not slot.get_node("Brew").visible, "two cards can be reordered")
+	t.check(_texts(slot).has("Next card: next turn") and not slot.get_node("Brew").visible, "after this turn's card the next one waits")
+	t.check(slot.get_node("Content/Cell_1").tooltip_text.contains("click to take it back") == false
+			and slot.get_node("Content/Cell_1").tooltip_text.contains("until you brew"), "a place without a card stays in")
 	_fill(sim, [CardData.Element.DARK, CardData.Element.DARK])
 	slot.refresh(true)
 	await t.process_frame
-	t.check(slot.get_node("Brew").visible and _texts(slot).has("No recipe you know. Try it!"), "two right cards are no recipe")
+	t.check(slot.get_node("Brew").visible and _texts(slot).has("No recipe you know. Try it!")
+			and _texts(slot).has("Ready: brew it when you like"), "two right cards are no recipe")
 	sim.recipes.slot.clear()
 	_fill(sim, recipe.order)
 	slot.refresh(true)
@@ -134,7 +137,7 @@ func _test_brew() -> void:
 	brew.advance(0.6)
 	t.check(_texts(brew).has("NICE!") and _texts(brew).has("New recipe!"), "NICE at once")
 	brew.skip()
-	t.check(_texts(brew).has("PERFECT!") and brew.find_child("Total", true, false) != null and done[0] == 0,
+	t.check(_texts(brew).has("RIGHT ORDER!") and not _texts(brew).has("PERFECT!") and brew.find_child("Total", true, false) != null and done[0] == 0,
 			"a click jumps to the wheel's result")
 	var wheel: Control = brew.get_node("Wheel")
 	t.check(wheel.part_at_top() == wheel.lit, "the wheel stops on the rolled part")
@@ -147,7 +150,7 @@ func _test_brew() -> void:
 	brew = _brew(wrong, {"recipe": recipe, "is_new": false, "near": null})
 	brew.advance(0.6)
 	brew.skip()
-	t.check(_texts(brew).has("NICE!") and not _texts(brew).has("PERFECT!") and _texts(brew).has("Wrong order"),
+	t.check(_texts(brew).has("NICE!") and not _texts(brew).has("RIGHT ORDER!") and _texts(brew).has("Wrong order"),
 			"the wrong order: half damage in the sum")
 	brew.free()
 	brew = _brew(_no_recipe(), {"recipe": null, "near": recipe, "near_elements": [1, 1, 1]})
