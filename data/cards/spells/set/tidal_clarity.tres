@@ -11,7 +11,7 @@ amount = 20
 per_level = 0
 empty = false
 turns_sooner = 1
-turns_sooner_per_level = 0.0
+turns_sooner_per_level = 1.0
 ready = false
 target = 4
 

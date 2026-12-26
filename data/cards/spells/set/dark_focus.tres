@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://scripts/data/effects/mana_effect.gd" id="x0"]
 [ext_resource type="Script" path="res://scripts/data/card_data.gd" id="card"]
 [ext_resource type="Texture2D" path="res://art/cards/spells/dark_focus.png" id="art"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="xup"]
 
 [sub_resource type="Resource" id="E0"]
 script = ExtResource("x0")
@@ -13,6 +14,14 @@ empty = false
 turns_sooner = 0
 turns_sooner_per_level = 0.0
 ready = true
+target = 10
+
+[sub_resource type="Resource" id="Up"]
+script = ExtResource("xup")
+from_level = 2
+status = 3
+stacks = 0
+per_level = 4
 target = 10
 
 [resource]
@@ -26,4 +35,4 @@ rarity = 2
 cost = 2
 art = ExtResource("art")
 spell_group = 3
-effects = Array[ExtResource("e_base")]([SubResource("E0")])
+effects = Array[ExtResource("e_base")]([SubResource("E0"), SubResource("Up")])

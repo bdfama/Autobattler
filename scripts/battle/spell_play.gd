@@ -120,7 +120,7 @@ static func _resolve_spell(sim: BattleSim, card: CardInstance, aim: Vector2, rad
 				sim.fusion_rules.moves.play(sim.fusion_rules, sim, hero, card.data)
 			continue
 		for i: int in effect_order(effects):
-			if effects[i] == null:
+			if effects[i] == null or card.effect_level() < effects[i].from_level:
 				continue
 			sim._current_element = sim.element_override if sim.element_override >= 0 else card.data.effect_element(i)
 			sim._spell["factor"] = _spell_factor(sim, card.data, sim._current_element)

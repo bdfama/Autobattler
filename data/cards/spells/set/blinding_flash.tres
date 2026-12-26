@@ -9,14 +9,14 @@
 script = ExtResource("x0")
 status = 13
 turns = 1.0
-turns_per_level = 0.34
+turns_per_level = 0.5
 target = 2
 
 [sub_resource type="Resource" id="E1"]
 script = ExtResource("x0")
 status = 4
 turns = 1.0
-turns_per_level = 0.34
+turns_per_level = 0.5
 target = 2
 
 [resource]

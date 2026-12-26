@@ -10,7 +10,7 @@
 script = ExtResource("x0")
 status = 12
 turns = 1.0
-turns_per_level = 0.34
+turns_per_level = 0.5
 target = 0
 
 [sub_resource type="Resource" id="E1"]

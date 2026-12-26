@@ -276,7 +276,7 @@ func _build_description(level: int) -> String:
 				var effect := effects[i]
 				if skip > 0:
 					skip -= 1
-				elif effect != null:
+				elif effect != null and level >= effect.from_level:
 					var who := effect.noun(true) if effect.target != Effect.Target.SELF else ""
 					var part := _effect_text(effect, level)
 					var plain := effect.noun(is_aimed() and effect.targets_enemies() == aims_at_enemies())

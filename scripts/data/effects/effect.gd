@@ -28,6 +28,8 @@ const PICKED_ENEMIES: Array[Target] = [Target.ENEMY, Target.WEAKEST_ENEMY, Targe
 @export var target: Target = Target.ENEMY
 ## How many units the single-unit targets pick (ignored by SELF and ALL_*).
 @export var target_count: int = 1
+## Card level from which this effect works: what a card without a growing number gains.
+@export var from_level: int = 1
 ## A SELF effect of a player card: its text is about the Player and shows HP, not points.
 @export var player_text: bool = false
 

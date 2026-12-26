@@ -22,6 +22,7 @@ func run() -> void:
 	_test_on_david()
 	_test_counts_and_texts()
 	_test_card_words()
+	_test_from_level()
 
 
 func _fight(heroes: int = 2) -> BattleSim:
@@ -293,3 +294,14 @@ func _test_counts_and_texts() -> void:
 	t.check(sim.counts.of(FightCounts.Kind.OPEN_PLACES, sim, null) == maxi(sim.rules.slots_after(sim.world - 1) - 2, 0), "empty places")
 	var bonus := _effect(KillBonusEffect, Effect.Target.SELF, {"draw": 1, "energy": 1})
 	t.check(bonus.describe(0) == "If this kills: gain 1 energy and draw 1 card", bonus.describe(0))
+
+
+## An effect with `from_level` neither works nor shows below that card level.
+func _test_from_level() -> void:
+	var shield := _effect(ShieldEffect, Effect.Target.YOU, {"amount": 0.0, "per_level": 7.0, "from_level": 2})
+	for level in [1, 2]:
+		var sim := _fight()
+		var card: CardInstance = t._spell_of([_effect(BlockEffect, Effect.Target.YOU), shield])
+		card.level = level
+		t.check(sim.play_spell(card) and (sim.commander.shield > 0) == (level == 2), "from_level works at level %d" % level)
+		t.check(card.data.build_description(level).contains("Shield") == (level == 2), "from_level shows at level %d" % level)

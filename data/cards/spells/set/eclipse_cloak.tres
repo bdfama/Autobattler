@@ -10,7 +10,7 @@ script = ExtResource("x0")
 stats = {"crit": 100.0}
 turns = 1.0
 growth = 0.34
-turns_per_level = 0.34
+turns_per_level = 0.5
 target = 4
 
 [resource]
