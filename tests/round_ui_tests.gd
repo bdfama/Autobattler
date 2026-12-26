@@ -14,6 +14,7 @@ func run() -> void:
 	await _test_map()
 	await _test_fight(MapNode.Type.BOSS)
 	await _test_fight(MapNode.Type.ELITE)
+	await _test_trick_of_round_1()
 
 
 func _run_at(type: MapNode.Type) -> Node:
@@ -96,3 +97,35 @@ func _test_fight(type: MapNode.Type) -> void:
 		"round ui: no victory yet")
 	screen.queue_free()
 	await t.process_frame
+
+
+## An Elite that opens the boss fight dies while planning: round 2 is there before its last events are
+## shown, so the show may not lean on the rules of a trick that is gone.
+func _test_trick_of_round_1() -> void:
+	for id: StringName in t.lib.tricks:
+		var run := _run_at(MapNode.Type.BOSS)
+		var node: MapNode = run.map[run.current_node]
+		node.opening = t.lib.encounters[&"golem_pair"].duplicate()
+		node.opening.trick = t.lib.tricks[id]
+		var screen := await _screen()
+		screen._start_fight()
+		screen.set_process(false)
+		screen._process(0.0)
+		var sim: BattleSim = screen.sim
+		var rules := sim.trick_rules
+		if id == &"bomber":
+			rules._lay_bomb(sim)
+		for unit: BattleUnit in sim.living(BattleSim.Team.ENEMY):
+			for blow in 20: # An Elite survives a single one (BlowLimit).
+				if unit.is_alive():
+					sim.lose_hp(unit, 10000000, "Test")
+		sim.round_rules.settle(sim)
+		t.check(sim.round == 2 and sim.trick_rules == null, "round ui, %s: round 2 without the trick" % id)
+		var events: Array[Dictionary] = sim.take_events()
+		t.check(events.any(func(e: Dictionary) -> bool: return e["type"] == "trick" and e["step"] == &"end"), "round ui, %s: the trick ends" % id)
+		screen._play._apply_events(events)
+		var log_text: String = screen._log.get_parsed_text()
+		t.check(log_text.contains("The %s is stopped." % t.lib.tricks[id].display_name) and log_text.contains("Round 2:"),
+			"round ui, %s: the end of the trick and round 2 are shown" % id)
+		screen.queue_free()
+		await t.process_frame
