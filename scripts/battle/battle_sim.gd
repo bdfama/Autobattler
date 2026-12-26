@@ -83,10 +83,8 @@ static var hero_pairs: bool = false
 static var bridges: Array[SkillComboData] = []
 ## Every relic, for The Rulebreaker's Dice. ContentLibrary fills it.
 static var relic_pool: Array[RelicData] = []
-## Multiplies the damage of your side; use_charms() seats the charms.
+## Multiplies the damage of your side.
 var mult: TeamMult
-## The timed charms; empty without any.
-var charm_rules := CharmRules.new()
 ## Gold earned in the fight (heroes, cards, recipes).
 var gold_rules: GoldRules
 ## The recipe slot; does nothing without use_recipes().
@@ -280,7 +278,7 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 				unit.attack = int(round(unit.attack * (1.0 + rules.zone_bonus)))
 			_apply_hero_relics(unit)
 		HeroRules.finish_stats(unit)
-		# Damage taken in earlier fights stays until a campfire or well heals it.
+		# Damage taken in earlier fights stays until a shop heals it.
 		unit.hp = maxi(int(round(unit.max_hp * (1.0 - card.wound))), 1)
 		units.append(unit)
 	_encounter_kind = encounter.kind
@@ -507,37 +505,6 @@ func _combo_for(a: int, b: int) -> SkillComboData:
 		if combo.matches(a, b):
 			return combo
 	return null
-
-
-## Seats the charms (CharmRules); call before start(). `context`: {"gold", "bosses"} of the run.
-## Board conditions are fixed here, so a hero that falls does not lower the Mult.
-func use_charms(charms: Array[CharmData], context: Dictionary) -> void:
-	var elements: Dictionary = {}
-	var facts := {"heroes": 0, "neutral": 0, "front": 0, "merged": 0,
-		"gold": int(context.get("gold", 0)), "bosses": int(context.get("bosses", 0)),
-		"element": CardData.Element.NEUTRAL, "front_units": []}
-	for unit in units:
-		if unit.team != Team.PLAYER:
-			continue
-		if unit.is_totem():
-			# No hero, but a shield for the front still reaches it.
-			if _zone_of(unit.cell) == UnitData.Zone.FRONT:
-				facts["front_units"].append(unit)
-			continue
-		facts["heroes"] += 1
-		var counts_as := unit.defense_element()
-		if counts_as == CardData.Element.NEUTRAL:
-			facts["neutral"] += 1
-		else:
-			elements[counts_as] = true
-			facts["element"] = counts_as
-		if _zone_of(unit.cell) == UnitData.Zone.FRONT:
-			facts["front"] += 1
-			facts["front_units"].append(unit)
-		if unit.merged:
-			facts["merged"] += 1
-	facts["elements"] = elements.size()
-	charm_rules.setup(charms, facts, mult, rules)
 
 
 ## The recipes of this Player; call before start().
@@ -1244,7 +1211,6 @@ func step() -> Array[Dictionary]:
 		_aim_hunters()
 	if tick == 1:
 		_opening_jumps()
-	charm_rules.on_tick(self)
 	# What runs out with the turn still counts for its payments (_end_of_turn).
 	if tick % turn_ticks() != 0:
 		_tick_mods()
@@ -1713,7 +1679,7 @@ func _combo_element(data: CardData) -> int:
 	return second if mult.fits(second) and not mult.fits(first) else first
 
 
-## What playing this card now adds to the Mult: the order and the open windows of the charms.
+## What playing this card now adds to the Mult: the order of the cards.
 ## Changes nothing and rolls no dice.
 func mult_gain(card: CardInstance, aim: Vector2 = NO_AIM) -> float:
 	if finished:
@@ -1773,7 +1739,6 @@ func _count_card(element: int, cost: int, type: int, pairs := true) -> void:
 	var link := mult.link_of(element, type)
 	var pair := _pair_of(link) if pairs else null
 	mult.count_card(element, cost, type)
-	charm_rules.on_card()
 	if ban_rules != null:
 		ban_rules.on_card(self, type)
 	if boss_rules != null:
@@ -4113,10 +4078,6 @@ func deal_damage(source: BattleUnit, target: BattleUnit, amount: float, basic_at
 		if sure_crit > 0.0:
 			damage *= maxf(sure_crit / (crit_factor if crit else 1.0), 1.0)
 			crit = true
-	if charm_rules.takes_crit(source, basic_attack) and not crit:
-		crit = true
-		damage *= crit_factor
-		damage *= crit_factor
 	if perk_rules != null and not crit and perk_rules.forced_crit(source, basic_attack):
 		crit = true
 		damage *= crit_factor
@@ -4401,7 +4362,6 @@ func _mark_or_react(source: BattleUnit, target: BattleUnit, element: int) -> voi
 	var shape := _effect_shape(combo.effects)
 	_emit("reaction", {"unit": source.id, "target": target.id, "name": combo.display_name, "fx": _combo_fx(combo),
 		"aoe": shape["aoe"], "allies": shape["allies"]})
-	charm_rules.on_reaction(tick)
 	var previous := [_current_element, _magic, _caster, _spell_focus, _aim, _spell, _source, _chosen]
 	_source = _unit_source(source, &"reaction", combo.id, combo.display_name)
 	if not _source.is_empty():

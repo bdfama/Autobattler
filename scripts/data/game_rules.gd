@@ -182,7 +182,7 @@ const LATE_CONTENT_FLOOR := 2
 ## All damage of your side to enemies is multiplied by the Mult; a fight starts at x1.
 ## Gain of a card of the same element as the one before it, and of the first card.
 @export var mult_same: float = 0.2
-## Gain of a Chain card of a new element after a Bridge, or through a charm that links elements.
+## Gain of a Chain card of a new element after a Bridge.
 @export var mult_bridge: float = 0.4
 ## Gain of playing a Bridge card itself; low, but never nothing.
 @export var mult_bridge_card: float = 0.1
@@ -190,8 +190,6 @@ const LATE_CONTENT_FLOOR := 2
 @export var mult_opposite: float = 0.5
 ## A Detonate hits with the Mult times this.
 @export var detonate_factor: float = 2.0
-## Shortest time of one round of the charms; after the last one they rest until then.
-@export var charm_lap_turns: float = 3.0
 
 @export_group("Growth")
 ## The Mult that cards add, per world: 1.5 = half more.

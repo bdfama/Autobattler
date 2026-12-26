@@ -1393,11 +1393,11 @@ func _add_outlook(item: Dictionary, outlook: Dictionary) -> void:
 
 # ---------------------------------------------------------------- Mult and skill cards
 
-## Before the fight: the Mult it would start at with this board.
+## Before the fight: the Mult every fight starts at.
 func _show_start_mult() -> void:
 	if not preparing():
 		return
-	_mult_view.set_value(RunState.start_mult()["value"])
+	_mult_view.set_value(1.0)
 
 
 ## After something happened in the fight: the order, the skill cards and the hand.

@@ -3040,11 +3040,6 @@ func _has_cards_of(element: int) -> bool:
 	return deck.filter(func(c: CardInstance) -> bool: return c.data.is_combat_card() and int(c.data.element) == element).size() >= 3
 
 
-## The Mult a fight would start at with the board as it is: {"value": float}.
-func start_mult() -> Dictionary:
-	return {"value": _preview_sim(_board_entries(), total_floor()).mult.value()}
-
-
 # ---------------------------------------------------------------- recipes
 
 ## The secret recipes of this Player.

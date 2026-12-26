@@ -1,7 +1,7 @@
 class_name AddCurseCardEffect
 extends Effect
 ## Enemy effect: shuffles a curse card into your deck. It stays there (also after the
-## fight) until you remove it at a shop or campfire.
+## fight) until you remove it at a shop.
 
 @export var curse: CardData
 @export var copies: int = 1

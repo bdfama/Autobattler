@@ -5277,7 +5277,7 @@ func _test_missing_content() -> void:
 	saver.checkpoint("map")
 	var text := FileAccess.get_file_as_string(saver.file_path)
 	text = text.replace(hero.data.resource_path, "res://data/cards/heroes/gone.tres")
-	text = text.replace('"state":{', '"state":{"charms":{"a":[{"r":"res://data/charms/gone.tres"}]},')
+	text = text.replace('"state":{', '"state":{"charms":{"t":[24,"Resource","res://scripts/data/charm_data.gd"],"a":[{"r":"res://data/charms/gone.tres"}]},')
 	FileAccess.open(saver.file_path, FileAccess.WRITE).store_string(text)
 	check(saver.resume() == "map", "a save with a missing card loads")
 	check(run.deck.size() == kept + 1 and run.board.is_empty() and run.found_cards == [card("fireball")],
