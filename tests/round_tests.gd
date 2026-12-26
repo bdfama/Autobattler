@@ -217,7 +217,7 @@ func _test_trick_ends() -> void:
 	var sim := _sim(_epic("jailer"), _enc(&"goblins"))
 	sim.start()
 	t.check(sim.trick_rules != null and sim.trick_rules.jailed != null, "the trick of round 1 works")
-	sim.play_spell(_card(1000000))
+	_wipe(sim)
 	var events := sim.take_events()
 	t.check(sim.round == 2 and sim.trick_rules == null, "and ends with it")
 	t.check(events.any(func(e: Dictionary) -> bool: return e["type"] == "trick" and String(e["step"]) == "unlock"), "locks open")
