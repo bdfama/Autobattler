@@ -28,7 +28,6 @@ func _place_threats() -> void:
 		top = screen._foes.position.y + screen._foes.get_minimum_size().y + 4.0
 	if not is_equal_approx(screen._threats.top, top):
 		screen._threats.top = top
-	_clear_hero_tiles()
 	_make_room_for_bench()
 
 
@@ -47,7 +46,7 @@ func _fit_panels() -> void:
 				screen._boss_rule.limit_passives(0)
 	if preparing and _step > 0:
 		_shrink()
-	var low := screen._rounds.right_bottom() if screen._threats.is_empty() else screen._threats.bottom()
+	var low: float = screen._panels.right_bottom() if screen._threats.is_empty() else screen._threats.bottom()
 	var limit: float = screen.SLOT_AT.y - 4.0
 	if preparing:
 		var bench := screen._bench_places
@@ -103,25 +102,12 @@ func _shorten(preparing: bool) -> void:
 	screen._threats.place()
 
 
-## In the fight the chips move left when a hero tile would lie under one.
-func _clear_hero_tiles() -> void:
-	var right := FightThreats.FIGHT_RIGHT
-	if not screen.preparing() and screen._rail != null and not screen._rail.units.is_empty():
-		var rail := screen._rail
-		for chip: Control in screen._threats.get_children():
-			var low: float = screen._threats.top + chip.position.y + chip.size.y
-			if rail.position.x < right and low > rail.position.y:
-				right = rail.position.x - 4.0
-				break
-	screen._threats.fight_right = right
-
-
 ## The bench places move down under tall panels, but stay above the buttons.
 func _make_room_for_bench() -> void:
 	var bench := screen._bench_places
 	if bench == null or not screen.preparing():
 		return
-	var low := screen._panels.right_bottom() if screen._threats.is_empty() else screen._threats.bottom()
+	var low: float = screen._panels.right_bottom() if screen._threats.is_empty() else screen._threats.bottom()
 	var last := screen.BENCH_END - bench.get_combined_minimum_size().y
 	bench.position.y = clampf(low + 6.0, screen.BENCH_TOP, maxf(screen.BENCH_TOP, last))
 

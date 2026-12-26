@@ -94,7 +94,7 @@ func _fit() -> void:
 			_shrink_picture.bind(56.0), _shrink_picture.bind(40.0), _shrink_picture.bind(0.0),
 			_to_tooltip.bind("OpeningTrick/*/Text")])
 	if elites:
-		steps.append_array([_to_tooltip.bind("Hunters"), _to_tooltip.bind("Enemies")])
+		steps.append_array([_to_tooltip.bind("Hunters"), _to_tooltip.bind("ElitePassives"), _to_tooltip.bind("Enemies")])
 	for step in steps:
 		# Not column.size: a Control grows to its minimum size on its own.
 		if column.get_combined_minimum_size().y <= room():
