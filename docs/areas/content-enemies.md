@@ -4,6 +4,7 @@
 - Encounter: `EncounterData` in `data/encounters` (slots with unit, level, cell in rows 0-4; kind; `min_floor`, `min_act`). Normal fights: `fight` 1 = only
   enemies that attack what is nearest, 2 = with a hunter (`UnitData.hunt`: Sparkmite back row, Seraph Archer and Bog Witch weakest hero, Fire Imp and Storm Harpy the Player), 0 = either.
   Epic fights: `trick` (`TrickData`, `data/tricks`), done by the first enemy, with at least one hunter beside it.
+- Enemies with attack range 3 or more start in rows 0-1 (`FightSetup.last_row`, tested for every encounter); row 4 is the front.
 - Bans of bosses: `BanData` in `data/bans` (`mild` = also in world 1). Prices, HP of the trick leader and Epic gold: `rules` group "Bans and tricks".
 - Lightning enemies: `sparkmite`, `storm_harpy`, `voltfang`, `coil_golem` and the elite `stormhorn` (from world 2). A fight counts as Lightning when most of its enemies are; it then gets the storm island, sky and music.
 - Light enemies: `seraph_archer`, `dawn_lion`, `marble_sentinel` and the elite `ophan` (from world 2, `champion = true`); their fights are in the Light Arena with their own music.
