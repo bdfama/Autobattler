@@ -32,9 +32,7 @@ static func _map() -> Array[Dictionary]:
 			"text": func(_s: Node) -> String: return "You are David. A run is %d worlds of %d fights: a normal one, an Epic and a boss. Win them all and Eternal mode opens. At 0 HP your run is over." \
 				% [RunState.rules.worlds_per_run, RunState.map.size()],
 			"when": func(_s: Node) -> bool: return RunState.act == 1 and RunState.current_node < 0,
-			"target": func(s: Node) -> Array:
-				return _relic_tiles(s) if _child(s, "PickScreen") != null else _named(s, ["WorldName"]),
-			"options": func(s: Node) -> Array: return _relic_tiles(s)},
+			"alone": true},
 		{"id": &"m_relic", "on": ["map"], "title": "Your start relic",
 			"text": func(s: Node) -> String: return _relic_words(s),
 			"when": func(s: Node) -> bool: return _child(s, "PickScreen") != null and _pick_kind() == &"relic",
@@ -54,6 +52,10 @@ static func _map() -> Array[Dictionary]:
 			"until": func(s: Node) -> bool: return _find_class(s, "LevelUpPicker") == null,
 			"target": func(s: Node) -> Array: return _level_options(s),
 			"options": func(s: Node) -> Array: return _level_facts(s)},
+		{"id": &"k_rounds", "on": ["map"], "title": "Two rounds",
+			"text": func(_s: Node) -> String: return "This fight has 2 rounds. Beat all enemies of round 1 and the next ones come. There is no break: your HP, heroes and hand stay as they are.",
+			"when": func(_s: Node) -> bool: return _next_node() != null and _next_node().opening != null,
+			"target": func(s: Node) -> Array: return _named(s, ["Card_%d" % _next_node().index])},
 		{"id": &"k_boss", "on": ["map"], "title": "The boss",
 			"text": func(_s: Node) -> String: return "Each boss has one rule and some bans, shown here. A faster win, in turns and in time, gives a better chest.",
 			"when": func(_s: Node) -> bool: return _next_node() != null and _next_node().type == MapNode.Type.BOSS,
@@ -204,7 +206,7 @@ static func _fight() -> Array[Dictionary]:
 			"when": func(s: Node) -> bool: return _planning(s),
 			"target": func(s: Node) -> Array: return [s.get("_you_bar")]},
 		{"id": &"f_wisphalo", "on": ["battle"], "title": "WISPHALO",
-			"text": func(_s: Node) -> String: return "WISPHALO ends long fights: from turn %d everyone, you too, loses a bigger share of HP at the end of each turn. Bosses lose half." \
+			"text": func(_s: Node) -> String: return "WISPHALO ends long fights: from turn %d of a round everyone, you too, loses a bigger share of HP at the end of each turn. Bosses lose half." \
 				% RunState.rules.world_end_turn,
 			"when": func(s: Node) -> bool: return _planning(s) \
 				and (s.get("_turn").find_child("Whose", true, false) as Label).text.begins_with("WISPHALO"),
@@ -226,7 +228,8 @@ static func _end_of_world() -> Array[Dictionary]:
 		{"id": &"e_end", "on": ["rewards", "shop"], "title": "That is all", "stop": true,
 			"text": func(_s: Node) -> String: return "Spare cards are traded in the main menu, under Unlock cards. That ends the tutorial; your run goes on.",
 			"when": func(_s: Node) -> bool: return RunState.worlds_beaten() >= 1,
-			"target": func(s: Node) -> Array: return _named(s, ["ToShop", "Leave"])},
+			"target": func(s: Node) -> Array: return _named(s, ["ToShop", "Leave"]),
+			"avoid": func(s: Node) -> Array: return _named(s, ["RatingLine", "ChestClass", "Title"])},
 	]
 
 
@@ -369,9 +372,9 @@ static func _relic_words(screen: Node) -> String:
 	if pick.get("options", []).any(func(r: RelicData) -> bool: return not RunState.start_relic_cards(r).is_empty()):
 		text += " An element relic brings cards of its element."
 	var popup := _child(screen, "PickScreen")
-	if popup != null and popup.find_children("*Reroll*", "BaseButton", true, false).any(
-			func(b: Node) -> bool: return (b as BaseButton).is_visible_in_tree()):
-		text += " Reroll shows other relics."
+	var left := RunState.start_relic_rerolls_left()
+	if popup != null and left > 0:
+		text += " Reroll shows other relics, %d more time%s." % [left, "" if left == 1 else "s"]
 	return text
 
 

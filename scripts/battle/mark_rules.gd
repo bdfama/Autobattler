@@ -48,7 +48,8 @@ func draw() -> void:
 
 func _may_be_marked(unit: BattleUnit) -> bool:
 	var sim: BattleSim = _sim.get_ref()
-	if unit.summoned or unit.flags.has(TrickRules.BOMB) or unit.flags.has("wake") or unit.stun_ticks >= sim.turn_ticks():
+	if unit.summoned or unit.flags.has(TrickRules.BOMB) or unit.flags.has("wake") \
+			or unit.flags.has(CallRules.CALLED) or unit.stun_ticks >= sim.turn_ticks():
 		return false
 	return not unit.is_boss or sim.round_turn(sim.turn) % 2 == 0
 

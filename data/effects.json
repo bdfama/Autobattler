@@ -17,6 +17,7 @@
 "ability/frost_mage": {"name":"Frost Lance (Frost Mage)","status":"dummy","look":"ugly","made":"code","priority":2,"cost":6,"need":"two ice lances flying into random enemies, frost trail that slows them"},
 "ability/goblin": {"name":"Dirty Trick (Goblin)","status":"dummy","look":"none","made":"nothing","priority":2,"cost":5,"need":"sand in the eyes"},
 "ability/goblin_shaman": {"name":"Mending Brew (Goblin Shaman)","status":"dummy","look":"ugly","made":"code","priority":2,"cost":6,"need":"green healing brew bubbling in a clay pot, soft leaf glow on a wounded ally"},
+"ability/grave_caller": {"name":"Rise (Grave Caller)","status":"dummy","look":"ugly","made":"code","priority":2,"cost":6,"need":"dark ground cracks open next to the caster and a small boneling claws out of it"},
 "ability/grave_cleric": {"name":"Bone Ward (Grave Cleric)","status":"dummy","look":"ugly","made":"code","priority":2,"cost":6,"need":"pale bone-white ward circle around allies, shield of dark runes"},
 "ability/lava_golem": {"name":"Magma Slam (Lava Golem)","status":"dummy","look":"none","made":"nothing","priority":2,"cost":5,"need":"burning fist and lava crack"},
 "ability/marble_sentinel": {"name":"Aegis of the Sun (Marble Sentinel)","status":"dummy","look":"none","made":"nothing","priority":2,"cost":5,"need":"sun shield"},

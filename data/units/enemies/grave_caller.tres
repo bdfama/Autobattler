@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="effect_script"]
+[ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="unit_script"]
+[ext_resource type="Script" path="res://scripts/data/effects/call_effect.gd" id="call_script"]
+[ext_resource type="Resource" path="res://data/units/enemies/boneling.tres" id="unit_boneling"]
+[ext_resource type="Texture2D" path="res://art/units/grave_caller/south.png" id="art_tex"]
+
+[sub_resource type="Resource" id="grave_caller_rise"]
+script = ExtResource("call_script")
+unit = ExtResource("unit_boneling")
+count = 1
+most = 3
+
+[resource]
+script = ExtResource("unit_script")
+id = &"grave_caller"
+display_name = "Grave Caller"
+element = 4
+art = ExtResource("art_tex")
+board_scale = 1.5
+unit_class = 3
+preferred_zone = 2
+max_hp = 250
+attack = 14
+attack_interval = 1.4
+attack_range = 4
+ability_name = "Rise"
+ability_mana = 90
+ability_effects = Array[ExtResource("effect_script")]([SubResource("grave_caller_rise")])
