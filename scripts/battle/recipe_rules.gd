@@ -332,7 +332,7 @@ func brew() -> bool:
 	sim._no_marks = true
 	# The hit gets the amount before the Mult, so healing and reflects from it stay without it.
 	sim._mult_override = plan["mult"]
-	sim.blows.open()
+	sim.blows.open(sim)
 	if plan["perfect"]:
 		sim.blows.say_perfect(sim, targets[0])
 	var outer_skill := sim.begin_skill()
@@ -355,7 +355,7 @@ func brew() -> bool:
 	sim._mult_override = previous[5]
 	if sim.blows.is_outermost():
 		sim.surges.check()
-	sim.blows.close()
+	sim.blows.close(sim)
 	sim._check_end()
 	sim._sync_spots()
 	return true

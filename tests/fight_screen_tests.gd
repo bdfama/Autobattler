@@ -44,6 +44,7 @@ func run() -> void:
 	await _test_outro()
 	await _test_projectiles()
 	await _test_big_hits()
+	await _test_burn_numbers()
 	await _test_detonate_shows()
 	await _test_gold()
 	_save.set_hand_sorting(choice, folded)
@@ -1070,6 +1071,35 @@ func _test_big_hits() -> void:
 	t.check(mega != null and mega.get_node("Digits").text == "-900" and mega.z_index > 20, "a mega number above the others")
 	var place: Vector2 = token.mega_place(Vector2(1275, -40), Vector2(160, 60))
 	t.check(place.y >= 46.0 and place.x + 160.0 <= 1280.0, "it stays under the header and on screen")
+	_close()
+
+
+## Burn on an enemy takes the steps of hits, in Fire and under them; other causes stay as they were.
+func _test_burn_numbers() -> void:
+	await _open({Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
+	var sim: BattleSim = _screen.sim
+	var foe: BattleUnit = sim.living(BattleSim.Team.ENEMY)[0]
+	foe.max_hp = 1000
+	var play: RefCounted = load("res://scripts/screens/battle_playback.gd").new(_screen)
+	var token = _screen._tokens[foe.id]
+	var burn := {"type": "lose_hp", "target": foe.id, "cause": "Burn", "hp": 100}
+	var fire: Color = load("res://scripts/ui/ui_kit.gd").element_color(CardData.Element.FIRE)
+	var last := func() -> Label:
+		return token.find_children("*", "Label", false, false).back()
+	play.on_lose_hp(burn.merged({"amount": 50}))
+	var small: Label = last.call()
+	var size_of := func(label: Label) -> int: return label.get_theme_font_size("font_size")
+	t.check(size_of.call(small) == 22 and small.get_theme_color("font_color") == fire, "a small Burn: normal size in Fire")
+	play.on_lose_hp(burn.merged({"amount": 200}))
+	var big: Label = last.call()
+	t.check(size_of.call(big) == _screen.BIG_HIT_FONT and big.get_theme_color("font_color") == fire, "a big Burn")
+	play.on_lose_hp(burn.merged({"amount": 900}))
+	var mega = token.get_node_or_null("BurnMega")
+	t.check(mega != null and mega.get_node("Digits").text == "-900" and mega.z_index < 20
+			and token.get_node_or_null("Mega") == null, "a mega Burn, under the hit numbers")
+	play.on_lose_hp(burn.merged({"amount": 900, "cause": "Poison"}, true))
+	var other: Label = last.call()
+	t.check(size_of.call(other) == 18 and other.get_theme_color("font_color") == Color("c77dff"), "other causes stay")
 	_close()
 
 
