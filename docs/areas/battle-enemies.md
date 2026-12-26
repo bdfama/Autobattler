@@ -18,6 +18,11 @@
 
 - Growth (`BossGrowth`, values `thorns` / `regen` / `strength` / `burn`, Moth Empress): the gains come when a turn starts to be planned, from turn 2 of the round (hook `on_turn`, step `grow` {gains}; `status()` has `next` and `burn`). Her skill puts `burn` Burn on David, as part of that skill (Block stops it). The plan's David row has `burn`, `on_you` has `burn` and counts its HP in `loss`. Forms: world 1 = first, last world and Eternal = third; the middle one needs 3 worlds.
 
+## Passives (`UnitPassives`, data `data/passives/`, `PassiveData`)
+- `BattleUnit.passives` = fixed ones (`UnitData.passives`) + given ones: `use_passives(given, round)` before `start()`, index in `EncounterData.enemies` -> ids. `UnitPassives.draw()` picks, `rows()` words them, event `passive` {id, unit}.
+- A refused status is stopped before Block, in `add_status` / `stun` (`_immune` for dry runs). The worldeater's own choke ignores Timeless.
+- Anything new that moves or pulls an enemy asks `has(unit, &"rooted")`; a new way to deal Thorns damage uses cause "Thorns".
+
 ## Boss skills (`BossSkills` = `sim.boss_skills`, null without a boss with skills; data `data/boss_skills/`, spec `docs/boss-skills.md`)
 - 1/2/3 extra skills by form, one per odd turn (form 1 from turn 3), 1 s into the fighting, fixed rotation, no rng; a boss that cannot act loses it. `next()` is announced while planning. Each skill is a function `_<id>`; numbers in its `values`.
 - Damage is `power`% of `boss.attack` through `deal_damage`; `casting` keeps `BossRules.damage_factor` from applying the form's attack factor twice. Events `boss_skill` (before its effects) and `boss_skill_end`.

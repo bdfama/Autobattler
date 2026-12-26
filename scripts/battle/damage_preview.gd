@@ -61,6 +61,8 @@ static func card(sim: BattleSim, card_instance: CardInstance, aim: Vector2 = Bat
 			elif data.ultimate and effect is PlayerSkillEffect:
 				sim.ultimates.preview(sim, effect, card_instance.effect_level() - 1, hits)
 			_statuses(sim, sim.commander, effect, card_instance.effect_level() - 1, null)
+			if effect is LegendEffect and effect.kind == LegendEffect.Kind.RECKONING:
+				_reckoning(sim, hits)
 	var merged := data.merge_combo()
 	if sure and merged != null:
 		sure = _pair(sim, merged, aim, data.aims_at_enemies(), card_instance.effect_level(), hits)
@@ -180,6 +182,16 @@ static func _statuses(sim: BattleSim, source: BattleUnit, effect: Effect, level:
 		target.statuses[status.status] = mini(total, sim.rules.max_poison) if status.status == BattleUnit.Status.POISON else total
 
 
+## Reckoning's own hits; the statuses go too, so a second cast finds none.
+static func _reckoning(sim: BattleSim, hits: Dictionary) -> void:
+	var reckoning := sim.legends.reckoning
+	for hit in reckoning.hits(sim):
+		var foe: BattleUnit = hit["unit"]
+		_hit(sim, sim.commander, foe, hit["amount"], reckoning.options(sim), hits)
+		for status: int in hit["statuses"]:
+			foe.statuses.erase(status)
+
+
 ## False when the targets are random.
 static func _effect(sim: BattleSim, source: BattleUnit, effect: DamageEffect, level: int, focus: BattleUnit,
 		hits: Dictionary) -> bool:
@@ -198,6 +210,10 @@ static func _effect(sim: BattleSim, source: BattleUnit, effect: DamageEffect, le
 static func _hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount: float, options: Dictionary,
 		hits: Dictionary) -> void:
 	if target.team != BattleSim.Team.ENEMY or not target.is_alive() or target.summoned or target.flags.has("wake"):
+		return
+	if amount > 0.0 and UnitPassives.hide_up(sim, source, target):
+		target.flags[UnitPassives.HIDE] = sim.turn
+		hits[target.id] = hits.get(target.id, {"unit": target, "hp": target.hp, "damage": 0, "effect": 0})
 		return
 	var element: int = sim._current_element if sim._current_element >= 0 else int(source.element)
 	if sim.relic_rules != null:
@@ -258,7 +274,7 @@ static func _result(hits: Dictionary) -> Dictionary:
 static func _save(sim: BattleSim) -> Array:
 	var fields := _SAVED.map(func(name: String) -> Variant: return sim.get(name))
 	var foes := sim.living(BattleSim.Team.ENEMY).map(func(u: BattleUnit) -> Array:
-		return [u, u.hp, u.block, u.statuses.duplicate()])
+		return [u, u.hp, u.block, u.statuses.duplicate(), u.flags.get(UnitPassives.HIDE, -1)])
 	var blow := sim.blows.save()
 	sim.blows.open() # The dry run is one blow (BlowLimit).
 	return [fields, foes, blow]
@@ -272,4 +288,8 @@ static func _restore(sim: BattleSim, saved: Array) -> void:
 		unit.hp = kept[1]
 		unit.block = kept[2]
 		unit.statuses = kept[3]
+		if kept[4] >= 0:
+			unit.flags[UnitPassives.HIDE] = kept[4]
+		else:
+			unit.flags.erase(UnitPassives.HIDE)
 	sim.blows.restore(saved[2])

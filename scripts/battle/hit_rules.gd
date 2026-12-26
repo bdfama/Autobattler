@@ -24,6 +24,8 @@ static func deal_damage(sim: BattleSim, source: BattleUnit, target: BattleUnit, 
 	if (sim.perk_rules != null and not basic_attack and sim.perk_rules.dodges(sim, source, target)) or untouchable(sim, target, source):
 		sim._emit("miss", {"source": source.id, "target": target.id})
 		return
+	if UnitPassives.hide_takes(sim, source, target, amount):
+		return
 	var element := source.element_of_hit(sim._current_element, basic_attack)
 	if sim.relic_rules != null:
 		element = sim.relic_rules.hit_element(sim, source, element, basic_attack)
@@ -44,6 +46,9 @@ static func deal_damage(sim: BattleSim, source: BattleUnit, target: BattleUnit, 
 	if sim.relic_rules != null:
 		crit_factor = sim.relic_rules.crit_multiplier(source, crit_factor)
 	crit_factor += source.mod_of("crit_damage") / 100.0
+	var watchful := UnitPassives.has(target, &"watchful")
+	if watchful:
+		crit_factor = 1.0
 	if options.get("crit", 0) > 0 and sim.rng.randi_range(1, 100) <= options["crit"]:
 		crit = true
 		damage *= crit_factor
@@ -52,7 +57,7 @@ static func deal_damage(sim: BattleSim, source: BattleUnit, target: BattleUnit, 
 			or source.mod_of("crit") >= 100.0 else sim.rules.max_crit):
 		crit = true
 		damage *= crit_factor
-	if basic_attack and source.team == BattleSim.Team.PLAYER and source.attacks_made == 1:
+	if basic_attack and not watchful and source.team == BattleSim.Team.PLAYER and source.attacks_made == 1:
 		var sure_crit := sim._first_attack_crit()
 		if sure_crit > 0.0:
 			damage *= maxf(sure_crit / (crit_factor if crit else 1.0), 1.0)
@@ -67,6 +72,7 @@ static func deal_damage(sim: BattleSim, source: BattleUnit, target: BattleUnit, 
 			damage *= crit_factor
 		if basic_attack:
 			damage *= HeroMoves.aim_factor(source)
+	crit = crit and not watchful
 	if sim.relic_rules != null:
 		damage *= sim.relic_rules.damage_factor(sim, source)
 	damage *= enemy_factor(sim, source, basic_attack)
@@ -87,6 +93,7 @@ static func deal_damage(sim: BattleSim, source: BattleUnit, target: BattleUnit, 
 	if sim.marks != null and target == sim.commander and (basic_attack or sim._in_skill):
 		damage *= sim.marks.damage_factor(source)
 	damage = FlatHits.add(sim, damage, source, target, element, basic_attack, crit)
+	damage *= UnitPassives.ward_factor(source, target)
 	var total := maxi(int(round(damage)), 0)
 	# What rounding cut off comes back under the Mult, so a hit is only rounded once.
 	var rest := damage - total
@@ -251,6 +258,8 @@ static func scaled_hit(sim: BattleSim, amount: float) -> float:
 ## `multiplied` false for damage by the target's max HP.
 static func lose_hp(sim: BattleSim, target: BattleUnit, amount: int, cause: String, source: BattleUnit = null, multiplied: bool = true) -> void:
 	if not target.is_alive() or target.companion or target.flags.has("wake") or sim.skill_rules.mirrors(sim, target):
+		return
+	if cause in ["Thorns", "Thorn Armor"] and UnitPassives.has(target, &"thornproof"):
 		return
 	if target.summoned:
 		sim.wisp_cards.summons(sim).hurt_summon(sim, source, target, amount, cause)

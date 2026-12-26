@@ -184,6 +184,8 @@ static func _act(sim: BattleSim, unit: BattleUnit) -> void:
 			sim._end_stun(unit)
 		return
 	unit.stun_immune_ticks = maxi(unit.stun_immune_ticks - 1, 0)
+	if sim.legends.stolen.misses_turn(unit):
+		return
 	if unit.is_totem() or unit.flags.has(TrickRules.BOMB):
 		return
 	unit.attack_cooldown -= 1
@@ -525,7 +527,7 @@ static func pull(sim: BattleSim, targets: Array[BattleUnit]) -> void:
 			if center.distance_squared_to(Vector2(unit.cell)) < center.distance_squared_to(Vector2(next.cell)):
 				next = unit
 		rest.erase(next)
-		if next.is_boss or next.is_commander:
+		if next.is_boss or next.is_commander or UnitPassives.has(next, &"rooted"):
 			continue
 		var cell := sim._free_cell(center, next)
 		if center.distance_squared_to(Vector2(cell)) < center.distance_squared_to(Vector2(next.cell)):

@@ -191,6 +191,8 @@ func refresh(mult: TeamMult) -> void:
 	tooltip_text = "%s\n%s\n%s" % [breakdown(mult.value(), mult.rows()), "\n".join(next_lines(mult)), rule_text()]
 	_streak = mult.streak
 	show_last(mult.last_element, mult.bridged)
+	if mult.prism:
+		_last.tooltip_text = "Prism Night: every card fits."
 	_combo.text = "Combo %d" % _streak if _streak > 1 else ""
 
 

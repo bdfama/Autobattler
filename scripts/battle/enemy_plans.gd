@@ -73,8 +73,10 @@ static func of(sim: BattleSim, unit: BattleUnit) -> Dictionary:
 	var plan := {"target": null, "hits": 0, "damage": 0, "skills": [] as Array[Dictionary]}
 	if sim == null or sim.finished or not unit.is_alive() or unit.team != BattleSim.Team.ENEMY:
 		return plan
+	if sim.legends.stolen.misses_turn(unit):
+		return plan
 	if unit.flags.has(TrickRules.BOMB):
-		if sim.trick_rules != null and sim.trick_rules.turns_to_blast(sim) == 1:
+		if sim.trick_rules != null and sim.trick_rules.turns_to_blast(sim) <= 1: # 0: it waited out a stolen turn.
 			plan["skills"].append(_blast(sim))
 		return plan
 	if casts_now(sim, unit):

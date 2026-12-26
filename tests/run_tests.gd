@@ -228,7 +228,11 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/boss_rule_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/boss_skill_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/tipping_point_tests.gd").new(self).run() # tipping_point: Tipping Point, the growing Moth Empress
+	if _mine(): preload("res://tests/legend_tests.gd").new(self).run() # legends: Stolen Hour, Déjà Vu, Prism Night, Army of the Fallen, Reckoning, Shared Fate
+	if _mine(): preload("res://tests/passive_tests.gd").new(self).run() # passives: passives of enemies
+	if _mine(): load("res://tests/passive_run_tests.gd").new(self).run() # passive_run: boss and Elite passives on the map
 	if _mine(): await load("res://tests/tipping_ui_tests.gd").new(self).run() # tipping_point_ui: the preview, her gains
+	if _mine(): await load("res://tests/legend_ui_tests.gd").new(self).run_all() # legend_ui: the Legendary cards and passives on screen
 	if _mine(): preload("res://tests/round_tests.gd").new(self).run() # rounds
 	if _mine(): preload("res://tests/round_run_tests.gd").new(self).run() # round_run
 	if _mine(): load("res://tests/eternal_run_tests.gd").new(self).run() # eternal_run
@@ -4572,7 +4576,7 @@ func _test_spell_effects() -> void:
 	check(hero.stun_ticks == 0 and hero.get_status(BattleUnit.Status.POISON) == 3, "cleanse counts")
 	sim.take_events()
 	sim.play_spell(_spell_of([_make(CleanseEffect.new(), {"target": t.ALL_ALLIES})]))
-	check(hero.get_status(BattleUnit.Status.POISON) == 3 and hero.mod_of("strength") == 0.0 and hero.mod_of("crit") == 3.0, "cleanse all, Poison stays")
+	check(hero.get_status(BattleUnit.Status.POISON) == 0 and hero.mod_of("strength") == 0.0 and hero.mod_of("crit") == 3.0, "cleanse all, also Poison")
 	check(not _events_of(sim.take_events(), "cleanse").is_empty(), "cleanse event")
 	foe.block = 10
 	sim.add_status(foe, BattleUnit.Status.STRENGTH, 2)

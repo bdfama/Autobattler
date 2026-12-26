@@ -75,6 +75,8 @@ static func card_picks(sim: BattleSim, card: CardInstance) -> Array[BattleUnit]:
 		result.append_array(sim.living(BattleSim.Team.PLAYER))
 		if DavidTarget.takes_self(card.data):
 			result.append(sim.commander)
+	elif LegendCards.is_kind(card.data, LegendEffect.Kind.SHARED_FATE):
+		result.append_array(SharedFate.choices(sim))
 	elif DavidTarget.clicks(card.data):
 		result.append_array(sim.living(BattleSim.Team.PLAYER))
 		if DavidTarget.takes(card.data) and sim.commander.is_alive():

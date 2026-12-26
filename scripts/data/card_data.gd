@@ -426,7 +426,7 @@ func level_bonus_text(level: int) -> String:
 	match spell_group:
 		SpellGroup.DAMAGE:
 			parts.append("marks react +%d damage" % (LEVEL_MARK_HIGH if level >= 4 else LEVEL_MARK))
-			if level >= 3:
+			if level >= 3 and not effects.any(func(e: Effect) -> bool: return e is DamageEffect and e.pierce >= 100):
 				parts.append("+15% ignores Block")
 			if level >= 4:
 				parts.append("20% Crit")

@@ -460,7 +460,7 @@ func _hit_extras(sim: BattleSim, recipe: RecipeData, targets: Array[BattleUnit])
 
 ## The back row of the enemies is the top one; the ones already farthest back go first.
 func _push_back(sim: BattleSim, targets: Array[BattleUnit]) -> void:
-	var order := targets.filter(func(u: BattleUnit) -> bool: return not u.is_boss)
+	var order := targets.filter(func(u: BattleUnit) -> bool: return not u.is_boss and not UnitPassives.has(u, &"rooted"))
 	order.sort_custom(func(a: BattleUnit, b: BattleUnit) -> bool:
 		return a.cell.y < b.cell.y or (a.cell.y == b.cell.y and a.cell.x < b.cell.x))
 	for foe: BattleUnit in order:

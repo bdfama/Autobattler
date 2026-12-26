@@ -281,6 +281,7 @@ static func _make_enemy(sim: BattleSim, slot: EncounterSlot, level: int, cell: V
 static func _make_unit(sim: BattleSim, data: UnitData, level: int, team: BattleSim.Team, cell: Vector2i) -> BattleUnit:
 	var unit := BattleUnit.new()
 	unit.data = data
+	unit.passives.assign(data.passives)
 	unit.team = team
 	unit.display_name = data.display_name
 	unit.element = data.element

@@ -79,6 +79,9 @@ static func tooltip(node: MapNode) -> String:
 		CardData.element_name(node.encounter.main_element())]
 	if node.opening != null:
 		text += "\n%s" % RoundPeek.both(node.opening, node.encounter)
+	for key: String in ["opening", "main"]:
+		for found in PassiveLines.of_round(node, key):
+			text += "\nPassives of %s:\n%s" % [found["unit"].display_name, PassiveLines.texts(found["rows"])]
 	if node.type == MapNode.Type.ELITE:
 		text += "\nRisk: it curses you."
 	elif node.type == MapNode.Type.BOSS and not RunState.is_eternal():
