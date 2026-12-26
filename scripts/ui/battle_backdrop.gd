@@ -77,7 +77,7 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, SCREEN), Color(TOP, LIGHT_SHADE if island == &"light" or ArenaLife.ARENAS.has(island) else SHADE))
 	if island == &"storm":
 		_draw_bolt()
-	if _wisp != null:
+	if _wisp != null and not (RunState.active and RunState.tutorial.on): # There he is the guide.
 		_draw_wisp()
 	for i in _motes.size():
 		var mote := _motes[i]
