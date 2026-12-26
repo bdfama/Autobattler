@@ -19,6 +19,8 @@
 ## Cheer
 `fx/cheer_fx.gd` (dummy, event `big_play`): HaloWisp flies by with a kind line (`ui/cheer_lines.gd`, David's own only for the warrior), never beside PERFECT, hidden under panels; the line leaves like one of PERFECT's (`fx/pixel_line.gd` draws both).
 Real time, holds nothing, none in skipped fights; after an ultimate it waits for the end; tests `tests/cheer_fx_tests.gd`.
+`fx/detonate_say_fx.gd` (dummy): HaloWisp says what a Detonate did (first 3 of a run in full, then a shout for the first of a fight or a new best), texts in `ui/detonate_lines.gd`, facts in `ui/detonate_facts.gd`; shares flight and line with the cheer (`fx/wisp_line.gd`).
+Heard from the sim events (`hear`), with Endless Fuse from its relic flash; silent beside PERFECT or a cheer, in ultimates, recipes and skipped fights; tests `tests/detonate_say_tests.gd`.
 
 ## Element surges
 `fx/surge_fx.gd` (dummy): banner and one drawing per element on every target of the `surge` event; nothing waits for it. `ElementGlow` turns `sim.surges.closeness()` into the glow of live numbers and the pulse of Burn, Thorns and Block on the field. The threshold is never shown; a deck with Lightning cards shows only the count, "Cards this turn: n" (`TurnControl.show_cards`).
