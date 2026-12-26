@@ -163,14 +163,14 @@ func _roll(run: Node, kind: StringName) -> Array:
 	var pool := _pool(run, kind)
 	match kind:
 		&"heroes":
-			return run._hero_offers(pool, count, false)
+			return RunOffers.hero_offers(run, pool, count, false)
 		&"recipes":
 			return run.random_recipes(count)
 		&"gear":
-			return run._draw_offers(pool, count, Callable(), 0.0, true)
+			return RunOffers.draw_offers(run, pool, count, Callable(), 0.0, true)
 		LEGENDARY:
 			return _roll_legendary(run, pool)
-	return run._draw_offers(pool, count, run._is_known_spell, run.rules.known_spell_share, true)
+	return RunOffers.draw_offers(run, pool, count, RunOffers.is_known_spell.bind(run), run.rules.known_spell_share, true)
 
 
 ## One best card (Legendary with chance rules.legendary_pack_chance, else Epic), the rest Epic or Rare.
@@ -185,6 +185,6 @@ func _roll_legendary(run: Node, pool: Array) -> Array:
 	var picked: Array[CardData] = [best[run.rng.randi_range(0, best.size() - 1)]]
 	var rest: Array = pool.filter(func(c: CardData) -> bool:
 		return c != picked[0] and c.rarity != CardData.Rarity.LEGENDARY)
-	picked.append_array(run._draw_offers(rest, rules.pack_options - 1, Callable(), 0.0, true, false))
-	run._shuffle(picked)
+	picked.append_array(RunOffers.draw_offers(run, rest, rules.pack_options - 1, Callable(), 0.0, true, false))
+	RunOffers.shuffle(run, picked)
 	return picked

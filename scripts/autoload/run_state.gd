@@ -850,9 +850,9 @@ func enter_node(index: int) -> String:
 	return "battle"
 
 
-## What the won fight gave away, for the screen before the shop; see _free_offers().
+## What the won fight gave away, for the screen before the shop; see RunShop.free_offers().
 func open_rewards() -> Array[Dictionary]:
-	return _free_offers()
+	return RunShop.free_offers(self)
 
 
 ## Free offers not taken are gone (pending picks stay); the shop is next.
@@ -876,54 +876,11 @@ func refresh_stock(offers: Dictionary, relics_shown: Array, sold: Dictionary) ->
 	return ShopStock.refresh(self, offers, relics_shown, sold)
 
 
-## What the won fight of this node gives away, in this order and only what there is:
-## {"kind": &"totem" | &"relic" | &"card", "options": Array, "picks": int}.
-## Empty on a node without a fight (the SHOP nodes of old saves). Picks (next_pick) are not in it.
-func _free_offers() -> Array[Dictionary]:
-	var free: Array[Dictionary] = []
-	if current_node < 0 or not map[current_node].is_battle():
-		return free
-	var add := func(kind: StringName, options: Array, picks: int) -> void:
-		if not options.is_empty():
-			free.append({"kind": kind, "options": options.duplicate(), "picks": picks})
-	add.call(&"totem", totem_offer, 1)
-	var chest := boss_chest if map[current_node].type == MapNode.Type.BOSS else {}
-	if pending_relic_choice:
-		add.call(&"relic", chest_relics() if map[current_node].type == MapNode.Type.BOSS else random_relics(3), 1)
-	# The elite pays in bonus gold instead; after a boss, classes that place heroes only get the CardRaise.
-	if not (is_elite_node() or (places_heroes() and map[current_node].type == MapNode.Type.BOSS)):
-		var picks := 1
-		var count := rules.reward_options
-		if not chest.is_empty():
-			picks = int(chest["card_picks"])
-			count = int(chest["card_options"])
-		var cards := reward_cards(count)
-		add.call(&"card", cards, mini(picks, cards.size()))
-	return free
-
-
 ## Leaves the shop. `unsold` (the keys of open_shop(), only what is still for sale) is kept if the
 ## shop is locked; a lock lasts one shop. Free offers still open are gone (pending picks stay).
 ## After a world's boss the next world starts now.
 func leave_shop(unsold: Dictionary = {}) -> void:
-	shop_kept = {}
-	if shop_locked:
-		for key: String in ["heroes", "gear", "cards"]:
-			var cards: Array[CardData] = []
-			cards.assign(unsold.get(key, []))
-			shop_kept[key] = cards
-		var relic_list: Array[RelicData] = []
-		relic_list.assign(unsold.get("relics", []))
-		shop_kept["relics"] = relic_list
-		var packs: Array[StringName] = []
-		packs.assign(unsold.get("packs", []))
-		shop_kept["packs"] = packs
-	shop_locked = false
-	_drop_free_offers()
-	if pending_next_act:
-		start_next_act()
-	else:
-		changed.emit()
+	RunShop.leave_shop(self, unsold)
 
 
 func _drop_free_offers() -> void:
@@ -1017,9 +974,7 @@ func _open_chest() -> void:
 
 ## Gold the gold you hold now earns when you win a fight.
 func interest() -> int:
-	if rules.interest_step <= 0:
-		return 0
-	return mini(gold / rules.interest_step, rules.interest_max)
+	return RunShop.interest(self)
 
 
 ## Called after a battle. Returns the next screen.
@@ -1530,7 +1485,7 @@ func _fill_relic_pick(pick: Dictionary) -> bool:
 		_pick_start_relic(options, all.filter(func(r: RelicData) -> bool: return not options.has(r)))
 	if options.is_empty():
 		return false
-	_shuffle(options)
+	RunOffers.shuffle(self, options)
 	_set_start_relics(pick, options)
 	if tracks_bosses():
 		var ids: Array[StringName] = []
@@ -1570,7 +1525,7 @@ func _roll_start_cards(relic: RelicData) -> Array[CardData]:
 		return [] as Array[CardData]
 	var pool := _offer_pool().filter(func(c: CardData) -> bool:
 		return c.is_castable() and c.element == relic.element and c.rarity == CardData.Rarity.COMMON)
-	var cards := _draw_offers(pool, START_RELIC_CARDS, Callable(), 0.0, false)
+	var cards := RunOffers.draw_offers(self, pool, START_RELIC_CARDS, Callable(), 0.0, false)
 	if cards.size() == 1:
 		cards.append(cards[0])
 	return cards
@@ -1620,17 +1575,17 @@ func _offer_start_element(options: Array[CardData]) -> void:
 ## picks after the start, so its recruits can also be the heroes left in its deck.
 func _roll_pick(kind: StringName) -> Array[CardData]:
 	if kind == &"deck_spell":
-		return _draw_offers(_offer_pool().filter(func(c: CardData) -> bool: return c.is_castable()),
-				PICK_OPTIONS, _is_known_spell, rules.known_spell_share, true)
+		return RunOffers.draw_offers(self, _offer_pool().filter(func(c: CardData) -> bool: return c.is_castable()),
+				PICK_OPTIONS, RunOffers.is_known_spell.bind(self), rules.known_spell_share, true)
 	if kind == &"recruit":
 		var pool := _recruit_pool()
 		if not places_heroes():
 			pool.append_array(reserve.filter(func(c: CardData) -> bool:
 				return _is_hero(c) and not c.shelved and _suits(c) and can_acquire(c)))
-		return _draw_offers(pool, PICK_OPTIONS, _is_known_hero, rules.known_hero_share, false)
+		return RunOffers.draw_offers(self, pool, PICK_OPTIONS, RunOffers.is_known_hero.bind(self), rules.known_hero_share, false)
 	var pool := reserve.filter(func(c: CardData) -> bool:
 		return c.is_gear() and not c.shelved and _suits(c) and can_acquire(c))
-	return _draw_offers(pool, PICK_OPTIONS, Callable(), 0.0, false)
+	return RunOffers.draw_offers(self, pool, PICK_OPTIONS, Callable(), 0.0, false)
 
 
 ## A hero pick always has PICK_OPTIONS choices while there are enough: your own heroes from the
@@ -1650,7 +1605,7 @@ func _fill_hero_options(options: Array[CardData], exclude: Array) -> void:
 					and not options.has(c) and not exclude.has(c) and not pool.has(c) and find_instance(c) == null:
 				pool.append(c)
 		if options.size() < PICK_OPTIONS and not pool.is_empty():
-			options.append_array(_draw_offers(pool, PICK_OPTIONS - options.size(), Callable(), 0.0, false))
+			options.append_array(RunOffers.draw_offers(self, pool, PICK_OPTIONS - options.size(), Callable(), 0.0, false))
 	if player_class.hero_limit > 0:
 		_fit_one_hero(options, exclude)
 	if options.is_empty() and heroes().size() >= roster_limit():
@@ -1658,7 +1613,7 @@ func _fill_hero_options(options: Array[CardData], exclude: Array) -> void:
 		for hero in heroes():
 			if not own.has(hero.data) and can_acquire(hero.data):
 				own.append(hero.data)
-		options.append_array(_draw_offers(own, PICK_OPTIONS, Callable(), 0.0, false))
+		options.append_array(RunOffers.draw_offers(self, own, PICK_OPTIONS, Callable(), 0.0, false))
 
 
 ## At least one of the heroes to choose from fits your build, while there is such a hero.
@@ -1797,7 +1752,7 @@ func _offer_totems() -> void:
 	totem_offer.clear()
 	if bosses_beaten <= TOTEM_BOSSES:
 		var pool := _offer_pool().filter(func(c: CardData) -> bool: return c.is_totem())
-		totem_offer = _draw_offers(pool, TOTEM_OFFERS, Callable(), 0.0, false)
+		totem_offer = RunOffers.draw_offers(self, pool, TOTEM_OFFERS, Callable(), 0.0, false)
 
 
 ## Gives you totem `index` of the offer for free. False without such an offer.
@@ -2039,14 +1994,12 @@ func skip_card_raise() -> void:
 
 ## Shop price of the next level of a spell: that of its lowest copy.
 func upgrade_price(data: CardData) -> int:
-	var level: int = copies_of(data).map(func(c: CardInstance) -> int: return c.level).min()
-	return rules.upgrade_spell_prices[clampi(level, 1, rules.upgrade_spell_prices.size()) - 1]
+	return RunShop.upgrade_price(self, data)
 
 
 ## 0 when there is nothing to upgrade.
 func cheapest_upgrade() -> int:
-	var prices := upgradable_spells().map(func(c: CardInstance) -> int: return upgrade_price(c.data))
-	return 0 if prices.is_empty() else prices.min()
+	return RunShop.cheapest_upgrade(self)
 
 
 ## Levels up every copy of a spell and lets the player pick a perk.
@@ -2533,32 +2486,17 @@ func _is_fallen(data: CardData) -> bool:
 
 
 func buy_back_price(hero: CardInstance) -> int:
-	return hero.data.get_shop_price() + rules.buy_back_level_price * (hero.level - 1)
+	return RunShop.buy_back_price(self, hero)
 
 
 ## Room in the roster for this fallen hero.
 func can_buy_back(hero: CardInstance) -> bool:
-	return places_heroes() and fallen.has(hero) and heroes().size() < roster_limit()
+	return RunShop.can_buy_back(self, hero)
 
 
 ## Pays for a fallen hero, who returns to the bench as it was. "" if that can't be done.
 func buy_back(hero: CardInstance) -> String:
-	if not can_buy_back(hero) or gold < buy_back_price(hero):
-		return ""
-	fallen.erase(hero)
-	deck.append(hero)
-	spend_gold(buy_back_price(hero)) # Emits `changed`.
-	return "%s joins your bench." % hero.data.display_name
-
-
-## The fallen heroes a shop shows, highest level first.
-func _shop_fallen() -> Array[CardInstance]:
-	var list: Array[CardInstance] = []
-	if places_heroes():
-		list.assign(fallen)
-		list.sort_custom(func(a: CardInstance, b: CardInstance) -> bool:
-			return a.level > b.level or (a.level == b.level and a.uid < b.uid))
-	return list.slice(0, SHOP_FALLEN)
+	return RunShop.buy_back(self, hero)
 
 
 # ---------------------------------------------------------------- curses
@@ -2612,49 +2550,7 @@ func _suits(data: CardData) -> bool:
 ## places no heroes a hero offer is a totem with chance rules.totem_offer_share.
 ## Without `with_heroes` only totems of that share are left; without `with_gear` no items or skills.
 func random_cards(count: int, with_heroes := true, with_gear := true, left_out: Array = []) -> Array[CardData]:
-	var pool := _offer_pool().filter(func(c: CardData) -> bool: return not left_out.has(c))
-	if not with_heroes:
-		pool = pool.filter(func(c: CardData) -> bool: return not _is_hero(c))
-	if not with_gear:
-		pool = pool.filter(func(c: CardData) -> bool: return not c.is_gear())
-	var known := func(c: CardData) -> bool: return deck.any(func(own: CardInstance) -> bool: return own.data == c)
-	var known_spell := func(c: CardData) -> bool: return find_instance(c) != null
-	var picked: Array[CardData] = []
-	while picked.size() < count and not pool.is_empty():
-		var hero := rng.randf() < rules.hero_offer_share \
-				and pool.any(func(c: CardData) -> bool: return c.kind == CardData.Kind.HERO)
-		var group := pool.filter(func(c: CardData) -> bool: return (c.kind == CardData.Kind.HERO) == hero)
-		if hero and not places_heroes():
-			var totem := rng.randf() < rules.totem_offer_share
-			var kind := group.filter(func(c: CardData) -> bool: return c.is_totem() == totem)
-			group = group if kind.is_empty() else kind
-		var merged: CardData = MergedHalves.roll(deck, group, rng) if hero else null
-		if merged != null:
-			group = [merged]
-		elif hero:
-			group.assign(MergedHalves.others(deck, group))
-			if rng.randf() < rules.known_hero_share and group.any(known):
-				group = group.filter(known)
-		var combat := false
-		if not hero:
-			combat = rng.randf() < rules.spell_offer_share
-			var part := group.filter(func(c: CardData) -> bool: return c.is_castable() == combat)
-			if part.is_empty():
-				combat = not combat
-			else:
-				group = part
-		if group.is_empty():
-			group = pool
-			combat = group[0].is_castable() and group.all(func(c: CardData) -> bool: return c.is_castable())
-		if not hero:
-			group = quota.narrow(self, group)
-		var card: CardData
-		if combat and rng.randf() < rules.known_spell_share and group.any(known_spell):
-			group = group.filter(known_spell)
-		card = group[rng.randi_range(0, group.size() - 1)]
-		pool.erase(card)
-		picked.append(card)
-	return picked
+	return RunOffers.random_cards(self, count, with_heroes, with_gear, left_out)
 
 
 ## The shop's fixed card sections: "fallen" (your dead heroes as CardInstance, buy_back(); they take
@@ -2671,27 +2567,7 @@ func shop_offers(shown: Array[CardData] = []) -> Dictionary:
 ## your build while the pool allows. Also for a reroll: `shown` only come back if there are too
 ## few others. `left_out` are given away for free already.
 func shop_relics(shown: Array[RelicData] = [], kept: Array[RelicData] = [], left_out: Array = []) -> Array[RelicData]:
-	var room := maxi(rules.shop_relics - kept.size(), 0)
-	var pool := _relic_pool().filter(func(r: RelicData) -> bool: return not kept.has(r) and not left_out.has(r))
-	var need := clampi(ceili(rules.shop_relics / 2.0) - kept.filter(fits_build).size(), 0, room)
-	# A relic that was just shown does not come back to make the build fit.
-	var picked := _draw_fresh_relics(pool.filter(func(r: RelicData) -> bool: return fits_build(r) and not shown.has(r)), need, shown)
-	var fitting := not picked.is_empty()
-	var rest := pool.filter(func(r: RelicData) -> bool: return not picked.has(r))
-	picked.append_array(_draw_fresh_relics(rest, room - picked.size(), shown))
-	if fitting:
-		_shuffle(picked)
-	var offers: Array[RelicData] = []
-	offers.assign(kept + picked)
-	return offers
-
-
-func _shuffle(list: Array) -> void:
-	for i in range(list.size() - 1, 0, -1):
-		var j := rng.randi_range(0, i)
-		var tmp: Variant = list[i]
-		list[i] = list[j]
-		list[j] = tmp
+	return RunOffers.shop_relics(self, shown, kept, left_out)
 
 
 # ---------------------------------------------------------------- build
@@ -2699,122 +2575,28 @@ func _shuffle(list: Array) -> void:
 ## The elements you lean on, at most 2, strongest first: heroes count 3, combat cards in the deck 1,
 ## relics with an element 4.
 func build_elements() -> Array[CardData.Element]:
-	var score := {} ## element -> points
-	var count := func(element: CardData.Element, points: int) -> void:
-		if element != CardData.Element.NEUTRAL:
-			score[element] = int(score.get(element, 0)) + points
-	for card in deck:
-		if card.data.kind == CardData.Kind.HERO and not card.data.is_totem():
-			count.call(card.defense_element(), 3) # A merged hero is neutral: it counts for none.
-		elif card.data.is_combat_card():
-			count.call(card.data.element, 1)
-	for relic in relics:
-		count.call(relic.element, 4)
-	var order: Array = score.keys()
-	order.sort_custom(func(a: int, b: int) -> bool: return score[a] > score[b] or (score[a] == score[b] and a < b))
-	var result: Array[CardData.Element] = []
-	result.assign(order.slice(0, 2))
-	return result
+	return RunOffers.build_elements(self)
 
 
 ## A CardData or RelicData that goes with what you have. A relic without element fits when it is
 ## made for a hero you own.
 func fits_build(thing: Resource) -> bool:
-	if thing is CardData:
-		return build_elements().has((thing as CardData).element)
-	var relic := thing as RelicData
-	if relic == null:
-		return false
-	if relic.element != CardData.Element.NEUTRAL:
-		return build_elements().has(relic.element)
-	if not places_heroes():
-		return false
-	for effect in relic.effects:
-		var class_stat := effect as ClassStatRelicEffect
-		if class_stat != null and not class_stat.all_classes \
-				and heroes().any(func(hero: CardInstance) -> bool: return hero.data.unit.unit_class == class_stat.unit_class):
-			return true
-		var rule := effect as RuleRelicEffect
-		if rule == null:
-			continue
-		for who in rule.needs.split("|", false):
-			if not who.begins_with("cards:") and heroes().any(func(hero: CardInstance) -> bool: return RelicRules.fits(hero, who)):
-				return true
-	return false
+	return RunOffers.fits_build(thing, self)
 
 
 func relic_price(relic: RelicData) -> int:
-	return int(rules.relic_prices.get(relic.rarity, rules.relic_prices[CardData.Rarity.COMMON]))
-
-
-## A shop always has a copy of one of your heroes, while that still does something.
-func _with_known_hero(offers: Array[CardData], group: Array) -> Array[CardData]:
-	var known := group.filter(_is_known_hero)
-	if not offers.is_empty() and not known.is_empty() and not offers.any(_is_known_hero):
-		for i in offers.size(): # The merged hero keeps the place it drew.
-			if not MergedHalves.is_merged(deck, offers[i]):
-				offers[i] = known[rng.randi_range(0, known.size() - 1)]
-				break
-	return offers
-
-
-## Hero offers. For a class that places none each is a totem with chance rules.totem_offer_share;
-## with `both` there is at least one of either kind.
-func _hero_offers(group: Array, count: int, both: bool, shown: Array[CardData] = []) -> Array[CardData]:
-	if places_heroes():
-		return _with_known_hero(_shop_section(group, count, _is_known_hero, rules.known_hero_share, false, shown), group)
-	var kinds: Array[Array] = [group.filter(func(c: CardData) -> bool: return not c.is_totem()),
-			group.filter(func(c: CardData) -> bool: return c.is_totem())]
-	var wanted: Array[int] = [0, 0]
-	for i in count:
-		wanted[int(rng.randf() < rules.totem_offer_share)] += 1
-	for kind in 2:
-		if both and count >= 2 and wanted[kind] == 0:
-			wanted[kind] = 1
-			wanted[1 - kind] -= 1
-	# A kind that runs out leaves its places to the other.
-	for kind in 2:
-		var missing := maxi(wanted[kind] - kinds[kind].size(), 0)
-		wanted[kind] -= missing
-		wanted[1 - kind] += missing
-	var picked: Array[CardData] = []
-	for kind in 2:
-		picked.append_array(_shop_section(kinds[kind], wanted[kind], _is_known_hero, rules.known_hero_share, false, shown))
-	return picked
-
-
-## One shop section: cards not in `shown` first, filled up from `shown` if that is too few.
-func _shop_section(group: Array, count: int, known: Callable, share: float, by_rarity: bool,
-		shown: Array[CardData]) -> Array[CardData]:
-	var fresh := group.filter(func(c: CardData) -> bool: return not shown.has(c))
-	var old := group.filter(func(c: CardData) -> bool: return shown.has(c))
-	var picked := _draw_offers(fresh, count, known, share, by_rarity)
-	picked.append_array(_draw_offers(old, count - picked.size(), known, share, by_rarity))
-	return picked
-
-
-func _is_known_hero(data: CardData) -> bool:
-	return deck.any(func(own: CardInstance) -> bool: return own.data == data) and not MergedHalves.is_merged(deck, data)
-
-
-func _is_known_spell(data: CardData) -> bool:
-	return find_instance(data) != null
+	return RunOffers.relic_price(self, relic)
 
 
 # ---------------------------------------------------------------- shop services
 
 func reroll_price() -> int:
-	return rules.reroll_price + rules.reroll_price_step * shop_rerolls
+	return RunShop.reroll_price(self)
 
 
 ## Pays for new offers; the shop screen then draws them. False when short of gold.
 func reroll_shop() -> bool:
-	var price := reroll_price()
-	if gold < price:
-		return false
-	shop_locked = false # New offers were asked for.
-	shop_rerolls += 1 # Before paying, so `changed` already sees the new price.
-	return spend_gold(price)
+	return RunShop.reroll_shop(self)
 
 
 ## The surprise packs this shop sells (PackRules), those of `kept` (locked) first.
@@ -2825,61 +2607,13 @@ func shop_packs(kept: Array = []) -> Array[StringName]:
 ## The one service this shop offers, out of those of use now: &"remove", &"upgrade", &"heal", &"retrain" or &"".
 ## Always the healing while you have less than half your HP.
 func shop_service() -> StringName:
-	if hp * 2 < max_hp:
-		return &"heal"
-	var of_use: Array[StringName] = []
-	if deck.size() > 1:
-		of_use.append(&"remove")
-	if not upgradable_spells().is_empty():
-		of_use.append(&"upgrade")
-	if needs_healing():
-		of_use.append(&"heal")
-	if not Retrain.heroes(self).is_empty():
-		of_use.append(&"retrain")
-	return &"" if of_use.is_empty() else of_use[rng.randi_range(0, of_use.size() - 1)]
+	return RunShop.shop_service(self)
 
 
 ## Pays for a pack and returns its cards; the player takes one with acquire() for free.
 ## Empty and nothing paid when short of gold or of cards. Recipe packs: open_recipe_pack().
 func open_pack(kind: StringName) -> Array[CardData]:
-	var cards: Array[CardData] = []
-	if kind != &"recipes":
-		cards.assign(pack_state.open(self, kind))
-	return cards
-
-
-## Up to `count` different cards from `group` (which it empties): with chance `share` one that
-## passes `known`, else any of them, by rarity tier if `by_rarity`: the
-## tier the quota says, without `fair` by chance (guaranteed pack contents).
-func _draw_offers(group: Array, count: int, known: Callable, share: float, by_rarity: bool, fair := true) -> Array[CardData]:
-	var picked: Array[CardData] = []
-	while picked.size() < count and not group.is_empty():
-		var card := MergedHalves.roll(deck, group, rng)
-		var rest := MergedHalves.others(deck, group)
-		if card == null:
-			if by_rarity and fair:
-				rest = quota.narrow(self, rest)
-			if known.is_valid() and rng.randf() < share and rest.any(known):
-				rest = rest.filter(known)
-			elif by_rarity and not fair:
-				card = RarityQuota.by_weights(rng, rest, rules.card_rarity_weights)
-			if card == null:
-				card = rest[rng.randi_range(0, rest.size() - 1)]
-		while group.has(card): # A deck may bring an item twice; it is offered once.
-			group.erase(card)
-		picked.append(card)
-	return picked
-
-
-## Order of the rarities from low to high; the enum has Legendary before Epic.
-func _rarity_rank(rarity: CardData.Rarity) -> int:
-	return [CardData.Rarity.COMMON, CardData.Rarity.UNCOMMON, CardData.Rarity.RARE,
-			CardData.Rarity.EPIC, CardData.Rarity.LEGENDARY].find(rarity)
-
-
-## Common and Uncommon are one rarity tier.
-func _rarity_tier(rarity: CardData.Rarity) -> CardData.Rarity:
-	return CardData.Rarity.COMMON if rarity == CardData.Rarity.UNCOMMON else rarity
+	return RunShop.open_pack(self, kind)
 
 
 ## Rewards after a win, only deck cards (no items or skills: the shop sells those): up to two from
@@ -2944,21 +2678,7 @@ func is_elite_node() -> bool:
 ## board), drawn by rarity tier.
 ## Relics in `shown` (the offers before a reroll) only come back if there are too few others.
 func random_relics(count: int, shown: Array[RelicData] = []) -> Array[RelicData]:
-	return _draw_fresh_relics(_relic_pool(), count, shown)
-
-
-## `count` relics of `from`; those in `shown` only when the others run out.
-func _draw_fresh_relics(from: Array, count: int, shown: Array[RelicData], fair := true) -> Array[RelicData]:
-	var fresh: Array[RelicData] = []
-	var old: Array[RelicData] = []
-	for relic: RelicData in from:
-		if shown.has(relic):
-			old.append(relic)
-		else:
-			fresh.append(relic)
-	var picked := _draw_relics(fresh, count, fair)
-	picked.append_array(_draw_relics(old, count - picked.size(), fair))
-	return picked
+	return RunOffers.random_relics(self, count, shown)
 
 
 ## The relics to choose from after a boss (boss_chest, class C without one): Epics, one of them
@@ -2970,13 +2690,13 @@ func chest_relics() -> Array[RelicData]:
 	var is_legendary := func(r: RelicData) -> bool: return r.rarity == CardData.Rarity.LEGENDARY
 	var picked: Array[RelicData] = []
 	var left := func(r: RelicData) -> bool: return not picked.has(r)
-	picked.append_array(_draw_fresh_relics(pool.filter(is_legendary), int(boss_chest.get("legendary_relics", 0)), [], false))
-	picked.append_array(_draw_fresh_relics(pool.filter(is_epic).filter(fits_build), 1, [], false))
-	picked.append_array(_draw_fresh_relics(pool.filter(is_epic).filter(left), count - picked.size(), [], false))
-	picked.append_array(_draw_fresh_relics(
+	picked.append_array(RunOffers.draw_fresh_relics(self, pool.filter(is_legendary), int(boss_chest.get("legendary_relics", 0)), [], false))
+	picked.append_array(RunOffers.draw_fresh_relics(self, pool.filter(is_epic).filter(fits_build), 1, [], false))
+	picked.append_array(RunOffers.draw_fresh_relics(self, pool.filter(is_epic).filter(left), count - picked.size(), [], false))
+	picked.append_array(RunOffers.draw_fresh_relics(self,
 			pool.filter(func(r: RelicData) -> bool: return not is_legendary.call(r)).filter(left), count - picked.size(), [], false))
-	picked.append_array(_draw_fresh_relics(pool.filter(left), count - picked.size(), [], false))
-	_shuffle(picked)
+	picked.append_array(RunOffers.draw_fresh_relics(self, pool.filter(left), count - picked.size(), [], false))
+	RunOffers.shuffle(self, picked)
 	return picked
 
 
@@ -2987,57 +2707,9 @@ func _relic_pool() -> Array[RelicData]:
 		owned_heroes = heroes()
 	var pool: Array[RelicData] = []
 	for relic in CardDB.all_relics():
-		if not relics.has(relic) and _relic_useful(relic, owned_heroes):
+		if not relics.has(relic) and RunOffers.relic_useful(self, relic, owned_heroes):
 			pool.append(relic)
 	return pool
-
-
-## `count` of `from`, their tiers by the quota, without `fair` by chance (the boss chest).
-func _draw_relics(from: Array[RelicData], count: int, fair: bool) -> Array[RelicData]:
-	var left := from.duplicate()
-	var picked: Array[RelicData] = []
-	while picked.size() < count and not left.is_empty():
-		var pool: Array
-		if fair:
-			pool = quota.narrow(self, left)
-		else:
-			var tiers := {} ## tier rarity -> Array[RelicData]
-			for relic in left:
-				var tier := _rarity_tier(relic.rarity)
-				if not tiers.has(tier):
-					tiers[tier] = []
-				tiers[tier].append(relic)
-			pool = tiers[RarityQuota.draw_tier(rng, tiers.keys(), rules.relic_rarity_weights)]
-		var relic: RelicData = pool[rng.randi_range(0, pool.size() - 1)]
-		left.erase(relic)
-		picked.append(relic)
-	return picked
-
-
-## False if none of `owned_heroes` can use the relic.
-func _relic_useful(relic: RelicData, owned_heroes: Array[CardInstance]) -> bool:
-	if owned_heroes.is_empty() and relic.needs_heroes:
-		return false
-	if not you_wears_items() and relic.only_adds_you_slots():
-		return false
-	for effect in relic.effects:
-		if effect is SwapCardRelicEffect and find_instance(effect.from) == null:
-			return false
-		var rule := effect as RuleRelicEffect
-		if rule == null or rule.needs == "":
-			continue
-		var alternatives := rule.needs.split("|", false)
-		if Array(alternatives).any(func(who: String) -> bool: return who.begins_with("cards:") and _has_cards_of(int(who.get_slice(":", 1)))):
-			continue
-		if not owned_heroes.any(func(hero: CardInstance) -> bool:
-				return Array(alternatives).any(func(who: String) -> bool: return not who.begins_with("cards:") and RelicRules.fits(hero, who))):
-			return false
-	return true
-
-
-## Enough cards of an element in the deck for a relic that is about them.
-func _has_cards_of(element: int) -> bool:
-	return deck.filter(func(c: CardInstance) -> bool: return c.data.is_combat_card() and int(c.data.element) == element).size() >= 3
 
 
 # ---------------------------------------------------------------- recipes
@@ -3049,19 +2721,7 @@ func recipes() -> Array[RecipeData]:
 
 ## Up to `count` pages of the shop pack: unknown recipes only.
 func random_recipes(count: int) -> Array[RecipeData]:
-	var picked: Array[RecipeData] = []
-	var unknown := _recipe_pack_pool()
-	for i in mini(count, unknown.size()):
-		picked.append(unknown.pop_at(rng.randi_range(0, unknown.size() - 1)))
-	return picked
-
-
-## Every page random_recipes() can draw: the recipes this Player doesn't know yet.
-func _recipe_pack_pool() -> Array[RecipeData]:
-	if not rules.recipes_enabled:
-		return []
-	var book := SaveManager.recipe_book(_class_id())
-	return recipes().filter(func(r: RecipeData) -> bool: return not book.known(r.id))
+	return RunShop.random_recipes(self, count)
 
 
 ## A page is taken: its recipe is learned.
@@ -3073,9 +2733,15 @@ func apply_recipe_page(recipe: RecipeData) -> void:
 ## Pays for a recipe pack and returns its pages; the player takes one with apply_recipe_page()
 ## for free. Empty and nothing paid when short of gold or recipes are off.
 func open_recipe_pack() -> Array[RecipeData]:
-	var pages: Array[RecipeData] = []
-	pages.assign(pack_state.open(self, &"recipes"))
-	return pages
+	return RunShop.open_recipe_pack(self)
+
+
+## Every page random_recipes() can draw: the recipes this Player doesn't know yet.
+func _recipe_pack_pool() -> Array[RecipeData]:
+	if not rules.recipes_enabled:
+		return []
+	var book := SaveManager.recipe_book(_class_id())
+	return recipes().filter(func(r: RecipeData) -> bool: return not book.known(r.id))
 
 
 # ---------------------------------------------------------------- relics
@@ -3145,12 +2811,7 @@ func needs_healing() -> bool:
 ## Pay gold to heal yourself and all heroes, in any shop and as often as you like. False when
 ## short of gold or nobody is hurt.
 func buy_heal() -> bool:
-	if not needs_healing() or not spend_gold(rules.heal_price):
-		return false
-	hp = mini(hp + int(max_hp * rules.heal_percent / 100.0), max_hp)
-	heal_heroes(rules.heal_percent / 100.0)
-	changed.emit()
-	return true
+	return RunShop.buy_heal(self)
 
 
 func _tick_blessings() -> void:

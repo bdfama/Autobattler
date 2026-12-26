@@ -40,19 +40,19 @@ static func sections(run: Node, shown: Array[CardData], kept: Dictionary) -> Dic
 	kept_heroes.assign(kept.get("heroes", []))
 	kept_gear.assign(kept.get("gear", []))
 	kept_cards.assign(kept.get("cards", []))
-	var returning: Array[CardInstance] = run._shop_fallen()
+	var returning: Array[CardInstance] = RunShop.shop_fallen(run)
 	var hero_places := maxi(rules.shop_heroes - returning.size(), 0)
 	kept_heroes.assign(kept_heroes.slice(0, hero_places))
 	var taken := kept_heroes + kept_gear + kept_cards
 	var pool: Array = run._offer_pool().filter(func(c: CardData) -> bool: return not taken.has(c))
-	var heroes_drawn: Array[CardData] = run._hero_offers(
+	var heroes_drawn: Array[CardData] = RunOffers.hero_offers(run, 
 			pool.filter(func(c: CardData) -> bool: return c.kind == CardData.Kind.HERO),
 			hero_places - kept_heroes.size(), true, shown)
 	var gear := kept_gear.duplicate()
 	var own := _own_gear(run, gear + shown)
 	if gear.size() < rules.shop_gear and not own.is_empty() and not gear.any(run.reserve.has):
 		gear.append(own[run.rng.randi_range(0, own.size() - 1)])
-	gear.append_array(run._shop_section(pool.filter(func(c: CardData) -> bool: return c.is_gear() and not gear.has(c)),
+	gear.append_array(RunOffers.shop_section(run, pool.filter(func(c: CardData) -> bool: return c.is_gear() and not gear.has(c)),
 			rules.shop_gear - gear.size(), Callable(), 0.0, true, shown))
 	var cards_drawn := _build_cards(run, pool.filter(func(c: CardData) -> bool: return c.is_castable()), kept_cards, shown)
 	return {
@@ -110,23 +110,23 @@ static func _replacement(run: Node, offers: Dictionary, section: String, index: 
 	match section:
 		"heroes":
 			var group := pool.filter(func(c: CardData) -> bool: return c.kind == CardData.Kind.HERO)
-			if run.places_heroes() and others.any(run._is_known_hero):
-				picked = run._shop_section(group, 1, run._is_known_hero, rules.known_hero_share, false, none)
+			if run.places_heroes() and others.any(RunOffers.is_known_hero.bind(run)):
+				picked = RunOffers.shop_section(run, group, 1, RunOffers.is_known_hero.bind(run), rules.known_hero_share, false, none)
 			else:
-				picked = run._hero_offers(group, 1, false, none)
+				picked = RunOffers.hero_offers(run, group, 1, false, none)
 		"gear":
 			var own := _own_gear(run, taken)
 			if not own.is_empty() and not others.any(run.reserve.has):
 				return own[run.rng.randi_range(0, own.size() - 1)]
-			picked = run._shop_section(pool.filter(func(c: CardData) -> bool: return c.is_gear()),
+			picked = RunOffers.shop_section(run, pool.filter(func(c: CardData) -> bool: return c.is_gear()),
 					1, Callable(), 0.0, true, none)
 		"cards":
 			var group := pool.filter(func(c: CardData) -> bool: return c.is_castable())
 			if others.filter(run.fits_build).size() < ceili(rules.shop_cards / 2.0):
-				picked = run._shop_section(group.filter(run.fits_build), 1, run._is_known_spell,
+				picked = RunOffers.shop_section(run, group.filter(run.fits_build), 1, RunOffers.is_known_spell.bind(run),
 						rules.known_spell_share, true, none)
 			if picked.is_empty():
-				picked = run._shop_section(group, 1, run._is_known_spell, rules.known_spell_share, true, none)
+				picked = RunOffers.shop_section(run, group, 1, RunOffers.is_known_spell.bind(run), rules.known_spell_share, true, none)
 	return null if picked.is_empty() else picked[0]
 
 
@@ -136,12 +136,12 @@ static func _build_cards(run: Node, group: Array, kept: Array[CardData], shown: 
 	var rules: GameRules = run.rules
 	var room := maxi(rules.shop_cards - kept.size(), 0)
 	var need := clampi(ceili(rules.shop_cards / 2.0) - kept.filter(run.fits_build).size(), 0, room)
-	var picked: Array[CardData] = run._shop_section(group.filter(run.fits_build), need, run._is_known_spell,
+	var picked: Array[CardData] = RunOffers.shop_section(run, group.filter(run.fits_build), need, RunOffers.is_known_spell.bind(run),
 			rules.known_spell_share, true, shown)
 	var rest := group.filter(func(c: CardData) -> bool: return not picked.has(c))
 	var fitting := not picked.is_empty()
-	picked.append_array(run._shop_section(rest, room - picked.size(), run._is_known_spell,
+	picked.append_array(RunOffers.shop_section(run, rest, room - picked.size(), RunOffers.is_known_spell.bind(run),
 			rules.known_spell_share, true, shown))
 	if fitting:
-		run._shuffle(picked) # The place must not give away which one was meant for you.
+		RunOffers.shuffle(run, picked) # The place must not give away which one was meant for you.
 	return picked

@@ -350,11 +350,11 @@ func take_picks():
 			var relics: Array = run.next_pick()["options"]
 			var top := 0
 			for i in relics.size():
-				if run._rarity_rank(relics[i].rarity) > run._rarity_rank(relics[top].rarity): top = i
+				if RunOffers.rarity_rank(relics[i].rarity) > RunOffers.rarity_rank(relics[top].rarity): top = i
 			run.take_pick(top)
 			continue
 		var options: Array = run.next_pick()["options"]
-		var worth := func(c) -> int: return run._rarity_rank(c.rarity) + (10 if run.find_instance(c) != null else 0)
+		var worth := func(c) -> int: return RunOffers.rarity_rank(c.rarity) + (10 if run.find_instance(c) != null else 0)
 		var best := 0
 		for i in options.size():
 			if worth.call(options[i]) > worth.call(options[best]): best = i
@@ -392,7 +392,7 @@ func take_totem():
 	if run.totem_offer.is_empty(): return
 	var best := 0
 	for i in run.totem_offer.size():
-		var worth := func(c) -> int: return run._rarity_rank(c.rarity) + (10 if run.find_instance(c) != null else 0)
+		var worth := func(c) -> int: return RunOffers.rarity_rank(c.rarity) + (10 if run.find_instance(c) != null else 0)
 		if worth.call(run.totem_offer[i]) > worth.call(run.totem_offer[best]): best = i
 	run.take_totem_offer(best)
 func typed_hand(hand: Array) -> Array[CardInstance]:
@@ -410,7 +410,7 @@ func take_free(free: Array):
 			&"totem": take_totem()
 			&"relic": # Takes the rarest of a boss chest.
 				if not run.boss_chest.is_empty():
-					options.sort_custom(func(a, b): return run._rarity_rank(a.rarity) > run._rarity_rank(b.rarity))
+					options.sort_custom(func(a, b): return RunOffers.rarity_rank(a.rarity) > RunOffers.rarity_rank(b.rarity))
 				run.add_relic(options[0])
 				run.pending_relic_choice = false
 			&"card":

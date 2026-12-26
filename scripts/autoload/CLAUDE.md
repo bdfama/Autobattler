@@ -31,13 +31,13 @@
 - A merge takes both halves out of the hero pool; the merged hero is in it instead, drawn flat (`MergedHalves`).
 - Items and skills exist once per run, at most 1 Legendary per hero (`ItemRules`).
 - The number of worlds comes only from `rules.worlds_per_run`; per-world numbers live in `data/run_plans/worlds_N.tres` (`rules.use_worlds()`), not in `rules.tres`.
-- Keep `choices_ahead()` in step with `finish_battle`, `_offer_*` and `_free_offers`.
+- Keep `choices_ahead()` in step with `finish_battle`, `_offer_*` and `RunShop.free_offers`.
 - Treasure is not on the map. Saved data paths that no longer exist are dropped on load (`run-saves.md`).
 - A hero stops at level 3; spells, skill cards, totems and player skills at `rules.max_level` (`max_level_of`).
 - Headless runs must not change the boss rotation (`tracks_bosses()`).
 
 ## Where things are
-- `scripts/autoload/`: `run_state.gd` (the run; it does not grow, a new rule gets its own file), `run_save.gd` (autosave), `save_manager.gd`, `card_db.gd`, `recipe_book.gd`, `run_log.gd`, `event_bus.gd`, `music_player.gd`, `sfx.gd`.
+- `scripts/autoload/`: `run_state.gd` (the run; it does not grow, a new rule gets its own file), `run_shop.gd` (`RunShop`: shop, buying, rerolls, interest), `run_offers.gd` (`RunOffers`: card odds, shop sections, relic draws), `run_save.gd` (autosave), `save_manager.gd`, `card_db.gd`, `recipe_book.gd`, `run_log.gd`, `event_bus.gd`, `music_player.gd`, `sfx.gd`.
 - `scripts/leaderboard/`: seasons and the Talo backend.
 - `scripts/data/` (top level): data classes such as `CardData`, `CardInstance`, `GameRules`, `PlayerClassData`, `ChestRating`, `UnlockGoal`. `effects/` and `relics/` belong to `battle`.
 - Numbers live in `GameRules` and `data/`; `data/` belongs to `content` and `balance`.
