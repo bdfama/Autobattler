@@ -2,15 +2,13 @@ class_name PlayerSetupScreen
 extends Control
 ## After choosing a Player, before the run: the Player large at the right, and at the left what you
 ## take along: your two skills, the deck and the card design. What is locked shows a padlock and
-## how to open it. Tabs: click or Q/E; Enter starts, Esc goes back.
+## how to open it. Tabs: click or Q/E; Enter starts (not while editing the deck), Esc goes back. The Deck tab is the
+## DeckEditorView over the whole screen; "Done" or Esc returns to the tab before.
 
 enum Tab { SKILLS, DECK, LOOKS }
 
-const DECK_ORDER := preload("res://scripts/screens/deck_builder_screen.gd")
 const DIR := "res://art/ui/player_setup/"
 const TAB_NAMES: Array[String] = ["Skills", "Deck", "Card design"]
-## After "In deck" the three groups, each with its count.
-const FILTER_GROUPS: Array = [-1, DeckGroups.Group.HEROES, DeckGroups.Group.SKILLS, DeckGroups.Group.CARDS]
 const KEYS: Array[String] = ["Q", "W"]
 const LEFT := 56.0
 const WIDTH := 640.0
@@ -21,9 +19,6 @@ const FIGURE := Rect2(690, -6, 688, 768)
 const TILE := 112.0
 ## Width for all skill tiles: a big pool gets smaller ones.
 const TILES_WIDTH := 640.0
-const MINI := 60.0
-## The cards of the deck tab start under the filters, the search row and the code bar.
-const DECK_TOP := 142.0
 const EMBERS := 30
 const LOCKED_TINT := Color(0.42, 0.42, 0.46)
 ## The two groups of the skill tab, and the text box below their tiles.
@@ -33,13 +28,9 @@ const SKILL_TEXT := Rect2(0, 172, WIDTH, 226)
 var player_class: PlayerClassData
 var tab: Tab = Tab.SKILLS
 var deck: Array[CardData] = []
-var filter: int = 0
-## Words the shown cards must have.
-var query: String = ""
-## What the last copy or paste did, in the deck tab.
-var notice: String = ""
-## The card in the close-up of the deck tab, and the skill in the text box.
-var shown_card: CardData
+## Only while the Deck tab is open.
+var editor: DeckEditorView
+## The skill in the text box.
 var shown_skill: CardData
 var _header: Control
 var _panel: Control
@@ -48,7 +39,7 @@ var _figure: TextureRect
 var _embers: Control
 var _start: Button
 var _time: float = 0.0
-var _scroll_value: int = 0
+var _tab_before: Tab = Tab.SKILLS
 
 
 func _ready() -> void:
@@ -98,10 +89,14 @@ func _process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_accept"):
-		_play()
+		if editor == null: # In the editor Enter belongs to the search field.
+			_play()
 	elif event.is_action_pressed("ui_cancel"):
-		_back()
-	elif event is InputEventKey and event.is_pressed() and not event.is_echo() and (event as InputEventKey).keycode in [KEY_Q, KEY_E]:
+		if editor != null:
+			show_tab(_tab_before)
+		else:
+			_back()
+	elif editor == null and event is InputEventKey and event.is_pressed() and not event.is_echo() and (event as InputEventKey).keycode in [KEY_Q, KEY_E]:
 		show_tab(posmod(tab + (1 if (event as InputEventKey).keycode == KEY_E else -1), Tab.size()) as Tab)
 	else:
 		return
@@ -109,15 +104,19 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func show_tab(p_tab: Tab) -> void:
+	if p_tab == Tab.DECK and tab != Tab.DECK:
+		_tab_before = tab
 	tab = p_tab
 	Sfx.play("card")
+	if tab == Tab.DECK:
+		_open_editor()
+	else:
+		_close_editor()
 	refresh()
 
 
 ## Builds everything that depends on the choices again.
 func refresh() -> void:
-	var scroll := _panel.find_child("Cards", true, false) as ScrollContainer
-	_scroll_value = scroll.scroll_vertical if scroll != null else 0
 	for box: Control in [_header, _panel, _nav]:
 		for child in box.get_children():
 			box.remove_child(child)
@@ -126,8 +125,6 @@ func refresh() -> void:
 	match tab:
 		Tab.SKILLS:
 			_fill_skills()
-		Tab.DECK:
-			_fill_deck()
 		Tab.LOOKS:
 			_fill_looks()
 	_fill_nav()
@@ -175,8 +172,8 @@ func _fill_header() -> void:
 func _fill_nav() -> void:
 	var pool := player_class.skill_pool
 	var open_skills := pool.filter(SaveManager.is_skill_unlocked).size()
-	var cards := _collection()
-	var open_cards := cards.filter(_usable).size()
+	var cards := DeckEditorView.collection(player_class)
+	var open_cards := cards.filter(DeckEditorView.usable.bind(player_class)).size()
 	var looks := _looks()
 	var open_looks := looks.filter(func(l: CardLook) -> bool: return _look_open(l)).size()
 	var counts: Array[Vector2i] = [Vector2i(open_skills, pool.size()), Vector2i(open_cards, cards.size()), Vector2i(open_looks, looks.size())]
@@ -219,7 +216,7 @@ func _nav_pictures(i: int) -> Array[Control]:
 				parts.append(_art(skill.art, 58))
 		Tab.DECK:
 			for card: CardData in deck.slice(0, 3):
-				parts.append(_card_picture(card, 40))
+				parts.append(DeckParts.card_picture(card, 40))
 		Tab.LOOKS:
 			var look := CardLook.for_class(player_class)
 			for element: CardData.Element in [player_class.element, CardData.Element.LIGHT]:
@@ -234,7 +231,7 @@ func _lock_count(count: Vector2i) -> Control:
 	plate.tooltip_text = "%d of %d unlocked" % [count.x, count.y]
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 5)
-	row.add_child(_padlock(1))
+	row.add_child(DeckParts.padlock(1))
 	row.add_child(UiKit.heading("%d/%d" % [count.x, count.y], 15, Color("ffd9a0")))
 	plate.add_child(row)
 	plate.ready.connect(func() -> void:
@@ -389,7 +386,7 @@ func _goal_row(id: StringName) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.name = "Goal"
 	row.add_theme_constant_override("separation", 11)
-	row.add_child(_padlock(2))
+	row.add_child(DeckParts.padlock(2))
 	var goal := SaveManager.goal_of(id)
 	if goal == null:
 		return row
@@ -409,268 +406,40 @@ func _goal_row(id: StringName) -> HBoxContainer:
 # --- Deck ---
 
 
-func _collection() -> Array:
-	return CardDB.all_cards().filter(func(c: CardData) -> bool: return c.kind != CardData.Kind.CURSE and c.fits_class(player_class.id))
+func _open_editor() -> void:
+	if editor != null:
+		return
+	editor = DeckEditorView.new().setup(player_class, deck)
+	add_child(editor)
+	move_child(editor, 0) # So its "Start" is found before the hidden one of the setup.
+	var done := UiKit.button("Done", func() -> void: show_tab(_tab_before), 0)
+	done.name = "Done"
+	editor.add_action(done)
+	var start := UiKit.primary_button("Start run", _play, 0)
+	start.name = "Start"
+	editor.add_action(start, true)
+	editor.deck_changed.connect(_on_deck_changed)
+	editor.other_class_pasted.connect(func(made: Dictionary) -> void:
+		editor.refuse("This is a %s deck. Go back and choose that Player first." % (made["player_class"] as PlayerClassData).display_name))
+	for child: CanvasItem in get_children():
+		child.visible = child == editor
 
 
-func _usable(card: CardData) -> bool:
-	return SaveManager.can_use_in_deck(card, player_class)
+func _close_editor() -> void:
+	if editor == null:
+		return
+	remove_child(editor)
+	editor.queue_free()
+	editor = null
+	for child: CanvasItem in get_children():
+		child.visible = true
 
 
-func _in_filter(card: CardData) -> bool:
-	if filter == 0:
-		return deck.has(card)
-	return DeckGroups.group_of(card) == FILTER_GROUPS[filter]
-
-
-func _fill_deck() -> void:
-	for i in FILTER_GROUPS.size():
-		var group: int = FILTER_GROUPS[i]
-		var words := "In deck %d" % deck.size() if group < 0 else DeckGroups.text(deck, group, player_class)
-		var b := UiKit.button(words, _set_filter.bind(i), 100)
-		b.name = "Filter_%d" % i
-		b.toggle_mode = true
-		b.button_pressed = i == filter
-		b.focus_mode = Control.FOCUS_NONE
-		b.position = Vector2(i * 108, -2)
-		_panel.add_child(b)
-	_fill_deck_tools()
-	var cards := _collection().filter(func(c: CardData) -> bool: return _in_filter(c) and DeckShare.matches(c, query))
-	# Your own first, then the open ones: heroes, gear, spells; by cost and name.
-	var own: Array = DECK_ORDER.sorted_cards(cards.filter(
-		func(c: CardData) -> bool: return DeckGroups.is_own(player_class, c)))
-	var others := cards.filter(func(c: CardData) -> bool: return not DeckGroups.is_own(player_class, c))
-	cards = own + DECK_ORDER.sorted_cards(others.filter(_usable)) \
-		+ DECK_ORDER.sorted_cards(others.filter(func(c: CardData) -> bool: return not _usable(c)))
-	if not cards.has(shown_card):
-		shown_card = cards[0] if not cards.is_empty() else null
-	var scroll := ScrollContainer.new()
-	scroll.name = "Cards"
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.position = Vector2(0, DECK_TOP)
-	scroll.size = Vector2(436, PANEL_HEIGHT - DECK_TOP)
-	_panel.add_child(scroll)
-	var grid := GridContainer.new()
-	grid.columns = 6
-	grid.add_theme_constant_override("h_separation", 9)
-	grid.add_theme_constant_override("v_separation", 9)
-	scroll.add_child(grid)
-	for card: CardData in cards:
-		grid.add_child(_mini(card))
-	scroll.set_deferred("scroll_vertical", _scroll_value)
-	if shown_card != null:
-		_fill_close_up()
-
-
-## Search field, your kept decks and the bar with the deck code.
-func _fill_deck_tools() -> void:
-	var row := HBoxContainer.new()
-	row.name = "DeckTools"
-	row.position = Vector2(0, 46)
-	row.add_theme_constant_override("separation", 8)
-	row.add_child(DeckShare.search_field(query, 260, _set_query))
-	var shelf := UiKit.button("My decks", _open_shelf, 164)
-	shelf.name = "MyDecks"
-	shelf.tooltip_text = "Keep this deck under a name, or load one you kept."
-	shelf.custom_minimum_size.y = 40
-	shelf.focus_mode = Control.FOCUS_NONE
-	row.add_child(shelf)
-	if player_class.hero_limit == 1:
-		_add_helper(row, shelf)
-	_panel.add_child(row)
-	var bar := DeckCodeBar.new().setup(deck, player_class, 432)
-	bar.position = Vector2(0, 92)
-	bar.copied.connect(func(text: String) -> void:
-		notice = text
-		refresh())
-	bar.pasted.connect(paste_code)
-	_panel.add_child(bar)
-	if notice != "":
-		var note := UiKit.label(notice, 15, UiKit.GOLD)
-		note.name = "CodeNotice"
-		note.position = Vector2(0, PANEL_HEIGHT + 2)
-		note.size = Vector2(WIDTH, 22)
-		note.clip_text = true
-		note.mouse_filter = Control.MOUSE_FILTER_STOP
-		note.tooltip_text = notice
-		_panel.add_child(note)
-
-
-## Rebuilds the cards; the field is new too, so typing goes on where it was.
-func _set_query(text: String) -> void:
-	var old := _panel.find_child("Search", true, false) as LineEdit
-	var caret := old.caret_column
-	query = text
-	refresh()
-	_scroll_value = 0
-	var field := _panel.find_child("Search", true, false) as LineEdit
-	field.grab_focus()
-	field.edit()
-	field.caret_column = caret
-
-
-## The deck of a code of this Player replaces yours; it is saved at once when it is complete.
-func paste_code(text: String) -> void:
-	var made := DeckShare.read(text)
-	notice = made["notice"]
-	if made["ok"] and made["player_class"] != player_class:
-		notice = "This is a %s deck. Go back and choose that Player first." % (made["player_class"] as PlayerClassData).display_name
-	elif made["ok"]:
-		deck = made["deck"]
-		query = ""
-		if CardDB.library.validate_deck(deck, player_class) == "":
-			SaveManager.set_deck(player_class, deck)
-	refresh()
-
-
-func _open_shelf() -> void:
-	DeckShelf.open(self, player_class, deck, _load_deck)
-
-
-func _load_deck(loaded: Array[CardData], text: String) -> void:
-	deck = loaded
-	notice = text
-	query = ""
+## A complete deck is saved at once.
+func _on_deck_changed() -> void:
+	deck = editor.deck
 	if CardDB.library.validate_deck(deck, player_class) == "":
 		SaveManager.set_deck(player_class, deck)
-	refresh()
-
-
-## "Help me build" beside "My decks"; the search field makes room.
-func _add_helper(row: HBoxContainer, shelf: Button) -> void:
-	(row.get_node("Search") as Control).custom_minimum_size.x = 144
-	shelf.custom_minimum_size.x = 128
-	var helper := UiKit.button("Help me build", func() -> void: DeckHelperView.open(self, player_class, _load_deck), 144)
-	helper.name = "HelpMeBuild"
-	helper.tooltip_text = "Build a deck in three steps: hero, item, starter cards."
-	helper.custom_minimum_size.y = 40
-	helper.focus_mode = Control.FOCUS_NONE
-	row.add_child(helper)
-
-
-func _mini(card: CardData) -> Button:
-	var b := _bare_button("Card_%s" % card.id, Vector2(MINI, MINI))
-	b.custom_minimum_size = b.size
-	b.tooltip_text = card.display_name
-	var count := deck.count(card)
-	var own := DeckGroups.is_own(player_class, card)
-	var open := own or _usable(card)
-	var picture := _card_picture(card, MINI - 14)
-	picture.position = Vector2(7, 7)
-	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.add_child(picture)
-	b.add_child(_rim(b.size, Color.WHITE if card == shown_card else (UiKit.TRIM_LIGHT if count > 0 else UiKit.TRIM_DARK), 3 if card == shown_card else 2))
-	if not open:
-		picture.modulate = LOCKED_TINT
-		var how := "Unlock it with gems or find it in a run" if SaveManager.can_buy(card) \
-				else "Find it in a run and survive that world"
-		if UnlockRules.is_deed(card, CardDB.unlock_goals):
-			how = "%s (%s)" % [SaveManager.goal_of(card.id).text, DeedProgress.count_text(card)]
-		b.tooltip_text = "%s\nLocked. %s." % [card.display_name, how]
-		b.add_child(_centered_padlock(b.size, 2))
-	elif count == 0:
-		picture.modulate = Color(0.72, 0.72, 0.72)
-	if count > 0:
-		var badge := OfferTile.plate(UiKit.OUTLINE, UiKit.TRIM_LIGHT, 4)
-		badge.name = "Count"
-		badge.add_child(UiKit.heading(str(count), 15, UiKit.INK))
-		badge.ready.connect(func() -> void:
-			badge.size = badge.get_combined_minimum_size()
-			badge.position = b.size - badge.size + Vector2(3, 3))
-		b.add_child(badge)
-	if own:
-		b.tooltip_text = "%s\nYour own card. %s." % [card.display_name, DeckGroups.OWN_NOTE]
-		var mark := OfferTile.plate(Color("ffd76a"), UiKit.OUTLINE, 3)
-		mark.name = "Own"
-		mark.add_child(UiKit.heading("Own", 12, Color("1c1200")))
-		mark.position = Vector2(-3, -5)
-		b.add_child(mark)
-	b.pressed.connect(func() -> void:
-		shown_card = card
-		refresh())
-	return b
-
-
-func _fill_close_up() -> void:
-	var view := CardView.new().setup(shown_card, 1, false)
-	view.name = "CloseUp"
-	view.position = Vector2(WIDTH - CardView.FULL_SIZE.x, 0)
-	_panel.add_child(view)
-	var at := Vector2(WIDTH - CardView.FULL_SIZE.x, CardView.FULL_SIZE.y + 12)
-	if DeckGroups.is_own(player_class, shown_card):
-		var note := UiKit.label("%dx · %s" % [deck.count(shown_card), DeckGroups.OWN_NOTE], 16, UiKit.GOLD)
-		note.name = "OwnNote"
-		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		note.position = at
-		note.size = Vector2(CardView.FULL_SIZE.x, 48)
-		_panel.add_child(note)
-		return
-	if not _usable(shown_card):
-		if UnlockRules.is_deed(shown_card, CardDB.unlock_goals):
-			var deed := DeedProgress.new().setup(shown_card, CardView.FULL_SIZE.x)
-			deed.position = at
-			_panel.add_child(deed)
-			return
-		if not SaveManager.can_buy(shown_card):
-			var how := UiKit.label("Find it in a run and survive that world.", 16, UiKit.MUTED)
-			how.name = "HowToGet"
-			how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			how.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			how.position = at
-			how.size = Vector2(CardView.FULL_SIZE.x, 48)
-			_panel.add_child(how)
-			return
-		var buy := UiKit.icon_button("Unlock", "gem", str(shown_card.unlock_cost_gems), UiKit.GLOW, _unlock, int(CardView.FULL_SIZE.x), "",
-			SaveManager.gems >= shown_card.unlock_cost_gems)
-		buy.name = "Unlock"
-		buy.position = at
-		_panel.add_child(buy)
-		return
-	var count := deck.count(shown_card)
-	var limit := DeckGroups.limit(player_class, shown_card)
-	var refused := DeckGroups.refusal(deck, player_class, shown_card)
-	var minus := UiKit.button("−", _change.bind(-1), 52)
-	minus.name = "Minus"
-	minus.disabled = count == 0
-	minus.position = at
-	var plus := UiKit.button("+", _change.bind(1), 52)
-	plus.name = "Plus"
-	plus.disabled = refused != ""
-	plus.tooltip_text = refused
-	if refused == "" and ContentLibrary.over_limit(deck, shown_card, player_class):
-		plus.tooltip_text = "Make this your %s" % ("item" if shown_card.is_gear() else "hero")
-	plus.position = at + Vector2(CardView.FULL_SIZE.x - 52, 0)
-	var number := UiKit.heading("%d/%d" % [count, limit], 20, UiKit.INK)
-	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	number.position = at + Vector2(52, 8)
-	number.size = Vector2(CardView.FULL_SIZE.x - 104, 28)
-	for part: Control in [minus, plus, number]:
-		_panel.add_child(part)
-
-
-func _set_filter(i: int) -> void:
-	filter = i
-	shown_card = null
-	refresh()
-	_scroll_value = 0
-
-
-func _change(by: int) -> void:
-	notice = ""
-	if by > 0:
-		DeckGroups.add(deck, player_class, shown_card)
-	else:
-		deck.erase(shown_card)
-	if CardDB.library.validate_deck(deck, player_class) == "":
-		SaveManager.set_deck(player_class, deck)
-	Sfx.play("card")
-	refresh()
-
-
-func _unlock() -> void:
-	if SaveManager.try_unlock(shown_card):
-		refresh()
 
 
 # --- Card design ---
@@ -736,6 +505,8 @@ func _example_card() -> CardData:
 
 func _on_locks_changed() -> void:
 	deck = SaveManager.get_deck(player_class)
+	if editor != null:
+		editor.set_deck(deck)
 	refresh()
 
 
@@ -744,7 +515,7 @@ func _back() -> void:
 
 
 func _play() -> void:
-	if _start.disabled:
+	if CardDB.library.validate_deck(deck, player_class) != "":
 		return
 	SaveManager.set_deck(player_class, deck)
 	SaveManager.last_played = String(player_class.id)
@@ -805,18 +576,6 @@ func _art(texture: Texture2D, width: float, height: float = 0.0) -> TextureRect:
 	return picture
 
 
-## A hero as portrait, anything else as its icon.
-func _card_picture(card: CardData, side: float) -> Control:
-	if card.kind != CardData.Kind.HERO:
-		return PieceIcon.make_picture(card, side)
-	var portrait := PortraitView.create(card.unit, Vector2(side, side))
-	if portrait == null:
-		return PieceIcon.make_picture(card, side)
-	portrait.custom_minimum_size = Vector2(side, side)
-	portrait.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	return portrait
-
-
 func _bare_button(node_name: String, area: Vector2) -> Button:
 	var b := Button.new()
 	b.name = node_name
@@ -860,17 +619,8 @@ func _glow_rim(area: Vector2) -> Panel:
 	return rim
 
 
-func _padlock(factor: int) -> TextureRect:
-	var side := Vector2(14, 16) * factor
-	var lock := _picture(load(DIR + "lock.png"), Rect2(Vector2.ZERO, side))
-	lock.name = "Padlock"
-	lock.custom_minimum_size = side
-	lock.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	return lock
-
-
 func _centered_padlock(area: Vector2, factor: int) -> TextureRect:
-	var lock := _padlock(factor)
+	var lock := DeckParts.padlock(factor)
 	lock.position = ((area - lock.size) / 2.0).round()
 	return lock
 
