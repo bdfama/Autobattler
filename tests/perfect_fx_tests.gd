@@ -18,6 +18,7 @@ func run() -> void:
 	_test_no_repeats(script, lines)
 	_test_lines_fit(script, lines)
 	await _test_event()
+	await _test_dead_target(script)
 
 
 func _test_every_look(script: GDScript) -> void:
@@ -84,3 +85,28 @@ func _test_event() -> void:
 	t.check(screen.find_children("PerfectFx*", "", false, false).size() == 1, "a new one replaces the old one")
 	screen.free()
 	run.deck.clear()
+
+
+## A dead target gets only lines that stay true, still never the same twice in a row.
+func _test_dead_target(script: GDScript) -> void:
+	var lines: GDScript = load("res://scripts/ui/perfect_lines.gd")
+	for line: String in lines.STILL_STANDING:
+		t.check(line in lines.ALL, "a kept text: %s" % line)
+	var last := ""
+	for i in 200:
+		var fx: Control = script.new(-1, "", true)
+		t.check(fx.line != last and fx.line in lines.ALL and fx.line not in lines.STILL_STANDING, "a true line for a dead target")
+		last = fx.line
+		fx.free()
+	var screen: Control = await t._battle_screen(0, {})
+	screen._start_fight()
+	screen.set_process(false)
+	var play: RefCounted = load("res://scripts/screens/battle_playback.gd").new(screen)
+	var foe: BattleUnit = screen.sim.living(BattleSim.Team.ENEMY)[0]
+	foe.hp = 0
+	for i in 60:
+		play.show_perfect(foe.id)
+		var shown: Control = screen.find_children("PerfectFx*", "", false, false)[0]
+		t.check(shown.line not in lines.STILL_STANDING, "the dead target of the event counts")
+	screen.free()
+	t._fresh_run().deck.clear()
