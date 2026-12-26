@@ -95,7 +95,7 @@ func _film(id: String, out: String) -> void:
 func _points(ids: Array[String]) -> Array[Vector2]:
 	var points: Array[Vector2] = []
 	for id in ids:
-		points.append(_screen._token_center(id))
+		points.append(_screen._stage._token_center(id))
 	return points
 
 
@@ -115,10 +115,10 @@ func _play(group: String, id: String) -> void:
 		"player_skill":
 			_play_card(lib.player_skills[StringName(id)])
 		"ability":
-			_screen._apply_events([{"type": "ability", "unit": _foes[0], "name": lib.units[StringName(id)].ability_name}] as Array[Dictionary])
+			_screen._play._apply_events([{"type": "ability", "unit": _foes[0], "name": lib.units[StringName(id)].ability_name}] as Array[Dictionary])
 		"skill":
 			var on := _points(_mine) if id in ["earth", "light"] else foes
-			fx.skill(id, _screen._token_center(hero), on, id in SkillComboData.Fx.keys().map(func(k: String) -> String: return k.to_lower()))
+			fx.skill(id, _screen._stage._token_center(hero), on, id in SkillComboData.Fx.keys().map(func(k: String) -> String: return k.to_lower()))
 		"recipe":
 			for recipe: RecipeData in lib.recipes.values():
 				if String(recipe.fx) == id or (recipe.combo != null and recipe.dummy and String(recipe.combo.id) == id):
@@ -149,4 +149,4 @@ func _play_card(card: CardData) -> void:
 	for id in _mine if friendly else _foes:
 		events.append({"type": "buff", "target": id, "text": "+1"} if friendly else
 			{"type": "damage", "source": "player", "target": id, "amount": 1, "blocked": 0, "hp": _screen.sim.find_unit(id).hp})
-	_screen._apply_events(events)
+	_screen._play._apply_events(events)

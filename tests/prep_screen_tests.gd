@@ -82,13 +82,13 @@ func _test_main_button() -> void:
 	var screen: Control = await t._battle_screen(0, _on_field())
 	var equip: Control = screen._team.equip_screen
 	t.check(screen._equip_button.get_node_or_null("EquipMark") == null, "nothing waits: no mark")
-	screen.open_equip()
+	screen._prep.open_equip()
 	t.check(equip.main_button() == equip.place_button and equip.place_button.text == "Place heroes"
 		and not equip.start_button.visible, "someone can be placed: the main button leads to the field")
 	await _enter()
 	t.check(screen.phase == screen.Phase.PLACE, "Enter presses it")
-	screen.auto_place(_run.bench()[0])
-	screen.open_equip()
+	screen._prep.auto_place(_run.bench()[0])
+	screen._prep.open_equip()
 	t.check(equip.main_button() == equip.start_button and equip.start_button.visible and equip.place_button.visible
 		and equip.place_button.theme_type_variation != &"PrimaryButton", "all placed: Start battle is orange, the field beside it")
 	await _enter()
@@ -99,17 +99,17 @@ func _test_main_button() -> void:
 func _test_row_and_back() -> void:
 	var screen: Control = await t._battle_screen(0, _on_field())
 	var team: Node = screen._team
-	screen.open_place()
+	screen._prep.open_place()
 	var moss: CardInstance = _run.bench()[0]
 	var card: Control = team.row.find_child("Hero_%d" % moss.uid, true, false)
 	var energy: int = screen.energy
 	card.clicked.emit(card)
-	screen._on_drop(Vector2i(1, 7), {"card": moss})
+	screen._prep._on_drop(Vector2i(1, 7), {"card": moss})
 	t.check(_run.board.get(Vector2i(1, 7)) == moss, "a card goes to a cell")
-	screen.open_equip()
-	screen.open_place()
+	screen._prep.open_equip()
+	screen._prep.open_place()
 	t.check(_run.board.get(Vector2i(1, 7)) == moss and _run.board.size() == 2 and screen.energy == energy, "Equip and back keeps the field")
-	screen.show_heroes()
+	screen._prep.show_heroes()
 	team.bench_requested.emit(moss)
 	t.check(_run.bench().has(moss) and screen.energy == energy, "back to the bench, with the energy back")
 	screen.free()
@@ -123,14 +123,14 @@ func _test_full_house() -> void:
 		on_field[Vector2i(i, 5 if i < 3 else 8)] = hero
 	var screen: Control = await t._battle_screen(1, on_field)
 	var equip: Control = screen._team.equip_screen
-	screen.open_equip()
+	screen._prep.open_equip()
 	await t.process_frame
 	t.check(equip.cards.size() == 8, "eight panels")
 	var area: Rect2 = equip.find_child("Heroes", true, false).get_global_rect()
 	t.check(equip.cards.slice(0, 8).all(func(c: Control) -> bool: return area.grow(1).encloses(c.get_global_rect())),
 		"eight fit without scrolling")
-	screen.open_place()
-	screen.show_heroes()
+	screen._prep.open_place()
+	screen._prep.show_heroes()
 	await t.process_frame
 	var cards: Array = screen._team.row.cards
 	var busy: Array = [screen._you_bar, screen._start_button, screen._equip_button, screen._heroes_button, screen._hand_button]

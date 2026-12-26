@@ -136,13 +136,13 @@ func _test_zone_names() -> void:
 	var hidden := func() -> bool: return not board.show_zones and tags.all(func(l: Label) -> bool: return not l.visible)
 	t.check(tags.size() == 3 and hidden.call(), "no zone names with nothing carried")
 	var hero: CardInstance = t.root.get_node("RunState").board.values()[0]
-	_screen._update_spots({"card": hero}, Vector2.ZERO)
+	_screen._prep._update_spots({"card": hero}, Vector2.ZERO)
 	t.check(shown.call(), "they show while a hero from the bench is carried")
-	_screen._update_spots({"hero_cell": Vector2i(0, 6)}, Vector2.ZERO)
+	_screen._prep._update_spots({"hero_cell": Vector2i(0, 6)}, Vector2.ZERO)
 	t.check(shown.call(), "and while one is moved on the field")
-	_screen._update_spots({"card": CardInstance.new(t._plain_gear(1, 1))}, Vector2.ZERO)
+	_screen._prep._update_spots({"card": CardInstance.new(t._plain_gear(1, 1))}, Vector2.ZERO)
 	t.check(hidden.call(), "not for gear")
-	_screen._update_spots({"card": hero}, Vector2.ZERO)
+	_screen._prep._update_spots({"card": hero}, Vector2.ZERO)
 	_screen._start_fight()
 	t.check(hidden.call(), "never in the fight")
 	_close()
@@ -153,7 +153,7 @@ func _test_boss_rail() -> void:
 	var rail = _screen._rail
 	var panel = _screen._boss_rule
 	t.check(panel != null and rail.units.size() == 7, "a boss fight with seven heroes")
-	_screen._place_side_panels()
+	_screen._threat._place_side_panels()
 	var check := func(label: String) -> void:
 		var clear: bool = rail.units.all(func(u: BattleUnit) -> bool:
 			var rect: Rect2 = rail.tile_of(u).get_global_rect()
@@ -163,7 +163,7 @@ func _test_boss_rail() -> void:
 	_screen._stats.visible = true
 	check.call("text")
 	panel.show_status({"id": &"dizzying_dust", "count": 2, "cards": 7, "elements": []})
-	_screen._place_side_panels()
+	_screen._threat._place_side_panels()
 	check.call("state")
 	var others: Array[BattleUnit] = []
 	others.assign(range(5).map(func(i: int) -> BattleUnit:
@@ -172,7 +172,7 @@ func _test_boss_rail() -> void:
 		unit.data = _screen.sim.units[0].data
 		return unit))
 	rail.refresh(_screen.sim, _screen._rail_rows, false, others)
-	_screen._place_side_panels()
+	_screen._threat._place_side_panels()
 	check.call("twelve tiles")
 	t.check(rail.size.x > 130.0, "in two columns")
 	_close()
@@ -221,30 +221,30 @@ func _test_hover() -> void:
 	var foe: BattleUnit = sim.living(BattleSim.Team.ENEMY)[0]
 	var token: Control = _screen._tokens[hero.id]
 	var cell: Control = _screen._board._cells[hero.cell]
-	var target: Dictionary = _screen.hover_target(cell)
-	t.check(target.get("token") == token and _screen.hover_target(token).get("token") == token, "the cell and the body name the unit a click opens")
-	_screen.light(target)
+	var target: Dictionary = _screen._look.hover_target(cell)
+	t.check(target.get("token") == token and _screen._look.hover_target(token).get("token") == token, "the cell and the body name the unit a click opens")
+	_screen._look.light(target)
 	t.check(token.is_hovered() and _screen._rail.tile_of(hero).is_hovered(), "token and rail tile light up together")
-	_screen.light(_screen.hover_target(_screen._tokens[foe.id]))
+	_screen._look.light(_screen._look.hover_target(_screen._tokens[foe.id]))
 	t.check(_screen._tokens[foe.id].is_hovered() and not token.is_hovered() and not _screen._rail.tile_of(hero).is_hovered(),
 			"one unit at a time")
-	_screen.light(_screen.hover_target(_screen._you_figure))
+	_screen._look.light(_screen._look.hover_target(_screen._you_figure))
 	t.check(_screen._you_bar.is_hovered() and _screen._you_figure.is_hovered() and not _screen._tokens[foe.id].is_hovered(),
 			"You's figure and bar")
-	t.check(_screen.hover_target(_screen._turn).is_empty() and _screen.hover_target(null).is_empty(), "nothing under a panel")
-	_screen.light({})
+	t.check(_screen._look.hover_target(_screen._turn).is_empty() and _screen._look.hover_target(null).is_empty(), "nothing under a panel")
+	_screen._look.light({})
 	t.check(not _screen._you_bar.is_hovered(), "and it goes out")
 	_screen._fx_hold = true
-	t.check(_screen.hover_target(_screen._tokens[foe.id]).is_empty(), "no light when a click does nothing")
+	t.check(_screen._look.hover_target(_screen._tokens[foe.id]).is_empty(), "no light when a click does nothing")
 	_screen._fx_hold = false
-	t.check(_screen.hover_target(_screen._rail.tile_of(hero)).is_empty(), "a charging tile does nothing on a click")
+	t.check(_screen._look.hover_target(_screen._rail.tile_of(hero)).is_empty(), "a charging tile does nothing on a click")
 	sim.gain_mana(hero, 1000)
-	_screen._apply_events(sim.take_events())
+	_screen._play._apply_events(sim.take_events())
 	t.step(sim)
 	_screen._after_events()
-	t.check(_screen.hover_target(_screen._rail.tile_of(hero)).get("unit") == hero, "a ready one does")
+	t.check(_screen._look.hover_target(_screen._rail.tile_of(hero)).get("unit") == hero, "a ready one does")
 	_close()
 	await _prepare(2)
 	var placed: Control = _screen._board.token_on(Vector2i(0, 6))
-	t.check(_screen.hover_target(placed).get("token") == placed, "also in the preparation")
+	t.check(_screen._look.hover_target(placed).get("token") == placed, "also in the preparation")
 	_close()

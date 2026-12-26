@@ -186,7 +186,7 @@ func _test_screen() -> void:
 			var hp: int = pair[1].hp
 			_click(pair[0])
 			t.check(aim.card == null and pair[1].hp < hp, "%s hits the clicked enemy" % id)
-			_screen._apply_events(sim.take_events())
+			_screen._play._apply_events(sim.take_events())
 			_screen._fx_hold = false # The show of a broken combo is not waited for.
 	# Next to everyone: the nearest enemy, a click never fizzles.
 	var strike := CardInstance.new(t.card("fire_strike"))
@@ -201,7 +201,7 @@ func _test_screen() -> void:
 	hero.hero_skills[0]["index"] = 0
 	hero.next_skill = 0
 	t._fill(sim, hero)
-	_screen._apply_events(sim.take_events())
+	_screen._play._apply_events(sim.take_events())
 	_screen.play_skill(hero)
 	var before := foes[1].hp
 	_click(hidden)
