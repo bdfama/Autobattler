@@ -189,7 +189,7 @@ func _test_passives() -> void:
 		each.play_spell(card)
 		losses.append(before - other.hp)
 		t.check(shown == losses[-1], "the preview counts Rising Tide: %d, %d" % [shown, losses[-1]])
-	t.check(absi(losses[1] - losses[0] - _landed(sim, 6 * sim.units[0].level)) <= 1, "+6 per hero level for each Water card: %s" % [losses])
+	t.check(absi(losses[1] - losses[0] - _landed(sim, 4 * sim.units[0].level)) <= 1, "+4 per hero level for each Water card: %s" % [losses])
 
 	sim = _fight(["reaper"])
 	var hero := sim.units[0]

@@ -11,8 +11,9 @@ amount = 26
 per_level = 26
 target = 2
 count = 7
-per_count = 9.0
-per_count_level = 9.0
+per_count = 7.0
+per_count_level = 7.0
+most = 50
 
 [resource]
 script = ExtResource("c")

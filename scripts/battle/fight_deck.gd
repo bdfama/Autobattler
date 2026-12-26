@@ -12,6 +12,8 @@ var hand: Array[CardInstance] = []
 var pile: Array[CardInstance] = []
 ## Played and thrown away; shuffled back in when the pile runs out.
 var discard: Array[CardInstance] = []
+## Played this turn: these stay in the discard until the next turn, so no turn goes on forever.
+var played: Array[CardInstance] = []
 ## Cards that belong to the fight, not to the deck (the bond card): they stay in the hand, take no
 ## place and are never thrown away.
 var kept: Array[CardInstance] = []
@@ -149,6 +151,7 @@ func put_away(card: CardInstance) -> void:
 	if card.data.once_per_battle:
 		return # Gone until the next fight.
 	discard.append(card)
+	played.append(card)
 
 
 ## The sim asked for a played card back in the hand (event "return_card"): that card, or any CARD of
@@ -194,11 +197,13 @@ func draw(count: int) -> Array[CardInstance]:
 	var drawn: Array[CardInstance] = []
 	reshuffled = false
 	for i in count:
-		if pile.is_empty() and not discard.is_empty():
-			pile.append_array(discard)
-			discard.clear()
-			_shuffle(pile)
-			reshuffled = true
+		if pile.is_empty():
+			var back := discard.filter(func(c: CardInstance) -> bool: return not played.has(c))
+			if not back.is_empty():
+				pile.append_array(back)
+				discard.assign(discard.filter(func(c: CardInstance) -> bool: return played.has(c)))
+				_shuffle(pile)
+				reshuffled = true
 		if pile.is_empty() or held() >= hand_limit:
 			break
 		var card: CardInstance = pile.pop_back()
@@ -285,6 +290,7 @@ func _deal() -> void:
 	hands += 1
 	energy = mini(energy_per_hand + energy, rules.max_energy)
 	_ended = false
+	played.clear()
 	_bury()
 	last_drawn = draw(maxi(hand_size - _draw_less(), 0))
 
