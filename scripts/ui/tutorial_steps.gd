@@ -226,7 +226,8 @@ static func _end_of_world() -> Array[Dictionary]:
 		{"id": &"e_end", "on": ["rewards", "shop"], "title": "That is all", "stop": true,
 			"text": func(_s: Node) -> String: return "Spare cards are traded in the main menu, under Unlock cards. That ends the tutorial; your run goes on.",
 			"when": func(_s: Node) -> bool: return RunState.worlds_beaten() >= 1,
-			"target": func(s: Node) -> Array: return _named(s, ["ToShop", "Leave"])},
+			"target": func(s: Node) -> Array: return _named(s, ["ToShop", "Leave"]),
+			"avoid": func(s: Node) -> Array: return _named(s, ["RatingLine", "ChestClass", "Title"])},
 	]
 
 

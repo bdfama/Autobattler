@@ -15,6 +15,7 @@ var _texts: Array[String] = []
 var _bad_boxes: Array[String] = []
 var _stuck: Array[String] = []
 var _covered: Array[String] = []
+var _bad_wisps: Array[String] = []
 
 
 func _init(tree: SceneTree) -> void:
@@ -40,6 +41,7 @@ func run() -> void:
 	await _test_steps()
 	await _test_early_close()
 	_check_texts()
+	_check_lines()
 	await _test_skip_and_resume()
 	_main.queue_free()
 	await _frames(2)
@@ -201,7 +203,23 @@ func _see(expected: StringName) -> bool:
 	if not SCREEN.encloses(box) or _guide.target_rects().any(func(r: Rect2) -> bool: return r.intersects(box)):
 		_bad_boxes.append("%s %s" % [id, box])
 	_check_options(id, box)
+	_check_wisp(id, box)
 	return true
+
+
+## HaloWisp stands on screen beside the box, over neither the target nor a choice.
+func _check_wisp(id: StringName, box: Rect2) -> void:
+	var wisp := _guide.find_child("HaloWisp", false, false) as Control
+	var spot: Rect2 = _guide.figure_rect()
+	_guide.advance(1.0)
+	if not wisp.is_visible_in_tree() or not spot.has_area() or not SCREEN.encloses(spot) or spot.intersects(box) \
+			or wisp.mouse_filter != Control.MOUSE_FILTER_IGNORE or wisp.position != spot.position \
+			or _guide.target_rects().any(func(r: Rect2) -> bool: return r.intersects(spot)):
+		_bad_wisps.append("%s %s" % [id, spot])
+	var line := _guide.find_child("Line", true, false) as Label
+	if line == null or line.text != HaloWispLines.of_step(id):
+		_bad_wisps.append("%s says nothing" % id)
+	_check_options(id, spot)
 
 
 ## No box lies over anything the player chooses between.
@@ -213,8 +231,11 @@ func _check_options(id: StringName, box: Rect2) -> void:
 		return
 	var names: Array = by_step[id]
 	var found: Array[Node] = []
+	var from := _screen()
+	if id == &"r_take": # The relics of the reward, not the ones in the run header.
+		from = load("res://scripts/ui/tutorial_steps.gd")._find_class(from, "FreeChoice")
 	for pattern in names:
-		found.append_array(_screen().find_children(pattern, "Control", true, false))
+		found.append_array(from.find_children(pattern, "Control", true, false))
 	var raise := _screen().find_child("CardRaise", true, false)
 	if raise != null:
 		found.append_array(raise.find_children("*", "Button", true, false))
@@ -317,7 +338,8 @@ func _test_steps() -> void:
 	t.check(missing.is_empty(), "tutorial_ui: every step shows, missing %s" % [missing])
 	t.check(_bad_boxes.is_empty(), "tutorial_ui: the box is on screen and beside its target %s" % [_bad_boxes])
 	t.check(_stuck.is_empty(), "tutorial_ui: read steps have Next, do steps end by doing %s" % [_stuck])
-	t.check(_covered.is_empty(), "tutorial_ui: the box covers no choice %s" % [_covered])
+	t.check(_covered.is_empty(), "tutorial_ui: the box and HaloWisp cover no choice %s" % [_covered])
+	t.check(_bad_wisps.is_empty(), "tutorial_ui: HaloWisp speaks every step from a free spot %s" % [_bad_wisps])
 
 
 func _check_relic_words() -> void:
@@ -468,6 +490,25 @@ func _test_later_steps() -> void:
 	t.check(not _run.tutorial.on and _save.tutorial_done and _run.active, "tutorial_ui: the last step ends it, the run goes on")
 
 
+func _check_lines() -> void:
+	var steps: Array = load("res://scripts/ui/tutorial_steps.gd").all().map(
+			func(s: Dictionary) -> StringName: return s["id"])
+	var spoken: Array = HaloWispLines.TUTORIAL.keys()
+	steps.sort()
+	spoken.sort()
+	t.check(steps == spoken, "tutorial_ui: every step has a line and every line a step")
+	var terms: GDScript = load("res://scripts/data/terms.gd")
+	var bad := PackedStringArray()
+	for text: String in HaloWispLines.TUTORIAL.values() + [HaloWispLines.SKIP]:
+		var plain := " %s " % text.to_lower()
+		for mark: String in [".", ",", ":", ";", "(", ")", "!", "?", "\n"]:
+			plain = plain.replace(mark, " ")
+		for word: String in terms.RETIRED:
+			if plain.contains(" %s " % word):
+				bad.append("%s: %s" % [word, text])
+	t.check(bad.is_empty(), "tutorial_ui: HaloWisp uses the game's words %s" % [bad])
+
+
 func _check_texts() -> void:
 	var bad := PackedStringArray()
 	var terms: GDScript = load("res://scripts/data/terms.gd")
@@ -502,10 +543,15 @@ func _test_skip_and_resume() -> void:
 			and not _run.tutorial.has_seen(waiting), "tutorial_ui: resume keeps the place")
 	var box := _guide.find_child("Box", true, false) as Control
 	(box.find_child("SkipTutorial", true, false) as Button).pressed.emit()
+	await _frames()
+	t.check((box.find_child("Line", true, false) as Label).text == HaloWispLines.SKIP,
+			"tutorial_ui: HaloWisp asks before skipping")
 	(box.find_child("Keep", true, false) as Button).pressed.emit()
 	t.check(_run.tutorial.on and _guide.current_id() == waiting, "tutorial_ui: Keep going keeps the tutorial")
 	(box.find_child("SkipTutorial", true, false) as Button).pressed.emit()
 	(box.find_child("Skip", true, false) as Button).pressed.emit()
 	_guide.update()
+	t.check(not (_guide.find_child("HaloWisp", false, false) as Control).visible,
+			"tutorial_ui: no HaloWisp without a step")
 	t.check(not _run.tutorial.on and _run.active and _save.tutorial_done and not box.visible,
 			"tutorial_ui: Skip ends it after asking, the run goes on")
