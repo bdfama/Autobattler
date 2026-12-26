@@ -475,7 +475,6 @@ static func is_line(run: Node) -> bool:
 static func enter_node(run: Node, index: int) -> String:
 	run.current_node = index
 	run.visited.append(index)
-	run.last_curse_text = ""
 	run.shop_rerolls = 0
 	run.retrained = false
 	run._fight_sim = null

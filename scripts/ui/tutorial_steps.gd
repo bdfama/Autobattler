@@ -512,15 +512,6 @@ static func _later_fight() -> bool:
 	return RunState.act > 1 or RunState.current_node > 0
 
 
-## [on the field, on the bench] that can be merged now, or [].
-static func _merge_pair() -> Array:
-	for keep: CardInstance in _on_field():
-		for other in RunState.heroes():
-			if not RunState.is_on_board(other) and RunState.can_merge_heroes(keep, other):
-				return [keep, other]
-	return []
-
-
 static func _equipping(screen: Node) -> bool:
 	return screen.get("_team").equipping()
 

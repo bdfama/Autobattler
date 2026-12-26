@@ -1,139 +1,134 @@
 {
   "the_game": {
     "pitch": "WispHalo is a roguelite deckbuilder autobattler. You pick a class and a deck, place heroes on a board opposite enemies you can see, and the fight plays itself while you play spells and the skill cards of your heroes. The order of your cards decides how hard your side hits.",
-    "goal_of_a_run": "Clear 2 worlds with one boss at the end of each (rules: worlds_per_run). After that the run goes on as Eternal: endless worlds with {eternal_bosses} bosses each, for a leaderboard that starts again every 2 weeks.",
+    "goal_of_a_run": "Win {worlds_per_run} worlds, each with a normal fight, an Epic fight and a boss. After that the run goes on as Eternal: endless worlds of three fights for a leaderboard that starts again every 2 weeks. A fight that is not won ends the run.",
     "words": {
-      "You / the Player": "The Warrior or the Mage. Stands beside the battlefield, has HP, can hold skills.",
-      "Hero": "A unit that you place on the board.",
-      "Combat card": "A spell, player card or curse: what you draw in a fight. Heroes and skill cards are never drawn.",
-      "Skill card": "Section skill_cards: a skill that you put in a slot of a hero or of You. The game also calls it gear.",
-      "Hero skill": "One of the 16 skills a hero has of its own. In a fight it shows up as a card when the hero's mana is full.",
+      "You / the Player": "David (the Warrior) or Gwyn (the Mage). Stands beside the battlefield and has HP.",
+      "Hero": "David places heroes on the board. Gwyn places totems instead; her heroes only lend her their skills.",
+      "Combat card": "What you draw in a fight: spells, player cards, curses and the cards of David's heroes. Heroes, items and skills are never drawn.",
+      "Skill card": "Section skill_cards: an item or skill that goes into a slot of a hero or of Gwyn. The game also calls it gear.",
+      "Hero skill": "A skill a hero learns. In a fight it can be used when its bar is full.",
       "Copy": "Getting a card that you already own. It raises the level instead of giving a second card."
     }
   },
   "a_run": {
-    "start": "Your deck has {deck_size} cards, with at most {max_spell_copies} copies of a spell or player card and 1 of any other card. You start with all its combat cards, but only {starting_heroes} random heroes (one Nature and one Mech if the deck has both) and {starting_gear} skill card. The rest of the deck comes back as rewards. You also choose 1 of 3 Common charms.",
-    "map": "Each world is a branching map with 5 lanes and {map_floors} floors, the last one a boss. The first floor is a fight and the floor before the first boss is a campfire. Fight nodes show the main element of the enemies.",
+    "start": "A deck has a set number of cards per class (section player_classes: deck_cards, deck_skills, deck_heroes), with at most {max_spell_copies} copies of a card and 1 of the same Legendary. Own cards of the class are always in it. David's deck has exactly 1 hero and 1 item: the hero joins at the start with a level choice and the item waits in the bag. First you choose 1 of 3 start relics ({start_relic_rerolls} free rerolls per run). Gwyn then also picks a hero and a skill, 1 of 3 each.",
+    "map": "Each world is one line of {map_floors} places: a fight, an Epic and a boss, all shown from the start. The Epic and the bosses have two rounds of enemies.",
     "node_types": {
       "Fight": "Normal enemies.",
-      "Elite": "Stronger. Its toughest enemy curses you when its curse bar is full, unless you kill it first.",
-      "Campfire": "Rest, or one of {rest_extra_options} other random options. Talking to a hero is free.",
-      "Relic": "A free relic, choose 1 of 3.",
-      "Boss": "Ends a world. The last boss of a world opens the next one."
+      "Epic": "Stronger (in the data: kind elite). Its leader has a trick (section tricks). Pays {epic_bonus_gold} extra gold and no free card.",
+      "Boss": "Ends a world, with a boss rule and bans (sections boss_rules and bans). In the shop you can swap the boss or buy a Ban Breaker."
     },
     "rewards": {
-      "fight": "Gold. The shop that opens after the fight also has a free offer: 1 of {reward_options} cards.",
-      "elite": "Gold, and free in the shop: {elite_reward_picks} of {elite_reward_options} cards, 1 of 3 relics and 1 of 3 charms.",
-      "boss": "Gold, and free in the shop: a card, 1 of 3 relics and 1 of 3 charms. The first three bosses also give a buff tile: tier 1, 2 and 3, and you choose the one for front, middle or back.",
+      "fight": "Gold, and 1 of {reward_options} cards. Every fight is graded C, B, A or S on turns and time; a better grade brings more cards that are new to you.",
+      "epic": "Gold and the extra gold, no free card and no relic.",
+      "boss": "Gold, 1 of 3 Epic relics and a chest of class C, B, A or S. David gets no card; after the boss of world 1 he has room for 2 more heroes. Gwyn also gets a card, picks a spell and, after the first three bosses, a totem. Everyone is healed in full.",
+      "eternal": "In Eternal a won fight gives only gold.",
       "interest": "After a won fight you get 1 extra gold for every {interest_step} gold you held, at most {interest_max}."
     },
-    "shop": "A shop opens after every fight; it is not on the map. {shop_heroes} heroes, {shop_gear} skills or items, {shop_cards} combat cards, {shop_relics} relics ({relic_price} gold each) and a surprise pack of heroes, cards or charms ({pack_price} gold, choose 1 of {pack_options}). New offers cost {reroll_price} gold and {reroll_price_step} more each time in the same shop. Removing a card costs {remove_price}, upgrading a spell from level 1, 2 or 3 {upgrade_spell_prices}. Locking is free and keeps the unsold offers for the next shop. Card prices follow the rarity unless shop_price is set: Common 60, Uncommon 90, Rare 125, Epic 150, Legendary 175.",
-    "campfire_options": {
-      "Rest": "Heals You {rest_heal_percent}% and every hero fully.",
-      "Remove": "Take a card out of the deck.",
-      "Study": "Upgrade a spell.",
-      "Purify": "Remove curses.",
-      "Free gems": "Unlock the skills that are stuck in their slots."
-    },
-    "damage_stays": "Heroes keep their damage between fights. A hero that falls comes back on the bench missing {fallen_wound} of its HP (0.5 = half). There is no retreat: when You reach 0 HP the run is over."
+    "shop": "A shop opens after every fight (in Eternal after a boss). It sells {shop_heroes} heroes, {shop_gear} skills or items, {shop_cards} combat cards, {shop_relics} relics (price by rarity, see relic_prices in rules) and {shop_packs} surprise packs of different kinds ({pack_price} gold, choose 1 of {pack_options}; once per run a Legendary pack for {legendary_pack_price}). Each shop also has one service: Remove a card ({remove_price} gold, once), Upgrade a spell (once, price by level, see upgrade_spell_prices in rules), Retrain a hero's skill or passive ({retrain_price} gold, once) or Heal {heal_percent}% of you and all heroes ({heal_price} gold, as often as you pay). New offers cost {reroll_price} gold and {reroll_price_step} more each time in the same shop. Locking is free and keeps the unsold offers for the next shop. A fallen hero can be bought back once, one level lower. Card prices follow the rarity unless shop_price is set: Common 45, Uncommon 55, Rare 70, Epic 100, Legendary 130.",
+    "merging": "After a fight you may make {merges_per_fight} merge (not before the first fight). David merges heroes, Gwyn merges spells.",
+    "damage_stays": "Heroes keep their damage between fights until you buy Heal or beat a boss. A hero that falls in a won fight leaves the run and you pick another one; a totem comes back on the bench missing {fallen_wound} of its HP (0.5 = half). There is no retreat: when You reach 0 HP the run is over."
   },
   "a_fight": {
-    "board": "7 columns wide and 10 rows deep: 5 rows for the enemies, 5 for you (2 front, 1 middle, 2 back). A hero in the zone of its class deals {zone_bonus} more damage (0.2 = +20%). Some battlefields miss cells, and worlds after the first have bad spots on the enemy half.",
-    "energy_and_hand": "You start with {energy_per_round} energy (Mage +1) and get it back when your turn starts, up to {max_energy}. Placing a hero costs energy too. You draw {base_hand_size} cards, 1 more every {floors_per_extra_card} floors, and never hold more than {max_hand_size}.",
+    "board": "7 columns wide and 10 rows deep: 5 rows for the enemies, 5 for you (2 front, 1 middle, 2 back). A hero in the zone of its class deals {zone_bonus} more damage (0.2 = +20%). The battlefield follows the main element of the enemies; some miss cells, and worlds after the first have bad spots on the enemy half.",
+    "turns": "You play while the clock stands still; End turn runs one turn of the fight.",
+    "energy_and_hand": "You have {energy_per_round} energy each turn. Placing a hero is free, a totem costs energy. Your hand stays; each turn you draw up to {base_hand_size} more cards and hold at most {max_hand_size} (some relics and perks raise that, never above {top_hand_size}).",
     "deck": "Cards never run out. A played card goes to the discard pile; when the draw pile is empty the discard is shuffled and dealt again.",
-    "mana": "A unit gains {mana_per_attack} mana per attack and {mana_per_hit} when it is hit; heroes also gain some each second. A full bar gives you the hero's next skill as a card that costs no energy. Play it within {skill_card_seconds} seconds, or the hero casts it alone, without Mult for that card.",
-    "damage": "Every point of Strength adds 1 damage to every hit (attacks, skills and spells). 1 Block stops one whole skill or card (all its hits and debuffs), not basic attacks; every source gives 1 and a unit holds at most {max_block}; some heroes and hard-shelled enemies start a fight with a few. A Crit does {crit_multiplier} times the damage.",
-    "no_heroes": "With no heroes left the enemies walk to You and hit You. A fixed share of each hit reaches You (damage_taken of the player). You can win without heroes, and You attack when You hold at least one skill.",
-    "length": "A normal fight is meant to last about 4 turns, the first ones 1 or 2, a boss 6 to 9. When turn {world_end_turn} ends the World End begins: everyone on both sides and You lose 25% of max HP, then 50%, 75% and 100% after each later turn. Block does not help. If all enemies fall with You, You win with 1 HP."
+    "skill_charge": "A unit's skill bar fills at the end of each turn; most skills take 1 turn, the heavy ones 2 or 3. A full bar of your side waits as a card that costs no energy until you play it. Enemies cast when the turn runs.",
+    "damage": "Every point of Strength adds 1 damage to every hit. 1 Block stops one whole skill or card (all its hits and debuffs), not basic attacks; every source gives 1 and a unit holds at most {max_block}. A Crit does {crit_multiplier} times the damage.",
+    "no_heroes": "With no heroes left the enemies walk to You and hit You. A fixed share of each hit reaches You (damage_taken of the class).",
+    "length": "A normal fight is meant to last about 4 turns, the first ones 1 or 2, an Epic 4 to 6, a boss 6 to 8.",
+    "wisphalo": "At the end of turn {world_end_turn} WISPHALO begins: everyone on both sides and You lose 25% of max HP, then 50%, 75% and 100% after each later turn (bosses half of each step). Block does not help. If all enemies fall with You, You win with at least 1 HP; nothing survives the 100% step."
   },
   "elements": {
-    "list": ["Fire", "Water", "Earth", "Lightning", "Light", "Dark"],
+    "list": [
+      "Water",
+      "Earth",
+      "Fire",
+      "Dark",
+      "Light",
+      "Lightning"
+    ],
     "wheel": "Water beats Fire, Fire beats Earth, Earth beats Lightning, Lightning beats Water: {element_strong} times the damage that way, {element_weak} times the other way. Light and Dark are strong against each other. Merged heroes are neutral.",
     "own_element": "Damage of the same element as the target counts {element_same} times.",
-    "marks_and_reactions": "Elemental damage of your cards and totems marks an enemy (heroes don't). Damage of another element uses the mark up and sets off a reaction: the skill combo of those two elements (section skill_combos) at {reaction_power} of its strength, at most once every {reaction_cooldown_turns} turns per enemy.",
-    "skill_combos": "Two active skill cards of different elements on the same hero, or fused into one, cast their skill combo instead."
+    "marks_and_reactions": "Elemental damage of your cards and totems marks an enemy (heroes don't). Damage of another element uses the mark up and sets off a reaction: the combo of those two elements (section skill_combos) at {reaction_power} of its strength, at most once every {reaction_cooldown_turns} turns per enemy.",
+    "skill_combos": "The effect of two elements together: used by reactions, by a broken Mult chain and by two merged spells of different elements."
   },
   "mult": {
     "what": "All damage of your side to enemies is multiplied by the Mult. Every fight starts at x1. Healing and Block are not multiplied.",
     "order_of_cards": "Each Chain card you play (spells and hero skills) is compared with the one before it.",
-    "combo_type": "Every spell, player card, active skill and hero skill is one of three. Chain: raises the Mult after the same or the opposite element. Bridge: always fits, adds nothing, and the next Chain card may have any element. Detonate: hits with {detonate_factor} times the Mult, then the combo and the Mult won in the fight are gone. For hero skills the slot decides: shields and buffs are Bridges, the heaviest hits of tier 3 and 4 are Detonates.",
+    "combo_type": "Every spell, player card and hero skill is one of three. Chain: raises the Mult after the same or the opposite element. Bridge: always fits, raises it a little, and the next Chain card may have any element. Detonate: hits with {detonate_factor} times the Mult, then the Mult goes back to x1. For the skills of hero units the slot decides: shields and buffs are Bridges, the heaviest hits are Detonates.",
     "bridges": "When a Bridge links two elements that are not opposites, that pair has its own extra effect for your side (section bridges).",
-    "player_skills": "The player has two own skills, listed per class (section player_skills): one Detonate and one Bridge. They start a fight partly charged ({player_skill_start} of it) and charge by themselves (in turns), cost no energy, have no limited uses, and their level is the number of the world.",
-    "break_skill": "A wrong element breaks the combo, but casts the skill combo of the two elements (section skill_combos) once.",
+    "player_skills": "The player has two own skills, chosen from a pool per class (section player_skills): an ultimate (a Detonate that fills a meter and grows with the bosses you beat) and a signature (Chain or Bridge) that is ready every few turns, with {player_skill_start_turns} turn of charge at the start of a fight. They cost no energy and their level is the number of the world.",
+    "break_skill": "A wrong element breaks the chain, but casts the combo of the two elements (section skill_combos) once.",
     "gains": {
       "first card, or the same element": "+{mult_same}",
       "a new element after a Bridge": "+{mult_bridge}",
       "the opposite element (Fire and Water, Earth and Lightning, Light and Dark)": "+{mult_opposite}",
-      "Bridge or Detonate": "nothing, and it breaks nothing"
+      "a Bridge card": "+{mult_bridge_card}, and it breaks nothing",
+      "a Detonate": "nothing, and it breaks nothing"
     },
-    "break": "Any other element breaks the combo: all Mult won in this fight is gone.",
+    "break": "Any other element breaks the chain: all Mult won is gone.",
     "enemy_hp": "To answer the Mult, enemies have extra HP per world: see enemy_hp_start and enemy_hp_end in rules."
   },
   "heroes": {
     "numbers": "HP, attack and other stats come from one of six hero classes (section hero_classes), with a small twist for the type and element of the hero. To make one hero stronger you change its skills; to make a kind of hero stronger you change its hero class.",
     "types": "Every hero is Nature or Mech.",
-    "levels": "Heroes go from level 1 to {max_level}, one level per copy. A level gives a perk (1 of 3), a slot for a skill card, and new skills to choose from: slots 0 to 2 at level 1, 3 to 5 at level 2, 6 to 10 at level 3, 11 to 15 at level 4. A hero uses 3 of the skills of its current level, in turns.",
-    "skill_slots": "What a skill slot does is the same for all heroes, see hero_skill_slots below. A hero only picks the names, statuses and buffs; its class decides who is hit and how hard.",
-    "merging": "One Nature and one Mech hero can merge. You choose which one stays. It becomes one level higher than the highest of the two, gains {hybrid_stat_share} of the stats of the other, keeps its own 3 skills, gets 1 skill of the other that you choose, and gets its merge_skill, which it casts first in every fight.",
+    "levels": "A copy raises a hero's level and each level gives an item slot. David's heroes stop at level 3 and have their own cards, skills and passives (not in this file): at levels 1 and 2 you choose 1 of 4 (2 passives, 1 skill, 1 card), at level 3 you get the ultimate. A hero keeps 2 chosen skills; skills of its items come on top. A new hero that you buy gets random choices.",
+    "skill_slots": "What a slot of hero_skill_slots does is the same for all hero units that use them. A hero only picks the names, statuses and buffs; its class decides who is hit and how hard.",
+    "merging": "One Nature and one Mech hero can merge. You choose which one stays. It keeps the highest level of the two, the cards and passives of both and 2 of their skills, and gains {hybrid_stat_share} of the stats of the other.",
     "shelved": "Heroes with \"shelved\": true are switched off: they are never offered. Set it to false to put one back in the game."
   },
   "skill_cards": {
-    "what": "Skill cards go into the slots of a hero (as many as its level) or, for the Mage only, of You ({you_slots} slots, 1 more per world, at most {you_max_slots}).",
-    "active": "Has effects. Cast when the mana of the holder is full.",
+    "what": "Items and skills go into the slots of a hero (as many as its level) or, for Gwyn only, of You ({you_slots} slots, 1 more per world, at most {you_max_slots}).",
+    "active": "A skill card with effects or a gear_skill gives its holder a skill that is used when the bar is full.",
     "cost": "Skill cards cost no energy.",
-    "passive": "Has no effects, only bonuses (bonus_attack, bonus_crit, item_on_hit_effects, every_n_attacks...). Always works. The bonuses are multiplied by the level.",
-    "stuck": "After a fight starts a skill stays in its slot until the next world.",
-    "fusing": "Two skill cards in the bag can be fused into one that does the work of both."
+    "passive": "Without effects: only bonuses and rules (bonus_attack_per_level, gear_rule, item_on_hit_effects, every_n_attacks...). Always works.",
+    "stuck": "After a fight starts gear stays in its slot until the next world."
   },
   "spells": {
-    "levels": "A copy raises all copies of a spell by 1 level, gives 1 use more and a perk for spells (1 of 3). per_level is what each level adds.",
+    "levels": "A copy raises all copies of a spell by 1 level, at most {max_level}. For Gwyn it also gives a spell perk (1 of 3). per_level is what each level adds.",
     "spell_group": {
-      "Damage": "Level 2: reactions +15%. Level 3: +15 pierce. Level 4: 20% crit and reactions +30%.",
-      "Healing": "Level 2: +10% on units below half HP. Level 3: heals 4% of max HP at the end of the turn. Level 4: cleanses 1 and too much healing becomes block.",
-      "Buff": "Level 3: +10 mana. Level 4: kills renew it.",
-      "Debuff": "Level 3: -20% healing. Level 4: jumps once when the target dies."
+      "Damage": "Level 2: marks react for 6 more damage. Level 3: 15% ignores Block. Level 4: 20% crit and marks react for 12 more.",
+      "Healing": "Level 2: 8 more below half HP. Level 3: heals 8 HP over 1 turn. Level 4: cleanses 1 and too much healing becomes Block.",
+      "Buff": "Level 3: the next skill is ready sooner. Level 4: kills renew it.",
+      "Debuff": "Level 3: enemies get 10 less from heals. Level 4: jumps once when the target dies."
     },
-    "aim": "aim_radius 0 = not aimed. Otherwise the size in cells: 0.8 = one unit, 1.6 = 3x3, 3.7 = a whole side. With aim_shape Row or Column it is half the thickness of the line (0.9 = two lines).",
+    "aim": "aim_radius 0 = not aimed. Otherwise the size in cells: 0.8 = one unit, 1.6 = 3x3, 3.7 = a whole side. aim_shape can also be Row, Column or Cross; for Row and Column it is half the thickness of the line (0.9 = two lines).",
     "guideline": "Common and Rare cost 1 energy, Epic 2, Legendary 3."
   },
   "statuses": {
     "Burn": "Loses 3 HP per point when the turn ends, then it is gone.",
-    "Poison": "Loses 1 HP per point when the turn ends, then 1 point less. Takes 3% more damage per point, at most 45%.",
+    "Poison": "Can't gain HP from anything. Counted in turns, at most {max_poison}. No damage.",
     "Regen": "Heals 2 HP per point when the turn ends, then 1 point less.",
     "Strength": "+1 damage per point on every hit, for the whole fight.",
-    "Weak": "Deals 35% less damage. Counted in turns.",
-    "Thorns": "Whoever hits it takes 1 damage per stack.",
-    "Stun": "Can't move, attack or make progress on its skill. Counted in turns, half as long on bosses.",
-    "Silence": "Its skill makes no progress. Counted in turns.",
-    "Shock": "Takes {shock_factor} times the damage. Counted in turns."
+    "Weak": "Deals {weak_factor} times the damage. Counted in turns.",
+    "Thorns": "Whoever hits it takes 1 damage per point.",
+    "Stun": "Can't move, attack or charge its skill. Counted in turns, half as long on bosses.",
+    "Silence": "Its skill bar does not fill. Counted in turns. Enemies that silence your heroes make them Weak instead.",
+    "Shock": "Takes {shock_factor} times the damage. Counted in turns.",
+    "Rage": "3 extra attacks per turn and 1 Strength, but its skill can't be cast. Counted in turns.",
+    "Slow": "2 attacks less per turn (a boss 1). Counted in turns.",
+    "Blind": "Half of its attacks miss. Counted in turns."
   },
   "stat_changes": {
-    "what": "The names you can use in stats of a StatModEffect. The amount can be negative. Everything is in percent or points.",
-    "names": "strength (points, 1 = 1% on every hit), crit, crit_damage, speed (attacks per turn, steps of 0.25), mana (mana gain), dealt:N (damage of one element), taken (damage taken), healed (healing received), regen (% HP per turn), lifesteal, dodge, miss, reaction, burn_attackers (stacks). N is an element: 1 Water, 2 Earth, 3 Fire, 4 Dark, 5 Light, 6 Lightning.",
-    "on_or_off": "undying (can't drop below 1 HP), unstoppable (cannot be Stunned), endless_burn. Use 1."
+    "what": "The names you can use in stats of a StatModEffect. The amount can be negative.",
+    "names": "strength (points, +1 damage per hit), crit (percent), crit_damage, speed (attacks per turn, steps of 0.25), mana (how fast the skill bar fills), taken (percent damage taken), hurt (points on every hit taken), hit and hit:N (points on every hit, N = element), reaction_hit (points), mend (HP healed each turn), extra_heal (HP on every heal received), leech (HP per hit), dodge, miss (percent), burn_attackers, burn_hits (stacks). N is an element: 1 Water, 2 Earth, 3 Fire, 4 Dark, 5 Light, 6 Lightning.",
+    "on_or_off": "undying (can't drop below 1 HP), unstoppable (cannot be Stunned), endless_burn, no_heal. Use 1."
   },
   "relics": {
     "what": "Relics work for the whole team for the rest of the run. There is no limit to how many you hold.",
     "plain_effects": "Most effects have simple fields. TriggerRelicEffect runs normal effects when something happens in the fight.",
-    "RuleRelicEffect": "Used by the 100 relics of the Nature and Mech set. All numbers are in values, and text shows them as {{name}}. Names that start with cost_ are the drawback. Change the numbers freely; rule switches on behaviour that is in the code.",
+    "RuleRelicEffect": "Numbers are in values, and text shows them as {{name}}. Names that start with cost_ are the drawback. Change the numbers freely; rule switches on behaviour that is in the code.",
     "mods": "A list of plain stat changes: who gets it, when, which stat, and the name of the number in values (with - in front for less).",
     "mods_who": "all (heroes and You), heroes, enemies, class:N, element:N, type:N, front, back, merged, pure, alone, mono, purist, led, column. Join two with &. class: 0 Warrior, 1 Sentinel, 2 Ranger, 3 Mage, 4 Assassin, 6 Cleric. element: 1 Water, 2 Earth, 3 Fire, 4 Dark, 5 Light, 6 Lightning. type: 1 Nature, 2 Mech.",
     "mods_when": "always, opening (first 2 turns), late (after that), healthy, hurt (below half HP), grow (times the stacks), stacked (at least one stack).",
-    "mods_stat": "atk, mag, arm, mr, crit, res, res:N, hp, speed (attacks per turn), dealt, dealt:N, basic, taken, taken:N, steal, heal, heal:N, healed, shield, react, status:N, regenp, mregen, regen, smana, maxmana.",
+    "mods_stat": "str, crit, block, hp, hurt, hurt:N (points on hits taken), hit:N, hit_basic, reaction_hit, leech, extra_heal, heal_out, mend, status:N, heal, speed, regenp, mregen, maxmana, smana.",
     "guideline": "Benefit and drawback per rarity: Common +15 / -8, Rare +22 / -10, Epic +30 / -15, Legendary +45 / -20."
   },
-  "buff_tiles": "A buff tile lies in the front, middle or back of your half and works the whole fight for the hero that starts on it. The numbers are in values, mods names the stat and the number it uses, and text shows the numbers as {{name}}.",
   "classes": {
-    "Warrior": "Many heroes, a few spells.",
-    "Mage": "Many spells, a few heroes, less HP and 1 energy more. The passives are in the section player_classes."
-  },
-  "planned_not_built": {
-    "note": "These are decided or proposed, but not in the game and not in the content file.",
-    "Mage without heroes": "The Mage will not place heroes, but can use their skill cards on a timer.",
-    "Totems": "Board pieces for the Mage, for example one that takes a hit.",
-    "Merging spells": "Only for the Mage: two spells become one much stronger spell.",
-    "Player skills": "Skills of the Warrior and the Mage themselves.",
-    "Unlocks": "You start with the Warrior, and finishing the game unlocks the Mage. Other cards unlock later. For now nearly everything is unlocked.",
-    "Final boss": "A fixed last boss. Now the last boss is picked at random."
+    "Warrior": "David: one hero in the deck and more from the shop, few cards, items on the heroes.",
+    "Mage": "Gwyn: places no heroes, merges spells, hides behind totems and borrows skills of heroes. Unlocked by winning with David. The passives are in the section player_classes."
   }
 }
