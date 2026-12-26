@@ -158,7 +158,9 @@ func _name_of(reward: Node) -> String:
 func _settle(screen: Control, take: bool) -> void:
 	var reward := _up(screen)
 	if reward is FreeChoice:
-		if take:
+		if take and reward.offer["kind"] == &"relic":
+			(reward.find_child("Relic_*", true, false) as Button).pressed.emit()
+		elif take:
 			var tile := reward.find_child("Tile", true, false) as Button
 			tile.pressed.emit()
 			(reward.find_child("OfferPopup", true, false).find_child("Take", true, false) as Button).pressed.emit()

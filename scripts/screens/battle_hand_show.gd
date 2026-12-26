@@ -156,7 +156,7 @@ func _update_hint() -> void:
 		elif hovered != null and hovered.unit != null:
 			screen._hint.text = "This skill goes off after End turn."
 		elif screen._slots._slot_changeable():
-			screen._hint.text = "Click or drag a card to play it. Right click: read it large."
+			screen._hint.text = "Click a card to pick it up, or drag it to play. Right click: read it large."
 		else:
 			screen._hint.text = "Drag a card onto the field, then End turn."
 		if screen.sim.planning and screen.sim.turn == 1 and hovered == null and RunState.places_heroes() and not BenchPlaces.benched().is_empty():
