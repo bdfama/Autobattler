@@ -3,6 +3,9 @@ extends RefCounted
 ## The pick queue: heroes, skills, spells, recruits and the start relic.
 ## `run` is always RunState, which forwards its public functions here. No state of its own.
 
+## A run starts with a modest relic; the strong ones come from shops and bosses.
+const START_RELIC_RARITIES: Array[CardData.Rarity] = [CardData.Rarity.COMMON, CardData.Rarity.UNCOMMON]
+
 
 ## `why` tells the screens where the pick comes from: &"start", &"boss" (spells, with "world"), &"fallen" (the pick also
 ## gets "fallen": the name of who died). Old saves: &"campfire", none, &"places", &"elite", a &"boss" hero.
@@ -104,24 +107,60 @@ static func _fill_relic_pick(run: Node, pick: Dictionary) -> bool:
 	if not options.is_empty():
 		pick["options"] = options
 		return true
-	var all: Array[RelicData] = []
-	for relic in CardDB.all_relics():
-		if relic.start_choice and not run.relics.has(relic) and (run.places_heroes() or not relic.needs_heroes):
-			all.append(relic)
-	# One with an element and one without, the third any.
-	for with_element: bool in [true, false]:
-		_pick_start_relic(run, options, all.filter(func(r: RelicData) -> bool:
-				return (r.element != CardData.Element.NEUTRAL) == with_element))
-	while options.size() < run.PICK_OPTIONS and options.size() < all.size():
-		_pick_start_relic(run, options, all.filter(func(r: RelicData) -> bool: return not options.has(r)))
+	options = _draw_start_relics(run, [], [])
 	if options.is_empty():
 		return false
+	_show_start_relics(run, pick, options)
+	return true
+
+
+## Common and Uncommon relics of the normal pool, never those in `current`. One with an element and
+## one without, the third any; those in `shown` (ids offered in this pick before) only if too few are left.
+static func _draw_start_relics(run: Node, shown: Array, current: Array) -> Array[RelicData]:
+	var all: Array = run._relic_pool().filter(func(r: RelicData) -> bool:
+			return START_RELIC_RARITIES.has(r.rarity) and not current.has(r))
+	var unseen := all.filter(func(r: RelicData) -> bool: return not shown.has(r.id))
+	var options: Array[RelicData] = []
+	for with_element: bool in [true, false]:
+		_pick_start_relic(run, options, unseen.filter(func(r: RelicData) -> bool:
+				return (r.element != CardData.Element.NEUTRAL) == with_element))
+	for source: Array in [unseen, all]:
+		while options.size() < run.PICK_OPTIONS:
+			var left := source.filter(func(r: RelicData) -> bool: return not options.has(r))
+			if left.is_empty():
+				break
+			_pick_start_relic(run, options, left)
+	return options
+
+
+static func _show_start_relics(run: Node, pick: Dictionary, options: Array[RelicData]) -> void:
 	RunOffers.shuffle(run, options)
 	_set_start_relics(run, pick, options)
 	if run.tracks_bosses():
 		var ids: Array[StringName] = []
 		ids.assign(options.map(func(r: RelicData) -> StringName: return r.id))
 		SaveManager.note_start_relics(ids)
+
+
+## Free rerolls left for the waiting start relic pick; 0 without one.
+static func start_relic_rerolls_left(run: Node) -> int:
+	var pick: Dictionary = run.next_pick()
+	if pick.get("kind") != &"relic":
+		return 0
+	return maxi(run.rules.start_relic_rerolls - int(pick.get("rerolls", 0)), 0)
+
+
+## Three other relics for the waiting start relic pick. False without a reroll or another relic.
+static func reroll_start_relics(run: Node) -> bool:
+	if start_relic_rerolls_left(run) <= 0:
+		return false
+	var pick: Dictionary = run.pending_picks[0]
+	var options := _draw_start_relics(run, pick.get("shown", []), pick["options"])
+	if options.is_empty():
+		return false
+	pick["rerolls"] = int(pick.get("rerolls", 0)) + 1
+	_show_start_relics(run, pick, options)
+	run.changed.emit()
 	return true
 
 
@@ -140,6 +179,9 @@ static func _set_start_relics(run: Node, pick: Dictionary, options: Array[RelicD
 		cards[relic.id] = _roll_start_cards(run, relic)
 	pick["options"] = options
 	pick["cards"] = cards
+	var shown: Array = pick.get("shown", [])
+	shown.append_array(options.map(func(r: RelicData) -> StringName: return r.id))
+	pick["shown"] = shown
 
 
 ## For balance runs and tests: these relics are the options of the waiting start relic pick.

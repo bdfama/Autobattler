@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="effect_script"]
+[ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="unit_script"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="damage_script"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="status_script"]
+[ext_resource type="Texture2D" path="res://art/units/frost_mage/south.png" id="art_tex"]
+
+[sub_resource type="Resource" id="frost_mage_hit_two"]
+script = ExtResource("damage_script")
+amount = 14.0
+per_level = 0.0
+target = 1
+target_count = 2
+
+[sub_resource type="Resource" id="frost_mage_weak_weakest"]
+script = ExtResource("status_script")
+status = 4
+per_level = 0
+target = 6
+turns = 1.0
+
+[resource]
+script = ExtResource("unit_script")
+id = &"frost_mage"
+display_name = "Frost Mage"
+element = 1
+art = ExtResource("art_tex")
+unit_class = 3
+preferred_zone = 2
+max_hp = 58
+attack = 8
+attack_interval = 1.4
+attack_range = 4
+ability_name = "Frost Lance"
+ability_mana = 90
+ability_effects = Array[ExtResource("effect_script")]([SubResource("frost_mage_hit_two"), SubResource("frost_mage_weak_weakest")])

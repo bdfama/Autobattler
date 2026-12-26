@@ -90,7 +90,7 @@ static func can_fuse_skills(run: Node, a: CardInstance, b: CardInstance) -> bool
 	for skill: CardInstance in [a, b]:
 		if skill.data.kind != CardData.Kind.SKILL or skill.part != null or not run.deck.has(skill) or run.holder_of(skill) != null:
 			return false
-	return not (ItemRules.is_legendary(a) and ItemRules.is_legendary(b)) # One hero holds one Legendary.
+	return true
 
 
 ## `a` does the work of both skills in one slot; `b` leaves the run.

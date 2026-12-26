@@ -698,6 +698,16 @@ func offer_start_relics(options: Array[RelicData]) -> bool:
 	return RunPicks.offer_start_relics(self, options)
 
 
+## Free rerolls left for the waiting start relic pick; 0 without one.
+func start_relic_rerolls_left() -> int:
+	return RunPicks.start_relic_rerolls_left(self)
+
+
+## Three other relics for the waiting start relic pick. False without a reroll or another relic.
+func reroll_start_relics() -> bool:
+	return RunPicks.reroll_start_relics(self)
+
+
 ## The cards that come with `relic` in the waiting start relic pick; none without an element.
 func start_relic_cards(relic: RelicData) -> Array[CardData]:
 	return RunPicks.start_relic_cards(self, relic)
@@ -822,8 +832,8 @@ func bench_hero(card: CardInstance) -> bool:
 
 
 ## Why this hero (or You) can't wear this item at all, "" if it can. `slot`: the one it would go in.
-func gear_refusal(gear: CardInstance, hero: CardInstance, slot: int = -1) -> String:
-	return RunBoard.gear_refusal(self, gear, hero, slot)
+func gear_refusal(gear: CardInstance, hero: CardInstance) -> String:
+	return RunBoard.gear_refusal(self, gear, hero)
 
 
 ## Equips an item or skill for free on a hero or on `you`, from the bag or another holder.

@@ -1,5 +1,5 @@
 extends RefCounted
-## Items exist once per run and a hero holds one Legendary (ItemRules).
+## Items exist once per run and a hero may wear several Legendaries (ItemRules).
 ## Part of tests/run_tests.gd.
 
 const NEW_ITEMS: Array[StringName] = [&"trinity", &"thornheart", &"mirror_bulwark", &"longwatch_rail"]
@@ -22,7 +22,7 @@ func run() -> void:
 	save.saved_decks.clear()
 	_test_once()
 	_test_offers()
-	_test_one_legendary()
+	_test_several_legendaries()
 	save.saved_decks = decks
 	state.end_run(false)
 
@@ -82,29 +82,12 @@ func _test_offers() -> void:
 	t.check(state.shop_offers()["gear"].is_empty(), "items: nothing left to sell when you own them all")
 
 
-func _test_one_legendary() -> void:
+func _test_several_legendaries() -> void:
 	_start()
-	var heroes: Array = db.reward_pool().filter(func(c: CardData) -> bool: return c.kind == CardData.Kind.HERO)
-	for card: CardData in heroes:
-		if state.heroes().size() >= 2:
-			break
-		state.acquire(card)
-	var a: CardInstance = state.heroes()[0]
-	var b: CardInstance = state.heroes()[1]
-	a.level = 3
-	b.level = 3
-	var one := _take(&"trinity")
-	var two := _take(&"storm_coil")
-	var plain := _take(&"iron_body")
-	t.check(state.equip(one, a), "legendary: the first one goes on")
-	t.check(state.gear_refusal(two, a).contains("Legendary") and not state.equip(two, a), "legendary: a second one is refused")
-	t.check(state.equip(two, a, 0) and state.holder_of(one) == null, "legendary: it can replace the first")
-	state.equip(plain, a)
-	state.equip(one, b)
-	t.check(state.gear_refusal(plain, b, 0) != "" and not state.equip(plain, b, 0),
-			"legendary: a swap may not give a hero a second one")
-	t.check(state.holder_of(plain) == a and state.holder_of(one) == b, "legendary: the refused swap moves nothing")
-	a.items.append(one)
-	b.items.erase(one)
-	ItemRules.settle(state.heroes())
-	t.check(a.items.has(two) and not a.items.has(one) and state.bag().has(one), "legendary: an old save sends the second to the bag")
+	var hero: CardInstance = state.heroes()[0]
+	hero.level = 3
+	var items: Array = NEW_ITEMS.slice(0, hero.item_slots()).map(_take)
+	t.check(items.size() >= 2, "legendary: room for %d" % items.size())
+	for item: CardInstance in items:
+		t.check(state.gear_refusal(item, hero) == "" and state.equip(item, hero), "legendary: %s goes on too" % item.data.id)
+	t.check(items.all(func(item: CardInstance) -> bool: return hero.items.has(item)), "legendary: one hero wears them all")

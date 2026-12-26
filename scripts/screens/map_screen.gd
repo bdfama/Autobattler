@@ -36,6 +36,7 @@ func _ready() -> void:
 	_update_team()
 	var countdown_y := 56.0
 	_add_countdown(countdown_y)
+	_add_unlocks()
 	_base_children = get_child_count()
 	RunState.changed.connect(_update_team)
 	if PickScreen.open_pick(self) == null: # On top: nothing else until the picks are made.
@@ -150,7 +151,8 @@ func _add_header() -> void:
 func _add_countdown(y: float) -> void:
 	var row := HBoxContainer.new()
 	row.name = "HeroCountdown"
-	row.visible = RunState.places_to_hero_pick() > 0
+	var eternal := RunState.is_eternal()
+	row.visible = eternal or RunState.places_to_hero_pick() > 0
 	row.alignment = BoxContainer.ALIGNMENT_END
 	row.position = Vector2(944, y)
 	row.size = Vector2(320, 30)
@@ -158,12 +160,37 @@ func _add_countdown(y: float) -> void:
 	add_child(row)
 	var plate := PanelContainer.new()
 	plate.add_theme_stylebox_override("panel", PixelFrame.create(UiKit.INSET, UiKit.TRIM, 2))
-	plate.tooltip_text = ChoiceKit.sentence({"id": &"slot" if RunState.places_heroes() else &"spells"})
 	row.add_child(plate)
-	var what := ChoiceKit.slot_words() if RunState.places_heroes() else "Extra spell + merge room"
-	var line := UiKit.stat("hero" if RunState.places_heroes() else "skill", what + " after the boss", 15, UiKit.GOLD)
+	var line: Control
+	if eternal:
+		plate.tooltip_text = "In Eternal a win only pays gold. The shop opens after the boss."
+		line = UiKit.stat("coin", "Shop after the boss", 15, UiKit.GOLD)
+	else:
+		plate.tooltip_text = ChoiceKit.sentence({"id": &"slot" if RunState.places_heroes() else &"spells"})
+		var what := ChoiceKit.slot_words() if RunState.places_heroes() else "Extra spell + merge room"
+		line = UiKit.stat("hero" if RunState.places_heroes() else "skill", what + " after the boss", 15, UiKit.GOLD)
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	plate.add_child(line)
+
+
+## Eternal has no rewards screen: what a fight unlocked is said here, left of the world's name.
+func _add_unlocks() -> void:
+	if not RunState.is_eternal():
+		return
+	var won := UnlockNews.take_deeds()
+	if won.is_empty():
+		return
+	var line := UnlockNews.line(won)
+	line.add_theme_font_size_override("font_size", 16)
+	line.add_theme_color_override("font_outline_color", Color.BLACK)
+	line.add_theme_constant_override("outline_size", 4)
+	line.custom_minimum_size.x = 316 # Before the wrapping: at width 0 it would grow far down.
+	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	line.mouse_filter = Control.MOUSE_FILTER_PASS
+	line.tooltip_text = ", ".join(won.map(func(c: CardData) -> String: return c.display_name))
+	add_child(line)
+	line.position = Vector2(20, 48)
+	line.size = Vector2(316, 46)
 
 
 func _add_buttons() -> void:

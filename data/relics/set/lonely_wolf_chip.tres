@@ -23,6 +23,5 @@ id = &"lonely_wolf_chip"
 display_name = "Lonely Wolf Chip"
 art = ExtResource("art")
 rarity = 4
-start_choice = true
 needs_heroes = true
 effects = Array[ExtResource("1")]([SubResource("rule")])

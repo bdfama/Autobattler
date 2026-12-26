@@ -19,6 +19,5 @@ id = &"verdant_crown"
 display_name = "Verdant Crown"
 art = ExtResource("art")
 rarity = 4
-start_choice = true
 element = 2
 effects = Array[ExtResource("1")]([SubResource("rule")])

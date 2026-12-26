@@ -32,10 +32,9 @@ const LATE_CONTENT_FLOOR := 2
 ## You never hold more cards than this; extra draws stay in the deck.
 @export var max_hand_size: int = 8
 
-## Hero slots on the board at the start; bosses give more (`boss_slots`), up to `max_slots`.
+## Hero slots on the board at the start; the bosses of the run give more (`boss_slots`).
 @export var start_slots: int = 1
-@export var max_slots: int = 6
-## Hero slots the boss of each world gives; every world of Eternal gives one. The run plan fills it.
+## Hero slots the boss of each world gives; Eternal gives none. The run plan fills it.
 @export var boss_slots: Array[int] = []
 ## Spells to pick after a boss (classes that merge spells).
 @export var boss_spells: int = 1
@@ -86,8 +85,9 @@ const LATE_CONTENT_FLOOR := 2
 ## Shop: heal all heroes and the player for gold, this share of their max HP.
 @export var heal_price: int = 30
 @export var heal_percent: int = 50
-## You start a run with 1 of 3 strong relics (RelicData.start_choice).
+## You start a run with 1 of 3 Common or Uncommon relics, with free rerolls per run.
 @export var start_relic_enabled: bool = true
+@export var start_relic_rerolls: int = 5
 ## Worlds in a run; after the boss of the last one the run is won and goes on as Eternal. The only
 ## setting for the length: use_worlds() fills the per-world numbers from the RunPlan of this length
 ## (RunPlan.FIELDS; their defaults here are neutral, for GameRules.new()).
@@ -95,6 +95,10 @@ const LATE_CONTENT_FLOOR := 2
 @export var act_names: Array[String] = []
 ## Gems for clearing all acts (on top of the per-floor gems).
 @export var victory_gems: int = 25
+## The most of its max HP one card, SKILL or recipe takes of a boss / an Elite, up to the last world of
+## the run (BlowLimit); 1 or more = off. Never shown to the player.
+@export var blow_limit_boss: float = 0.75
+@export var blow_limit_elite: float = 0.9
 
 @export_group("Bans and tricks")
 ## Bans per world (1st entry = world 1; the last one also counts for Eternal).
@@ -401,9 +405,9 @@ func content_world(act: int, floor_in_world: int) -> int:
 ## Hero slots after beating the bosses of this many worlds.
 func slots_after(worlds: int) -> int:
 	var slots := start_slots
-	for i in worlds:
-		slots += boss_slots[i] if i < boss_slots.size() else 1
-	return mini(slots, mini(max_slots, roster_size))
+	for i in mini(worlds, boss_slots.size()):
+		slots += boss_slots[i]
+	return mini(slots, roster_size)
 
 
 func quota_of(world: int, tier: CardData.Rarity) -> int:

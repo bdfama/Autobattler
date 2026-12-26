@@ -40,6 +40,8 @@ var _packs: Array[StringName] = []
 ## &"remove", &"upgrade", &"heal", &"retrain", or &"" if this shop has no service.
 var _service: StringName = &""
 var _message: String = ""
+## Cards unlocked in Eternal, which has no rewards screen to say it.
+var _news: Array[CardData] = []
 var _root: Control
 var _popup: OfferPopup
 func _ready() -> void:
@@ -52,6 +54,8 @@ func _ready() -> void:
 	_offers.erase("packs")
 	_offers.erase("service")
 	_roll_origins()
+	if RunState.is_eternal() and RunState.pending_next_act: # The boss's world is survived.
+		_news.assign(RunState.world_unlocks)
 	_build()
 	LevelUpPicker.open_if_pending(self, _build)
 
@@ -76,6 +80,7 @@ func _build() -> void:
 		_build_section(section[0], section[1], section[2], section[3])
 	_build_boss()
 	_build_curse()
+	_build_news()
 	_build_counter()
 
 
@@ -470,7 +475,8 @@ func _lock_button() -> Button:
 	var locked := RunState.shop_locked
 	var button := UiKit.button("", _toggle_lock, 0)
 	button.name = "Lock"
-	button.tooltip_text = "Free: keep these offers for the shop after your next fight. Sold places fill up again."
+	button.tooltip_text = "Free: keep these offers for the shop after your next %s. Sold places fill up again." \
+		% ("boss" if RunState.is_eternal() else "fight")
 	if locked:
 		var style := StyleBoxFlat.new()
 		style.bg_color = LOCKED_FILL
@@ -920,6 +926,27 @@ func _buy_breaker() -> void:
 # ---------------------------------------------------------------- the Epic's curse
 
 ## Under the header, on a dark plate so it reads on the painted stall.
+## One line under the header: what was unlocked, in Eternal also by buying here.
+func _build_news() -> void:
+	if not RunState.is_eternal():
+		return
+	for card in UnlockNews.take_deeds():
+		if not _news.has(card):
+			_news.append(card)
+	if _news.is_empty():
+		return
+	var line := UnlockNews.line(_news)
+	line.add_theme_color_override("font_outline_color", Color.BLACK)
+	line.add_theme_constant_override("outline_size", 5)
+	line.position = Vector2(20, 104)
+	line.size = Vector2(670, 30)
+	line.clip_text = true
+	line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	line.mouse_filter = Control.MOUSE_FILTER_PASS
+	line.tooltip_text = ", ".join(_news.map(func(c: CardData) -> String: return c.display_name))
+	_root.add_child(line)
+
+
 func _build_curse() -> void:
 	if RunState.last_curse_text == "" or RunState.current_node < 0 or not RunState.map[RunState.current_node].is_battle():
 		return
