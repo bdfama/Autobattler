@@ -1082,7 +1082,7 @@ func _put_everything_down() -> void:
 # ---------------------------------------------------------------- fight
 
 func _start_fight() -> void:
-	if not preparing():
+	if not preparing() or _prep._start_refused():
 		return
 	_put_everything_down()
 	_prep._deselect()

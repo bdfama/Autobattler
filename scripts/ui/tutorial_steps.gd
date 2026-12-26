@@ -5,12 +5,16 @@ extends RefCounted
 ## Control, Rect2 (global) or [Control, Rect2] (a part of that control). Optional: do (no Next button), stuck(screen) (a "do" step that can't
 ## be done gets Next), until(screen) (ends it), left (ends when this screen opens), stop (ends the
 ## tutorial), avoid(screen) (more the box should keep clear of), options(screen) (what the player
-## chooses between: the box never lies over it, if needed as a low bar along an edge).
+## chooses between: the box never lies over it, if needed as a low bar along an edge), small (a
+## narrow box), repeat (never marked seen: it shows each time it fits; until(screen) is when it is
+## done).
 ## Texts explain how things work and never what to build; numbers come from the game.
 
 const SKILL_COUNT := 2
 ## Above an enemy token, where its plan stands.
 const PLAN_ROOM := 44.0
+## The bar with the buttons at the top.
+const HEADER := Rect2(0, 0, 1280, 50)
 
 
 static func all() -> Array[Dictionary]:
@@ -145,17 +149,17 @@ static func _prepare() -> Array[Dictionary]:
 					% [places, "hero fits" if places == 1 else "heroes fit"],
 			"when": func(s: Node) -> bool: return s.preparing() and _later_fight() and not BenchPlaces.benched().is_empty(),
 			"target": func(s: Node) -> Array: return [s.get("_bench_places")]},
-		{"id": &"p_merge", "on": ["battle"], "title": "Merging",
-			"text": func(_s: Node) -> String: return "Nature and Mech can merge: drag one onto the other. One stronger hero with skills of both frees a place. Two heroes stay two bodies and keep their elements; the merged one is Neutral.",
-			"when": func(s: Node) -> bool: return s.preparing() and not _merge_pair().is_empty(),
-			"until": func(_s: Node) -> bool: return RunState.heroes().any(func(h: CardInstance) -> bool: return h.part != null),
+		{"id": &"p_merge", "on": ["battle"], "title": "Merging", "do": true,
+			"text": func(s: Node) -> String: return _merge_words(s),
+			"when": func(s: Node) -> bool: return s.preparing() and RunState.tutorial.must_merge(RunState),
+			"until": func(_s: Node) -> bool: return not RunState.tutorial.must_merge(RunState),
 			"target": func(s: Node) -> Array:
-				var cards := _row_cards(s, [_merge_pair()[1]] as Array[CardInstance])
-				return cards if not cards.is_empty() else [s.get("_bench_places")],
+				var popup := _find_class(s, "MergePopup")
+				return _named(popup, ["Confirm"]) if popup != null else _merge_spots(s),
 			"options": func(s: Node) -> Array:
-				var cell := RunState.hero_cell(_merge_pair()[0])
-				return _row_cards(s, [_merge_pair()[0], _merge_pair()[1]] as Array[CardInstance]) \
-					+ [Rect2(BoardView.cell_center(cell) - Vector2(36, 76), Vector2(72, 92))]},
+				var popup := _find_class(s, "MergePopup")
+				return _merge_popup_parts(popup) if popup != null \
+					else _merge_spots(s) + [s.get("_hint")]}, # Where a refused start says why.
 		{"id": &"b_start", "on": ["battle"], "title": "Start the fight", "do": true,
 			"text": func(_s: Node) -> String: return "When you are ready, press Start battle.",
 			"when": func(s: Node) -> bool: return s.preparing() and RunState.current_node == 0 and RunState.act == 1,
@@ -170,7 +174,7 @@ static func _prepare() -> Array[Dictionary]:
 static func _fight() -> Array[Dictionary]:
 	return [
 		{"id": &"f_cards", "on": ["battle"], "title": "Cards", "do": true,
-			"text": func(s: Node) -> String: return "Cards cost energy; you get %d each turn and unused energy is lost. Cards you don't play stay in your hand. Click a card, or drag it onto the field." \
+			"text": func(s: Node) -> String: return "Cards cost energy; you get %d each turn and unused energy is lost. Unplayed cards stay in your hand. Click a card to pick it up, then click the field, or drag it there. Right click puts it back." \
 				% s.deck.energy_per_hand,
 			"when": func(s: Node) -> bool: return _planning(s) and s.sim.cards_played == 0 and not s.hand.is_empty(),
 			"until": func(s: Node) -> bool: return s.sim != null and s.sim.cards_played > 0,
@@ -181,36 +185,59 @@ static func _fight() -> Array[Dictionary]:
 			"text": func(_s: Node) -> String: return "Icons over the enemies show what they will do this turn. An enemy tagged %s goes for you. At 0 HP your run is over. Click an enemy to read it." % PlayerClassData.you_name(),
 			"when": func(s: Node) -> bool: return _planning(s),
 			"target": func(s: Node) -> Array: return _enemies(s)},
-		{"id": &"f_skills", "on": ["battle"], "title": "Your own skills",
-			"text": func(_s: Node) -> String: return "Your two skills, keys Q and W. They cost no energy. Your signature takes turns to get ready again; your ultimate's meter fills as you fight.",
-			"when": func(s: Node) -> bool: return _planning(s) and s.sim.player_skills.size() >= SKILL_COUNT,
-			"target": func(s: Node) -> Array:
-				return s.get("_player_tiles").get_children().filter(func(c: Node) -> bool: return c is Button)},
+		{"id": &"f_recipe", "on": ["battle"], "title": "Recipes", "do": true,
+			"text": func(s: Node) -> String: return "Drag %s into this slot. It is free, one card per turn, and stays until you brew, even after the fight. %d cards make a Detonate; elements and order decide the recipe." \
+				% [_recipe_card(s).data.display_name if _recipe_card(s) != null else "a card", RecipeRules.SIZE],
+			"when": func(s: Node) -> bool: return _recipe_card(s) != null and s.sim.recipes.slot.is_empty(),
+			"until": func(s: Node) -> bool: return s.sim != null and not s.sim.recipes.slot.is_empty(),
+			"target": func(s: Node) -> Array: return _recipe_spots(s),
+			"avoid": func(s: Node) -> Array: return [_field(), HEADER] + _cards_of(s)},
 		{"id": &"f_end", "on": ["battle"], "title": "End turn", "do": true,
 			"text": func(_s: Node) -> String: return "Press End turn, or Space. Then everyone fights by itself for one turn, and you plan again.",
 			"when": func(s: Node) -> bool: return _planning(s) and s.sim.turn == 1,
 			"until": func(s: Node) -> bool: return s.sim != null and s.sim.turn >= 2,
 			"target": func(s: Node) -> Array: return [s.get("_turn").button],
 			"avoid": func(_s: Node) -> Array: return [_field()]},
+		{"id": &"f_skills", "on": ["battle"], "title": "Your own skills",
+			"text": func(_s: Node) -> String: return "Your two skills, keys Q and W. They cost no energy. Your signature takes turns to get ready again; your ultimate's meter fills as you fight.",
+			"when": func(s: Node) -> bool: return _planning(s) and s.sim.turn >= 2 and s.sim.player_skills.size() >= SKILL_COUNT,
+			"target": func(s: Node) -> Array:
+				return s.get("_player_tiles").get_children().filter(func(c: Node) -> bool: return c is Button)},
 		{"id": &"f_mult", "on": ["battle"], "title": "Mult",
 			"text": func(_s: Node) -> String: return "Mult multiplies all your side's damage. A Chain card with the last card's element, or its opposite, raises it; another element breaks it. A Bridge never breaks and lets any element follow. A Detonate uses the Mult, then resets it.",
 			"when": func(s: Node) -> bool: return _planning(s) and s.sim.turn >= 2,
 			"target": func(s: Node) -> Array: return [s.get("_mult_view")]},
-		{"id": &"f_recipe", "on": ["battle"], "title": "Recipes",
-			"text": func(_s: Node) -> String: return "Drag one card per turn into this slot; that costs no energy. It stays until you brew, also after the fight. With %d in it, Brew makes one big Detonate. Elements and order decide the recipe: your book keeps what you find." \
-				% RecipeRules.SIZE,
-			"when": func(s: Node) -> bool: return _planning(s) and s.sim.turn >= 2 and s.sim.recipes.can_slot(),
-			"target": func(s: Node) -> Array: return [s.get("_slot")]},
 		{"id": &"f_defence", "on": ["battle"], "title": "Block and Shield",
 			"text": func(_s: Node) -> String: return "Block: %s\nShield: %s" % [Terms.text_of("Block"), Terms.text_of("Shield")],
 			"when": func(s: Node) -> bool: return _planning(s),
 			"target": func(s: Node) -> Array: return [s.get("_you_bar")]},
+		{"id": &"f_brew", "on": ["battle"], "title": "Brew", "do": true,
+			"text": func(_s: Node) -> String: return "The slot is full. Press Brew: this %s is what you saved it for." \
+				% ("boss" if _node_type() == MapNode.Type.BOSS else "Epic"),
+			"when": func(s: Node) -> bool: return _slot_full(s) and _brew_time(s),
+			"until": func(s: Node) -> bool: return s.sim != null and s.sim.recipes != null and s.get("_slot") != null \
+				and s.sim.recipes.can_change() and not s.sim.recipes.is_full(),
+			"stuck": func(s: Node) -> bool: return _named(s.get("_slot"), ["Brew"]).is_empty(),
+			"target": func(s: Node) -> Array: return [s.get("_slot")]},
+		{"id": &"f_full", "on": ["battle"], "title": "A full slot",
+			"text": func(_s: Node) -> String: return "The slot is full and stays full. It can wait for %s." \
+				% ("round 2" if _node_type() == MapNode.Type.ELITE else "the Epic"),
+			"when": func(s: Node) -> bool: return _slot_full(s) and not _brew_time(s) \
+				and RunState.tutorial.fixes(RunState),
+			"target": func(s: Node) -> Array: return [s.get("_slot")]},
 		{"id": &"f_wisphalo", "on": ["battle"], "title": "WISPHALO",
 			"text": func(_s: Node) -> String: return "WISPHALO ends long fights: from turn %d of a round everyone, you too, loses a bigger share of HP at the end of each turn. Bosses lose half." \
 				% RunState.rules.world_end_turn,
 			"when": func(s: Node) -> bool: return _planning(s) \
 				and (s.get("_turn").find_child("Whose", true, false) as Label).text.begins_with("WISPHALO"),
 			"target": func(s: Node) -> Array: return [s.get("_turn")]},
+		{"id": &"f_slot", "on": ["battle"], "title": "Recipe slot", "do": true, "small": true, "repeat": true,
+			"text": func(s: Node) -> String: return "" if _recipe_card(s) == null \
+				else "Put %s in the slot." % _recipe_card(s).data.display_name,
+			"when": func(s: Node) -> bool: return _recipe_card(s) != null and RunState.tutorial.has_seen(&"f_recipe"),
+			"until": func(s: Node) -> bool: return s.sim != null and (s.sim.recipes.slot_wait() or s.sim.recipes.is_full()),
+			"target": func(s: Node) -> Array: return _recipe_spots(s),
+			"avoid": func(s: Node) -> Array: return [_field(), HEADER] + _cards_of(s)},
 	]
 
 
@@ -272,9 +299,9 @@ static func _shop() -> Array[Dictionary]:
 			"text": func(_s: Node) -> String:
 				var text := "Gold buys what is on the shelves. %s, after a won fight." % UiKit.interest_rule()
 				if RunState.tutorial.gift > 0:
-					text += " You were short today, so you got %d gold as a gift." % RunState.tutorial.gift
+					text += " You were short, so you got %d gold: enough for what you must buy." % RunState.tutorial.gift
 				return text,
-			"when": func(_s: Node) -> bool: return true,
+			"when": func(_s: Node) -> bool: return _first_shop(),
 			"target": func(s: Node) -> Array: return _named(s, ["Gold", "Interest"])},
 		{"id": &"s_hero", "on": ["shop"], "title": "A new hero", "do": true,
 			"text": func(s: Node) -> String:
@@ -282,7 +309,7 @@ static func _shop() -> Array[Dictionary]:
 				if _popup_of(s, hero.display_name) != null:
 					return "Press Buy."
 				return "Buy %s: click it, then Buy. It costs %d gold." % [hero.display_name, hero.get_shop_price()],
-			"when": func(s: Node) -> bool: return not _owns_shop_hero() and _hero_slot(s) != null,
+			"when": func(s: Node) -> bool: return _first_shop() and not _owns_shop_hero() and _hero_slot(s) != null,
 			"until": func(_s: Node) -> bool: return _owns_shop_hero(),
 			"stuck": func(_s: Node) -> bool:
 				var hero := CardDB.get_card(TutorialRun.SHOP_HERO)
@@ -295,29 +322,50 @@ static func _shop() -> Array[Dictionary]:
 				return [] if popup == null else popup.get("_panels")},
 		{"id": &"s_keep", "on": ["shop"], "title": "Keeping what you find",
 			"text": func(_s: Node) -> String: return "A locked card or hero you find or buy is yours for good once you survive that world. A lost run unlocks nothing.",
-			"when": func(_s: Node) -> bool: return true,
+			"when": func(_s: Node) -> bool: return _first_shop(),
 			"target": func(s: Node) -> Array: return _named(s, ["Section_heroes", "Section_cards"])},
 		{"id": &"s_choose", "on": ["shop"], "title": "Choosing what to buy",
 			"text": func(_s: Node) -> String: return "You can't buy everything. A hero fights every turn (field places: %d, others go to the bench), a card needs energy, a relic always works, and gold you keep earns interest." \
 				% RunState.board_limit(),
-			"when": func(_s: Node) -> bool: return true,
+			"when": func(_s: Node) -> bool: return _first_shop(),
 			"target": func(s: Node) -> Array: return _named(s, ["Gold"]),
 			"options": func(s: Node) -> Array:
 				return _by_prefix(s, "Offer_") + _by_prefix(s, "Pack_") \
 					+ _named(s, ["Service", "Reroll", "Lock", "Leave", "BanBreaker", "SwapBoss"])},
 		{"id": &"s_relic", "on": ["shop"], "title": "Relics",
 			"text": func(_s: Node) -> String: return "Relics work for the whole run. This one has no element, so it is not tied to one.",
-			"when": func(s: Node) -> bool: return _relic_slot(s) != null,
+			"when": func(s: Node) -> bool: return _first_shop() and _relic_slot(s) != null,
 			"target": func(s: Node) -> Array: return [_relic_slot(s)]},
 		{"id": &"s_extra", "on": ["shop"], "title": "Packs, reroll, lock",
 			"text": func(_s: Node) -> String: return "A pack lets you pick one of several cards. Reroll brings new offers for gold. Lock keeps these offers for your next shop.",
-			"when": func(_s: Node) -> bool: return true,
+			"when": func(_s: Node) -> bool: return _first_shop(),
 			"target": func(s: Node) -> Array: return _named(s, ["Section_pack", "Reroll", "Lock"])},
 		{"id": &"s_spare", "on": ["shop"], "title": "Spares",
 			"text": func(_s: Node) -> String: return "A hero or card you already own, taken again, becomes a spare when you survive the world. Under Unlock cards, trade %d spares for 1 new one, up to the highest rarity among them." \
 				% CardFinds.TRADE_SIZE,
-			"when": func(_s: Node) -> bool: return true,
+			"when": func(_s: Node) -> bool: return _first_shop(),
 			"target": func(s: Node) -> Array: return _named(s, ["Section_cards"])},
+		{"id": &"s2_hero", "on": ["shop"], "title": "Level up", "do": true, "small": true,
+			"text": func(s: Node) -> String:
+				var card := _required_card()
+				if card == null:
+					return ""
+				return "Press Buy." if _popup_of(s, card.display_name) != null \
+					else "Buy %s: now level 2." % card.display_name,
+			"when": func(s: Node) -> bool: return _second_shop() and not _required_spot(s, _required_card()).is_empty(),
+			"until": func(_s: Node) -> bool: return _required_card() == null,
+			"target": func(s: Node) -> Array: return _required_spot(s, _required_card()),
+			"avoid": func(s: Node) -> Array: return _popup_panels(s)},
+		{"id": &"s2_relic", "on": ["shop"], "title": "A relic", "do": true, "small": true,
+			"text": func(s: Node) -> String:
+				var relic := _required_relic()
+				if relic == null:
+					return ""
+				return "Press Buy." if _popup_of(s, relic.display_name) != null else "Buy %s." % relic.display_name,
+			"when": func(s: Node) -> bool: return _second_shop() and not _required_spot(s, _required_relic()).is_empty(),
+			"until": func(_s: Node) -> bool: return _required_relic() == null,
+			"target": func(s: Node) -> Array: return _required_spot(s, _required_relic()),
+			"avoid": func(s: Node) -> Array: return _popup_panels(s)},
 	]
 
 
@@ -367,7 +415,7 @@ static func _relic_tiles(screen: Node) -> Array:
 
 ## How to weigh a start relic, with what the deck holds now.
 static func _relic_words(screen: Node) -> String:
-	var text := "A relic works the whole run: read what it asks for and see if your deck does that. %s" % _deck_elements()
+	var text := "A relic works the whole run: read what it asks for and see if your deck does that. %s One click takes it." % _deck_elements()
 	var pick := RunState.next_pick()
 	if pick.get("options", []).any(func(r: RelicData) -> bool: return not RunState.start_relic_cards(r).is_empty()):
 		text += " An element relic brings cards of its element."
@@ -556,3 +604,118 @@ static func _popup_of(screen: Node, title: String) -> Node:
 	var popup := _find_class(screen, "OfferPopup")
 	var label := _child(popup, "Title") as Label
 	return popup if label != null and label.text == title else null
+
+
+static func _node_type() -> int:
+	return -1 if RunState.current_node < 0 else RunState.map[RunState.current_node].type
+
+
+static func _first_shop() -> bool:
+	return RunState.act == 1 and RunState.current_node == 0
+
+
+static func _second_shop() -> bool:
+	return RunState.act == 1 and RunState.current_node == 1
+
+
+## The hero the shop asks for now, or null.
+static func _required_card() -> CardData:
+	for thing in RunState.tutorial.required(RunState):
+		if thing is CardData:
+			return thing
+	return null
+
+
+static func _required_relic() -> RelicData:
+	for thing in RunState.tutorial.required(RunState):
+		if thing is RelicData:
+			return thing
+	return null
+
+
+## Its tile on the shelf, or the Buy button once the close-up is open.
+static func _required_spot(screen: Node, thing: Resource) -> Array:
+	if thing == null:
+		return []
+	var popup := _popup_of(screen, String(thing.get("display_name")))
+	if popup != null:
+		return _named(popup, ["Buy"])
+	var key := "relics" if thing is RelicData else "heroes"
+	var offers: Array = screen.get("_relics") if thing is RelicData else screen.get("_offers").get("heroes", [])
+	for i in offers.size():
+		if offers[i] == thing and not screen.get("_sold").has(key + str(i)):
+			return _named(screen, ["Offer_%s_%d" % [key, i]])
+	return []
+
+
+static func _popup_panels(screen: Node) -> Array:
+	var popup := _find_class(screen, "OfferPopup")
+	return [] if popup == null else popup.get("_panels")
+
+
+## The card for the recipe slot now (TutorialRun), or null.
+static func _recipe_card(screen: Node) -> CardInstance:
+	if not _planning(screen) or screen.get("_slot") == null or not RunState.tutorial.fixes(RunState):
+		return null
+	var hand: Array[CardInstance] = []
+	for card: CardInstance in screen.hand:
+		if not screen.deck.kept.has(card):
+			hand.append(card)
+	return RunState.tutorial.recipe_card(screen.sim, hand)
+
+
+## That card in the hand, and the slot.
+static func _recipe_spots(screen: Node) -> Array:
+	var card := _recipe_card(screen)
+	if card == null:
+		return []
+	var view: Control = screen.get("_hand_view").card_of(card)
+	return [screen.get("_slot")] if view == null else [view, screen.get("_slot")]
+
+
+static func _slot_full(screen: Node) -> bool:
+	return _planning(screen) and screen.get("_slot") != null and screen.sim.recipes.is_full()
+
+
+## The fight the slot was saved for: round 2 of the Epic, or the boss.
+static func _brew_time(screen: Node) -> bool:
+	if not RunState.tutorial.fixes(RunState):
+		return false
+	return _node_type() == MapNode.Type.BOSS or (_node_type() == MapNode.Type.ELITE and screen.sim.round >= 2)
+
+
+## Where the two heroes to merge are: their cell on the field, else their card under it.
+static func _merge_spots(screen: Node) -> Array:
+	var spots := []
+	for hero: CardInstance in RunState.tutorial.merge_pair(RunState):
+		if RunState.is_on_board(hero):
+			var cell := RunState.hero_cell(hero)
+			spots.append(Rect2(BoardView.cell_center(cell) - Vector2(36, 76) * BoardView.CAMERA,
+				Vector2(72, 92) * BoardView.CAMERA))
+		else:
+			var cards := _row_cards(screen, [hero] as Array[CardInstance])
+			if cards.is_empty():
+				var equip: Node = screen.get("_team").equip_screen
+				cards = _named(equip, ["Hero_%d" % hero.uid]) if _equipping(screen) else [screen.get("_bench_places")]
+			spots.append_array(cards)
+	return spots
+
+
+static func _merge_words(screen: Node) -> String:
+	if _find_class(screen, "MergePopup") != null:
+		return "Pick what your new hero keeps, then press Merge. It can't be undone."
+	var pair := RunState.tutorial.merge_pair(RunState)
+	if pair.is_empty():
+		return ""
+	var moved: CardInstance = pair[0]
+	var target: CardInstance = pair[1]
+	if RunState.is_on_board(moved) and not RunState.is_on_board(target):
+		moved = pair[1]
+		target = pair[0]
+	return "Drag %s onto %s. They become one hero with the skills of both, and that frees a place. You can't start before you merge." \
+		% [moved.data.display_name, target.data.display_name]
+
+
+## The panel of the merge popup.
+static func _merge_popup_parts(popup: Node) -> Array:
+	return popup.find_children("*", "PanelContainer", true, false).slice(0, 1)

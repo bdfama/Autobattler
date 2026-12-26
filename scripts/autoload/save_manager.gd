@@ -3,6 +3,7 @@ extends Node
 
 signal gems_changed(gems: int)
 signal locks_changed
+signal achievement_earned(id: StringName)
 
 const SAVE_PATH := "user://save.json"
 ## Decks that come with the game, next to the player's own; never written into the save.
@@ -527,6 +528,7 @@ func earn_achievement(id: StringName) -> bool:
 		return false
 	achievements.append(String(id))
 	save_game()
+	achievement_earned.emit(id)
 	return true
 
 

@@ -30,6 +30,7 @@ func _ready() -> void:
 	add_child(PauseMenu.new())
 	_guide = TutorialGuide.new()
 	add_child(_guide)
+	add_child(AchievementToast.new())
 	_show_screen("main_menu")
 
 
