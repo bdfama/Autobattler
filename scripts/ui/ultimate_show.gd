@@ -763,4 +763,4 @@ static func _middle(points: Array) -> Vector2:
 	var sum := Vector2.ZERO
 	for at: Vector2 in points:
 		sum += at
-	return sum / maxi(points.size(), 1) if not points.is_empty() else Vector2(730, 300)
+	return sum / maxi(points.size(), 1) if not points.is_empty() else BoardView.zoomed(Vector2(730, 300))

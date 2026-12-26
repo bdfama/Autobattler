@@ -2,7 +2,7 @@
 
 Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it here.
 
-297 effects: 45 final, 252 dummy (about 1824 PixelLab generations).
+309 effects: 45 final, 264 dummy (about 1898 PixelLab generations).
 
 | Group | Final | Dummy | Shows nothing | Ugly | Cost |
 |---|---|---|---|---|---|
@@ -13,14 +13,14 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | Element surges | 0 | 6 | 0 | 6 | 36 |
 | Skills of merged heroes | 0 | 19 | 0 | 10 | 190 |
 | CARDs, SKILLs and ULTIMATEs of heroes | 0 | 85 | 0 | 85 | 586 |
-| Enemy skills | 0 | 20 | 20 | 0 | 121 |
+| Enemy skills | 0 | 31 | 20 | 11 | 187 |
 | Totems | 0 | 11 | 11 | 0 | 33 |
 | Projectiles | 23 | 0 | 0 | 0 | 0 |
 | Final bosses | 9 | 17 | 0 | 0 | 85 |
 | Boss bans | 0 | 7 | 0 | 7 | 42 |
 | Epic tricks | 0 | 7 | 0 | 7 | 42 |
 | Burning, thorny and wet cells | 0 | 7 | 0 | 2 | 40 |
-| Other | 0 | 9 | 0 | 3 | 61 |
+| Other | 0 | 10 | 0 | 3 | 69 |
 
 ## Priority 1: in almost every fight (26, about 234 generations)
 
@@ -53,7 +53,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `spell/dark` | Dark (11 cards) | plain | borrowed | 8 | shadow orb that implodes and bursts; now the vortex of Abyssal Drown |
 | `spell/neutral_strike` | Neutral Strike (1 cards) | plain | code | 6 | white sword slash without an element |
 
-## Priority 2: often (142, about 1094 generations)
+## Priority 2: often (154, about 1168 generations)
 
 | Effect | Name | Now | Made with | Cost | To draw |
 |---|---|---|---|---|---|
@@ -91,6 +91,17 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `totem/storm_totem` | Storm Totem | none | nothing | 3 | small bolts |
 | `totem/thorn_totem` | Thorn Totem | none | nothing | 3 | thorns around it |
 | `totem/tide_totem` | Tide Totem | none | nothing | 3 | water ring |
+| `ability/archmage` | Blizzard (Archmage) | ugly | code | 6 | big blizzard storm over all enemies, ice shards and a slow frost ring |
+| `ability/dusk_stalker` | Throat Cut (Dusk Stalker) | ugly | code | 6 | fast dark slash from the shadows at one enemy, dusk smoke trail |
+| `ability/ember_mage` | Flame Wave (Ember Mage) | ugly | code | 6 | ring of fire rolling outward across the whole enemy line, embers and burn marks |
+| `ability/frost_mage` | Frost Lance (Frost Mage) | ugly | code | 6 | two ice lances flying into random enemies, frost trail that slows them |
+| `ability/goblin_shaman` | Mending Brew (Goblin Shaman) | ugly | code | 6 | green healing brew bubbling in a clay pot, soft leaf glow on a wounded ally |
+| `ability/grave_cleric` | Bone Ward (Grave Cleric) | ugly | code | 6 | pale bone-white ward circle around allies, shield of dark runes |
+| `ability/storm_warden` | Thunder Bulwark (Storm Warden) | ugly | code | 6 | lightning bulwark shield raised over all allies, thunder bolt hitting the enemy |
+| `ability/sun_cleric` | Morning Prayer (Sun Cleric) | ugly | code | 6 | golden light beam from above onto a wounded ally, petals of light |
+| `ability/tide_cleric` | Cleansing Tide (Tide Cleric) | ugly | code | 6 | blue wave washing over allies, bubbles lifting burn and poison, soft healing sparkle |
+| `ability/tide_guard` | Wave Wall (Tide Guard) | ugly | code | 6 | rising wall of water in front of an ally, shield bubble, splash hitting the enemy |
+| `ability/void_mage` | Mind Rend (Void Mage) | ugly | code | 6 | dark purple rend beam tearing into the strongest enemy, crackling shock arcs |
 | `ban/toll` | Toll | ugly | code | 6 | coins that fly from the card to the boss |
 | `fusion/aegis_01` | Bastion Protocol | ugly | code | 10 | walls of light around every hero |
 | `fusion/briarwyn` | Thornline | ugly | code | 10 | thorn arrow through a row |
@@ -174,6 +185,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `fusion/titan_relay` | Titanfall | plain | code | 10 | landing crater with dust |
 | `fusion/voltstrider` | Chain Blink | plain | code | 10 | blink trail of lightning |
 | `other/merge` | Merge animation | plain | code | 14 | energy shell, clash and burst around the two heroes |
+| `other/perfect` | PERFECT | plain | code | 8 | HaloWisp comes into view and says PERFECT! in big pixel letters that fade, a sassy line under it; seven entrances |
 | `other/round_start` | Round 2 | plain | code | 6 | ROUND 2 banner that slams in over the field, the new enemies drop in with a dust burst |
 | `other/world_end` | WISPHALO | plain | code | 8 | HaloWisp flies in, casts, and a gold halo off his head grows over the whole field, stronger each turn; a mending look when it heals |
 | `player_skill/arcane_barrier` | Mirror Moon | plain | code | 8 | silver moon of water that hangs over your side, then flares and throws the skill back at its caster |

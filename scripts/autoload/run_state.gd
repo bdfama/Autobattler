@@ -832,8 +832,8 @@ func bench_hero(card: CardInstance) -> bool:
 
 
 ## Why this hero (or You) can't wear this item at all, "" if it can. `slot`: the one it would go in.
-func gear_refusal(gear: CardInstance, hero: CardInstance, slot: int = -1) -> String:
-	return RunBoard.gear_refusal(self, gear, hero, slot)
+func gear_refusal(gear: CardInstance, hero: CardInstance) -> String:
+	return RunBoard.gear_refusal(self, gear, hero)
 
 
 ## Equips an item or skill for free on a hero or on `you`, from the bag or another holder.

@@ -84,6 +84,7 @@ func _advance(sim: BattleSim) -> void:
 	sim.trick_rules = TrickRules.create(sim, encounter, sim.world)
 	if sim.trick_rules != null:
 		sim.trick_rules._bombs = bombs
+	sim.blows.setup(sim, encounter)
 	sim._emit("round_start", {"round": sim.round, "rounds": sim.rounds(),
 		"units": fresh.map(func(u: BattleUnit) -> String: return u.id)})
 	for unit in fresh:

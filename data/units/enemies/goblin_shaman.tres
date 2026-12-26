@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="effect_script"]
+[ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="unit_script"]
+[ext_resource type="Script" path="res://scripts/data/effects/heal_effect.gd" id="heal_script"]
+[ext_resource type="Script" path="res://scripts/data/effects/cleanse_effect.gd" id="cleanse_script"]
+[ext_resource type="Texture2D" path="res://art/units/goblin_shaman/south.png" id="art_tex"]
+
+[sub_resource type="Resource" id="goblin_shaman_heal_weakest"]
+script = ExtResource("heal_script")
+amount = 14
+per_level = 0.0
+target = 5
+grows = true
+
+[sub_resource type="Resource" id="goblin_shaman_cleanse_weakest"]
+script = ExtResource("cleanse_script")
+count = 1
+per_level = 0
+target = 5
+
+[resource]
+script = ExtResource("unit_script")
+id = &"goblin_shaman"
+display_name = "Goblin Shaman"
+element = 2
+art = ExtResource("art_tex")
+unit_class = 6
+preferred_zone = 2
+max_hp = 58
+attack = 6
+attack_interval = 1.4
+attack_range = 4
+ability_name = "Mending Brew"
+ability_mana = 90
+ability_effects = Array[ExtResource("effect_script")]([SubResource("goblin_shaman_heal_weakest"), SubResource("goblin_shaman_cleanse_weakest")])

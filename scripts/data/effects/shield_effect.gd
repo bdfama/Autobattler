@@ -4,6 +4,8 @@ extends Effect
 
 @export var amount: float = 8
 @export var per_level: float = 4
+## An enemy's Shield grows with its HP (HealRules.growth).
+@export var grows: bool = false
 
 
 func _init() -> void:
@@ -20,8 +22,9 @@ func exact_amount(level: int) -> float:
 
 
 func apply(sim: BattleSim, source: BattleUnit, level: int, focus: BattleUnit = null) -> void:
+	var growth := HealRules.growth(self, source)
 	for t in sim.effect_targets(source, self, focus):
-		ShieldRules.give(sim, t, WorldGrowth.shield(sim, exact_amount(level)))
+		ShieldRules.give(sim, t, roundi(exact_amount(level) * growth) if growth != 1.0 else WorldGrowth.shield(sim, exact_amount(level)))
 
 
 func covers_player() -> bool:

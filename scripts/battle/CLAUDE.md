@@ -26,6 +26,7 @@ Battle changes: run the sim with a fixed seed and compare results; keep `tests/r
 - A new call site of `Effect.apply` sets `_caster` and `_source`, else fight stats are wrong.
 - `_aim` and `_chosen` are saved and restored like `_spell_focus`; reactions, relic effects and perks are not limited by an aim.
 - Mods: deltas only; `speed` is never written to `attack_ticks`. Roll dice only when a chance is > 0.
+- A boss or Elite never dies in one blow (`blow_limit.gd`): a new way to deal damage with several hits opens a blow. Never shown.
 - The Mult applies once, in `deal_damage` / `lose_hp`. New damage hooks get the amounts before the Mult.
 - `DamagePreview` and dry runs (`outlook`, `EnemyPlans`, `preview`) must match the real hit and change nothing.
 - Something new an enemy skill can do to your side must ask `mirrors()` (or `stops_skill()`).

@@ -13,5 +13,8 @@
   `scripts/dev/fx_list_cli.gd`. Effects that no content names (`other/`, `zone/`) are added by hand. A merge conflict in
   `docs/effects.md`: run the CLI again. Pictures of the effects, for before and after: `scripts/dev/fx_film.gd`.
 
+## PERFECT
+`fx/perfect_fx.gd` (dummy, event `perfect`): HaloWisp says PERFECT!, one of seven looks (`perfect_looks.gd`, pixels in `perfect_letters.gd`) with a line from `ui/perfect_lines.gd`, never the same twice in a row. Real time, holds nothing, none in skipped fights; tests `tests/perfect_fx_tests.gd`.
+
 ## Element surges
 `fx/surge_fx.gd` (dummy): banner and one drawing per element on every target of the `surge` event; nothing waits for it. `ElementGlow` turns `sim.surges.closeness()` into the glow of live numbers and the pulse of Burn, Thorns and Block on the field. The threshold is never shown.

@@ -104,6 +104,7 @@ var boss_rules: BossRules
 var boss_skills: BossSkills ## Null without a boss with extra skills.
 ## The first enemy of the encounter: the boss, or the leader of an Epic.
 var leader: BattleUnit
+var blows := BlowLimit.new() ## A boss or Elite never dies in one blow.
 var ban_rules: BanRules = null ## What the boss forbids (use_bans); null without.
 var trick_rules: TrickRules = null ## The trick of an Epic; null without.
 ## The gold of the run that a thief or a toll can take (use_purse).
@@ -310,6 +311,7 @@ func _init(p_rules: GameRules, player_hp: int, player_max_hp: int, heroes: Array
 	boss_rules = BossRules.create(self, encounter, act)
 	boss_skills = BossSkills.create(self, encounter, act)
 	trick_rules = TrickRules.create(self, encounter, act)
+	blows.setup(self, encounter)
 	FightBooking._register_sources(self)
 	if relic_rules != null:
 		relic_rules.setup(self)

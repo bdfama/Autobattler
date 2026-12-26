@@ -111,7 +111,7 @@ static func butterfly_at(index: int, at_time: float, in_front: bool) -> Vector2:
 	var salt := 10 if in_front else 0
 	var home := Vector2(lerpf(60.0, 1220.0, _pick(index, salt + 1)), lerpf(60.0, 660.0, _pick(index, salt + 2)))
 	if in_front:
-		home = FLOWERS[index % FLOWERS.size()].lerp(Vector2(640, 370), 0.35)
+		home = BoardView.zoomed(FLOWERS[index % FLOWERS.size()]).lerp(Vector2(640, 370), 0.35)
 	var pace := lerpf(0.22, 0.42, _pick(index, salt + 3))
 	var phase := _pick(index, salt + 4) * TAU
 	var at := home + Vector2(

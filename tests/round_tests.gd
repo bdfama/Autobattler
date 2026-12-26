@@ -19,6 +19,7 @@ func run() -> void:
 	_test_kill_while_running()
 	_test_carry_over_and_factors()
 	_test_boss_round()
+	_test_blow_limit()
 	_test_wisphalo()
 	_test_trick_ends()
 	_test_loss_and_replay()
@@ -46,7 +47,9 @@ func _epic(trick: String) -> EncounterData:
 
 func _wipe(sim: BattleSim) -> void:
 	for unit in sim.living(BattleSim.Team.ENEMY):
-		sim.lose_hp(unit, 1000000, "Test")
+		for blow in 20: # An Elite or boss survives a single one (BlowLimit).
+			if unit.is_alive():
+				sim.lose_hp(unit, 1000000, "Test")
 
 
 func _card(damage: int) -> CardInstance:
@@ -172,6 +175,18 @@ func _test_boss_round() -> void:
 		sim.commander.hp = sim.commander.max_hp
 		sim.run_turn()
 	t.check(seen == 3, "its first skill counts from the round's start (%d)" % seen)
+
+
+## The boss of round 2 is as safe from one blow as a boss that is there from the start.
+func _test_blow_limit() -> void:
+	var sim := _sim(_enc(MOBS), _enc(BOSS))
+	sim.start()
+	_wipe(sim)
+	sim.take_events()
+	t.check(sim.round == 2 and sim.leader.is_boss, "the boss came")
+	sim.play_spell(_card(100000000))
+	t.check(sim.leader.is_alive() and sim.leader.hp < sim.leader.max_hp, "one card does not kill the boss of round 2")
+	t.check(not sim.finished, "the fight goes on")
 
 
 func _test_wisphalo() -> void:

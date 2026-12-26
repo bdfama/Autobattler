@@ -10,6 +10,7 @@ extends RefCounted
 static func cast_all(sim: BattleSim, unit: BattleUnit, echo: Dictionary = {}, aim: Vector2 = BattleSim.NO_AIM) -> void:
 	if sim.perk_rules != null:
 		sim.perk_rules.on_cast_start(unit)
+	sim.blows.open()
 	var outer_skill := sim.begin_skill()
 	var twin := sim.fusion_rules != null and sim.fusion_rules.twin_active(unit)
 	var cast_index := -1
@@ -92,7 +93,14 @@ static func cast_all(sim: BattleSim, unit: BattleUnit, echo: Dictionary = {}, ai
 	unit.skill_aims.clear()
 	if echo.is_empty():
 		sim.set_bar(unit)
-	sim._check_end(false)
+	# What the skill sets off belongs to its blow (BlowLimit); it keeps its own Mult.
+	if unit.team == BattleSim.Team.PLAYER and sim.blows.is_outermost():
+		var factor := sim._mult_override
+		sim._mult_override = -1.0
+		sim.surges.check()
+		sim._mult_override = factor
+	sim.blows.close()
+	sim._check_end(false) # A next round waits until the cast is done.
 
 
 ## Who the ability and the gear skills of `unit` hit: the clicked enemy, else its own target.

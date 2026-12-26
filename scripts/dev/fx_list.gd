@@ -68,6 +68,7 @@ func expected() -> Dictionary:
 		ids["trick/%s" % trick.id] = trick.display_name
 	ids["other/world_end"] = "WISPHALO" # A rule of every fight, not of any content.
 	ids["other/round_start"] = "Round 2"
+	ids["other/perfect"] = "PERFECT" # One card at the maximum on an Elite or boss.
 	for rule: Dictionary in ElementSurges.RULES.values():
 		ids["surge/%s" % rule["id"]] = rule["name"]
 	var bosses: GDScript = load("res://scripts/ui/fx/boss_fx.gd")
