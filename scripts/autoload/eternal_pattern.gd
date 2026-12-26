@@ -69,6 +69,29 @@ static func add_opening(run: Node, node: MapNode, dice: RandomNumberGenerator) -
 		parts = elites(run, floor_no, 2, dice)
 	if not parts.is_empty():
 		node.opening = EternalSquad.compose(parts, later)
+	draw_passives(run, node)
+
+
+## The random passives of every Elite and the boss of a node, both rounds. From the seed, per enemy, so
+## the Elites keep theirs when another boss comes.
+static func draw_passives(run: Node, node: MapNode) -> void:
+	node.passives = {}
+	for part: String in ["opening", "main"]:
+		var squad: EncounterData = node.opening if part == "opening" else node.encounter
+		var given := {}
+		for i in (squad.enemies.size() if squad != null else 0):
+			var slot: EncounterSlot = squad.enemies[i]
+			var count := 0
+			if slot.elite:
+				count = elite_passives(block(run), node.floor_index)
+			elif i == 0 and squad.kind == EncounterData.Kind.BOSS:
+				count = boss_passives(block(run))
+			if count > 0:
+				var dice := RandomNumberGenerator.new()
+				dice.seed = hash("passives:%d:%d:%d:%s:%d:%s" % [run.seed_value, run.act, node.index, part, i, slot.unit.id])
+				given[i] = UnitPassives.draw(slot.unit, count, dice)
+		if not given.is_empty():
+			node.passives[part] = given
 
 
 ## `count` Elite encounters, all led by different units with different tricks.
@@ -90,7 +113,11 @@ static func with_boss(squad: EncounterData, boss: EncounterData) -> EncounterDat
 ## from the seed. A boss the map showed stays.
 static func convert_old(run: Node, from: int) -> void:
 	for node: MapNode in run.map:
-		if node.index < from or node.encounter == null or not node.encounter.parts.is_empty():
+		if node.index < from or node.encounter == null:
+			continue
+		if not node.encounter.parts.is_empty():
+			if node.passives.is_empty(): # From before Elites had passives.
+				draw_passives(run, node)
 			continue
 		var dice := RandomNumberGenerator.new()
 		dice.seed = hash("eternal:%d:%d:%d" % [run.seed_value, run.act, node.index])

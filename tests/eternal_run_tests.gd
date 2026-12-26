@@ -25,6 +25,7 @@ func run() -> void:
 	var data := _data_shape()
 	_test_pattern()
 	_test_passives()
+	_test_drawn_passives()
 	_test_saves()
 	_test_swap_boss()
 	_test_relics_off()
@@ -133,6 +134,42 @@ func _test_passives() -> void:
 	t.check(EternalPattern.block(state) == 2 and EternalPattern.fight_number(state, 0) == 4, "eternal: fight 4 opens block 2")
 	state.current_node = 1
 	t.check(state.eternal_score() + 1 == 5, "eternal: the fight number is the score plus one")
+
+
+## Every Elite and boss of the map has its drawn passives, nobody else; they survive a save and a boss swap.
+func _test_drawn_passives() -> void:
+	var bad: Array = []
+	for p_seed in range(1, 13):
+		_start(p_seed)
+		for p_block in range(1, 6):
+			for node: MapNode in state.map:
+				for part: String in ["opening", "main"]:
+					var squad: EncounterData = node.opening if part == "opening" else node.encounter
+					var given: Dictionary = node.passives.get(part, {})
+					for i in (squad.enemies.size() if squad != null else 0):
+						var slot: EncounterSlot = squad.enemies[i]
+						var wanted := EternalPattern.elite_passives(p_block, node.floor_index) if slot.elite \
+								else (EternalPattern.boss_passives(p_block) if i == 0 and squad.kind == EncounterData.Kind.BOSS else 0)
+						var ids: Array = given.get(i, [])
+						var unique := {}
+						for id: StringName in ids:
+							unique[id] = true
+							if slot.unit.passives.has(id):
+								bad.append([p_seed, p_block, node.index, "fixed", id])
+						if ids.size() != wanted or unique.size() != wanted:
+							bad.append([p_seed, p_block, node.index, part, i, ids.size(), wanted])
+			state.start_next_act()
+	t.check(bad.is_empty(), "eternal: drawn passives: %s" % [bad.slice(0, 5)])
+	_start(3)
+	var made: Array = state.map.map(func(n: MapNode) -> Dictionary: return n.passives.duplicate(true))
+	saver.checkpoint("map")
+	saver.resume()
+	t.check(state.map.map(func(n: MapNode) -> Dictionary: return n.passives) == made, "eternal: passives survive a save")
+	for node: MapNode in state.map:
+		node.passives = {}
+	saver.checkpoint("map")
+	saver.resume()
+	t.check(state.map.map(func(n: MapNode) -> Dictionary: return n.passives) == made, "eternal: a save without passives gets them")
 
 
 func _test_saves() -> void:
