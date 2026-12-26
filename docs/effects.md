@@ -196,7 +196,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `other/merge` | Merge animation | plain | code | 14 | energy shell, clash and burst around the two heroes |
 | `other/perfect` | PERFECT | plain | code | 8 | HaloWisp comes into view and says PERFECT! in big pixel letters that fade, a sassy line under it; seven entrances |
 | `other/round_start` | Round 2 | plain | code | 6 | ROUND 2 banner that slams in over the field, the new enemies drop in with a dust burst |
-| `other/wisp_cards` | HaloWisp Legendaries | plain | code | 16 | HaloWisp in four looks: drunk with a mug, hyper with coffee and afterimages, saint with cape and staff, bikini model joke on a catwalk throwing hearts |
+| `other/wisp_cards` | HaloWisp Legendaries | plain | code | 16 | HaloWisp in four looks: drunk with a mug, hyper with coffee and afterimages, saint with cape and staff, the fourth puffs into a woman in beachwear (halo and wings kept), blows a heart at the mob and puffs back into his grumpy self |
 | `other/world_end` | WISPHALO | plain | code | 8 | HaloWisp flies in, casts, and a gold halo off his head grows over the whole field, stronger each turn; a mending look when it heals |
 | `player_skill/arcane_barrier` | Mirror Moon | plain | code | 8 | silver moon of water that hangs over your side, then flares and throws the skill back at its caster |
 | `player_skill/eclipse_form` | Eclipse Form | plain | code | 8 | sun and moon side by side to choose from; the chosen one fills the screen |
@@ -301,7 +301,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `other/jump_puff` | Landing of an Assassin | ugly | code | 2 | puff of dust |
 | `other/strip_blessings` | Strip Blessings (Elite Healer) | ugly | code | 6 | pale wave from the healer that pulls the shields and glows off your heroes |
 | `spell/earth_strike` | Earth Strike (1 cards) | ugly | code | 6 | a heavy stone or root slams into one enemy and throws up dust and bits of earth |
-| `spell/light_debuff` | Light Debuff (2 cards) | ugly | code | 6 | blinding flash with stars |
+| `spell/light_debuff` | Light Debuff (3 cards) | ugly | code | 6 | blinding flash with stars |
 | `spell/lightning_strike` | Lightning Strike (3 cards) | ugly | code | 6 | a jagged lightning bolt snaps down on one enemy with a crackle of sparks |
 | `trick/hexer` | Hexer | ugly | code | 6 | purple hex scroll that flies into the draw pile |
 | `trick/taxer` | Taxer | ugly | code | 6 | tax stamp on the first card |

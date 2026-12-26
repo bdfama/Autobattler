@@ -171,3 +171,6 @@ Davy lets several AI models test the balance. They get one spreadsheet and `docs
   merge 51 -> 44%; mean 47 -> 50. Cause of Burn: no protection for David at all (now Block on Fan the Flames, Shield on Scorch Mark). Tried without effect on Water: Tidal Guard
   without Shield (68%) or for 2 energy (69%) against 72%. World 1 boss HP x1.35 to x1.6 only cost weak builds. Elite Healer: HP lost there 8 -> 15%, still won 97%.
   `BUILD=burn` holds its payoff card for one big Detonate; `PAYOFF_LEVEL=4` replays Davy's deck.
+- 2026-12-26, David with 1 Strike instead of 4 (3 more free cards, at most 2 copies), before -> after, good bot: starting deck 43 -> 77% (96 runs),
+  built decks (48 runs each) fire 17 -> 48, duo 46 -> 44, mixed 38 -> 50. The starting deck won 69-81% with three sorts of filler, so it is the
+  weak Strikes that left, not one card. Not tuned: a round follows after the new card set.
