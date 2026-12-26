@@ -84,6 +84,9 @@ static var attack_tempo: float = 1.0
 @export var ability_mana: int = 0
 ## Effects of the ability. Source is this unit; ENEMY hits its current target.
 @export var ability_effects: Array[Effect] = []
+## Enemies only: a second skill. The two are cast in turns, `ability_*` first, for the same mana.
+@export var second_ability_name: String = ""
+@export var second_ability_effects: Array[Effect] = []
 
 
 ## Basic attacks in one turn: the attack interval as a whole number of hits.

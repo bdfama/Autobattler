@@ -76,7 +76,8 @@ func room() -> float:
 
 
 ## A full card (a boss with two bans) gives up room step by step, until it fits: first the
-## picture, then words that move to the tooltip. Bans and the trick always stay.
+## picture, then words that move to the tooltip. Bans and the trick always stay;
+## only the trick of round 1 may end as just its name.
 func _fit() -> void:
 	await get_tree().process_frame # The wrapped texts know their height now.
 	if not is_inside_tree():
@@ -87,7 +88,8 @@ func _fit() -> void:
 		steps.append(_to_tooltip.bind("Hunters"))
 	steps.append_array([_to_tooltip.bind("Enemies"), _to_tooltip.bind("ChestSoFar"),
 			_to_tooltip.bind("BossRule/*/Text"),
-			_shrink_picture.bind(56.0), _shrink_picture.bind(40.0), _shrink_picture.bind(0.0)])
+			_shrink_picture.bind(56.0), _shrink_picture.bind(40.0), _shrink_picture.bind(0.0),
+			_to_tooltip.bind("OpeningTrick/*/Text")])
 	for step in steps:
 		# Not column.size: a Control grows to its minimum size on its own.
 		if column.get_combined_minimum_size().y <= room():
@@ -126,6 +128,9 @@ func _to_tooltip(path: String) -> void:
 				tooltip_text += "\n" + line.text
 		"ChestSoFar":
 			tooltip_text += "\n" + (part as Label).text
+		"OpeningTrick":
+			var trick := node.opening.trick
+			tooltip_text += "\n%s: %s" % [trick.display_name, trick.describe(RunState.act)]
 		"BossRule":
 			var rule := node.encounter.rule
 			tooltip_text += "\n%s: %s" % [rule.display_name, rule.text(RunState.act)]

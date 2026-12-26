@@ -154,6 +154,7 @@ static func pick_encounter(run: Node, type: MapNode.Type, floor_no: int, dice: R
 		if run.act == 1 and not opening:
 			narrow(options, func(e: EncounterData) -> bool: return e.fight <= 1)
 	elif kind == EncounterData.Kind.ELITE:
+		HealerSpots.narrow(run, options, 0 if opening else 1, dice)
 		if other_trick != null:
 			narrow(options, func(e: EncounterData) -> bool: return e.trick != null and e.trick.id != other_trick.id)
 		narrow(options, func(e: EncounterData) -> bool: return e.trick == null or not run.used_tricks.has(e.trick.id))

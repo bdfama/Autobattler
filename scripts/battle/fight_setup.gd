@@ -14,6 +14,7 @@ static func _equip(sim: BattleSim, unit: BattleUnit, card: CardInstance) -> void
 			perk.apply_to_unit(unit)
 	for perk in card.perks:
 		perk.apply_to_unit(unit)
+	unit.own_statuses = unit.statuses.duplicate()
 	_add_skills(sim, unit, card)
 	_add_hero_skills(sim, unit, card)
 
@@ -51,6 +52,7 @@ static func _setup_you(sim: BattleSim, floor_number: int, act: int) -> void:
 			_apply_item(sim, sim.commander, item)
 			for perk in item.perks:
 				perk.apply_to_unit(sim.commander)
+		sim.commander.own_statuses = sim.commander.statuses.duplicate()
 		_add_skills(sim, sim.commander, sim._you)
 	var strength := 0
 	var more_hp := 0
@@ -288,6 +290,9 @@ static func _make_unit(sim: BattleSim, data: UnitData, level: int, team: BattleS
 		unit.max_mana = data.ability_mana
 		unit.ability_name = data.ability_name
 		unit.ability_effects = data.ability_effects.duplicate()
+		if not data.second_ability_effects.is_empty():
+			unit.other_ability_name = data.second_ability_name
+			unit.other_ability_effects = data.second_ability_effects.duplicate()
 	return unit
 
 

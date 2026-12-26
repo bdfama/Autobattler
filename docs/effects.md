@@ -2,7 +2,7 @@
 
 Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it here.
 
-309 effects: 45 final, 264 dummy (about 1898 PixelLab generations).
+316 effects: 45 final, 271 dummy (about 1940 PixelLab generations).
 
 | Group | Final | Dummy | Shows nothing | Ugly | Cost |
 |---|---|---|---|---|---|
@@ -13,14 +13,14 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | Element surges | 0 | 6 | 0 | 6 | 36 |
 | Skills of merged heroes | 0 | 19 | 0 | 10 | 190 |
 | CARDs, SKILLs and ULTIMATEs of heroes | 0 | 85 | 0 | 85 | 586 |
-| Enemy skills | 0 | 31 | 20 | 11 | 187 |
+| Enemy skills | 0 | 37 | 20 | 17 | 223 |
 | Totems | 0 | 11 | 11 | 0 | 33 |
 | Projectiles | 23 | 0 | 0 | 0 | 0 |
 | Final bosses | 9 | 17 | 0 | 0 | 85 |
 | Boss bans | 0 | 7 | 0 | 7 | 42 |
 | Epic tricks | 0 | 7 | 0 | 7 | 42 |
 | Burning, thorny and wet cells | 0 | 7 | 0 | 2 | 40 |
-| Other | 0 | 10 | 0 | 3 | 69 |
+| Other | 0 | 11 | 0 | 4 | 75 |
 
 ## Priority 1: in almost every fight (26, about 234 generations)
 
@@ -53,7 +53,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `spell/dark` | Dark (11 cards) | plain | borrowed | 8 | shadow orb that implodes and bursts; now the vortex of Abyssal Drown |
 | `spell/neutral_strike` | Neutral Strike (1 cards) | plain | code | 6 | white sword slash without an element |
 
-## Priority 2: often (154, about 1168 generations)
+## Priority 2: often (160, about 1204 generations)
 
 | Effect | Name | Now | Made with | Cost | To draw |
 |---|---|---|---|---|---|
@@ -93,6 +93,12 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `totem/tide_totem` | Tide Totem | none | nothing | 3 | water ring |
 | `ability/archmage` | Blizzard (Archmage) | ugly | code | 6 | big blizzard storm over all enemies, ice shards and a slow frost ring |
 | `ability/dusk_stalker` | Throat Cut (Dusk Stalker) | ugly | code | 6 | fast dark slash from the shadows at one enemy, dusk smoke trail |
+| `ability/elite_healer_dark` | Absolution (Elite Healer) | ugly | code | 6 | dark violet healing wave over all allies, shadow wisps lifting every debuff, dark sparkle |
+| `ability/elite_healer_earth` | Absolution (Elite Healer) | ugly | code | 6 | green leafy healing wave over all allies, leaves lifting every debuff, earth sparkle |
+| `ability/elite_healer_fire` | Absolution (Elite Healer) | ugly | code | 6 | warm orange healing wave over all allies, embers lifting every debuff, fire sparkle |
+| `ability/elite_healer_light` | Absolution (Elite Healer) | ugly | code | 6 | bright golden healing wave over all allies, light rays lifting every debuff, halo sparkle |
+| `ability/elite_healer_lightning` | Absolution (Elite Healer) | ugly | code | 6 | crackling yellow healing wave over all allies, sparks lifting every debuff, lightning sparkle |
+| `ability/elite_healer_water` | Absolution (Elite Healer) | ugly | code | 6 | soft blue healing wave over all allies, bubbles lifting every debuff, water sparkle |
 | `ability/ember_mage` | Flame Wave (Ember Mage) | ugly | code | 6 | ring of fire rolling outward across the whole enemy line, embers and burn marks |
 | `ability/frost_mage` | Frost Lance (Frost Mage) | ugly | code | 6 | two ice lances flying into random enemies, frost trail that slows them |
 | `ability/goblin_shaman` | Mending Brew (Goblin Shaman) | ugly | code | 6 | green healing brew bubbling in a clay pot, soft leaf glow on a wounded ally |
@@ -212,7 +218,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `zone/poison` | Poisoned cells | plain | code | 6 | green gas with bubbles over a floor cell |
 | `zone/storm` | Stormy cells | plain | code | 6 | small lightning strikes on a floor cell |
 
-## Priority 3: now and then (84, about 496 generations)
+## Priority 3: now and then (85, about 502 generations)
 
 | Effect | Name | Now | Made with | Cost | To draw |
 |---|---|---|---|---|---|
@@ -289,6 +295,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `move/wildfire` | Wildfire | ugly | code | 6 | short effect: Copy the Burn of one enemy to all enemies around it, and deal some damage to all of them. |
 | `move/wither` | Wither | ugly | code | 6 | short effect: Deal some times the Poison on an enemy as damage. The Poison stays. |
 | `other/jump_puff` | Landing of an Assassin | ugly | code | 2 | puff of dust |
+| `other/strip_blessings` | Strip Blessings (Elite Healer) | ugly | code | 6 | pale wave from the healer that pulls the shields and glows off your heroes |
 | `spell/light_debuff` | Light Debuff (2 cards) | ugly | code | 6 | blinding flash with stars |
 | `trick/hexer` | Hexer | ugly | code | 6 | purple hex scroll that flies into the draw pile |
 | `trick/taxer` | Taxer | ugly | code | 6 | tax stamp on the first card |

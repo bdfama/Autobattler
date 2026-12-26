@@ -16,6 +16,9 @@ func run() -> void:
 	_test_unchanged()
 	_test_texts()
 	_test_cleanse()
+	_test_two_skills()
+	_test_strip()
+	_test_corrupt_unchanged()
 
 
 func _test_grown_heal() -> void:
@@ -99,6 +102,92 @@ func _test_cleanse() -> void:
 	t.check(text == "Remove Burn and Poison from all monsters.", "cleanse text: " + text)
 
 
+func _test_two_skills() -> void:
+	var sim := _sim([_heal(6, Effect.Target.ALL_ALLIES, false)], [_strip()])
+	var caster := _foe(sim, 0)
+	var first := EnemyPlans.ability_text(caster)
+	var second := EnemyPlans.other_ability_text(caster)
+	t.check(first.begins_with("Heal 6") and second == "Remove all buffs, Block and Shield from all your heroes%s." % HealRules.and_you(),
+		"both texts: %s / %s" % [first, second])
+	t.check(EnemyPlans.other_ability_text(_foe(sim, 1)) == "", "no second skill, no text")
+	for expected: Array in [["First", first], ["Second", second], ["First", first]]:
+		caster.mana = caster.max_mana
+		var skill: Dictionary = EnemyPlans.of(sim, caster)["skills"][0]
+		t.check(skill["name"] == expected[0] and skill["text"] == expected[1], "the plan announces %s: %s" % [expected[0], skill["name"]])
+		sim._events.clear()
+		sim.cast_all(caster)
+		var cast := sim._events.filter(func(e: Dictionary) -> bool: return e["type"] == "ability")
+		t.check(cast.size() == 1 and cast[0]["name"] == expected[0], "it casts %s" % expected[0])
+	# A stunned turn casts nothing, so the same skill stays next.
+	var next := caster.ability_name
+	caster.mana = caster.max_mana
+	caster.stun_ticks = sim.turn_ticks() * 2
+	sim.end_turn()
+	while not sim.planning and not sim.finished:
+		sim.step()
+	t.check(caster.ability_name == next, "a skipped cast does not swap: " + caster.ability_name)
+
+
+func _test_strip() -> void:
+	var sim := _sim([_strip()])
+	var caster := _foe(sim, 0)
+	var hero := sim.units[0]
+	var attack := hero.attack
+	hero.own_statuses = {BattleUnit.Status.THORNS: 2}
+	hero.change_status(BattleUnit.Status.THORNS, 2)
+	hero.strength = 1
+	SkillCasting.add_buff(sim, hero, HeroSkill.Buff.THORNS, 3)
+	SkillCasting.add_buff(sim, hero, HeroSkill.Buff.STRENGTH, 4)
+	sim.add_mod(hero, "gear:test", {"strength": 2.0}, 0.0)
+	sim.add_mod(hero, "test:good", {"strength": 5.0}, 0.0)
+	sim.add_mod(hero, "test:bad", {"strength": -1.0}, 0.0)
+	for unit: BattleUnit in [hero, sim.commander]:
+		unit.change_status(BattleUnit.Status.REGEN, 2)
+		unit.change_status(BattleUnit.Status.STRENGTH, 2)
+		unit.change_status(BattleUnit.Status.BURN, 2)
+		unit.block = 2
+		unit.shield = 9
+	sim.commander.change_status(BattleUnit.Status.THORNS, 2)
+	caster.mana = caster.max_mana
+	var plans := EnemyPlans.all(sim)
+	var rows: Array = plans[caster.id]["skills"][0]["targets"]
+	t.check(rows.size() == 2 and rows.all(func(r: Dictionary) -> bool: return not r["stopped"] and r["unblockable"]),
+		"the plan reaches hero and You, Block does not stop it")
+	t.check(EnemyPlans.on_you(plans, sim)["shield"] == 0, "the plan counts your Shield as gone")
+	t.check(hero.block == 2 and sim.commander.shield == 9, "planning changes nothing")
+	sim.cast_all(caster)
+	for unit: BattleUnit in [hero, sim.commander]:
+		t.check(unit.block == 0 and unit.shield == 0 and unit.get_status(BattleUnit.Status.REGEN) == 0
+			and unit.get_status(BattleUnit.Status.STRENGTH) == 0, "%s: buffs are gone" % unit.display_name)
+		t.check(unit.get_status(BattleUnit.Status.BURN) == 2 and unit.get_status(BattleUnit.Status.WEAK) == 0,
+			"%s: debuffs stay, no Weak" % unit.display_name)
+	t.check(hero.get_status(BattleUnit.Status.THORNS) == 2 and sim.commander.get_status(BattleUnit.Status.THORNS) == 0,
+		"only gear Thorns stay: %d" % hero.get_status(BattleUnit.Status.THORNS))
+	# Own Strength 1, gear +2, debuff -1.
+	t.check(hero.strength == 2 and hero.attack == attack and hero.buffs.is_empty(), "gear and hero stats stay: %d" % hero.strength)
+
+
+func _test_corrupt_unchanged() -> void:
+	var effect := CorruptEffect.new()
+	effect.target = Effect.Target.ALL_ENEMIES
+	t.check(effect.describe(0) == "Remove buffs and Block from all enemies, Weak for %s per kind" % GameRules.duration_text(1),
+		"card text as before: " + effect.describe(0))
+	var sim := _sim([effect])
+	var hero := sim.units[0]
+	hero.block = 1
+	sim.commander.block = 1
+	sim.cast_all(_foe(sim, 0))
+	t.check(hero.block == 0 and hero.get_status(BattleUnit.Status.WEAK) == 1 and sim.commander.block == 1, "as before: Weak, You stay out")
+
+
+func _strip() -> CorruptEffect:
+	var strip := CorruptEffect.new()
+	strip.target = Effect.Target.ALL_ENEMIES
+	strip.weak_turns = 0
+	strip.and_you = true
+	return strip
+
+
 func _heal(amount: float, target: Effect.Target, grows: bool) -> HealEffect:
 	var heal := HealEffect.new()
 	heal.amount = amount
@@ -109,7 +198,7 @@ func _heal(amount: float, target: Effect.Target, grows: bool) -> HealEffect:
 
 
 ## A started fight with one hero against a caster with `effects` and two others, with grown HP.
-func _sim(effects: Array) -> BattleSim:
+func _sim(effects: Array, second: Array = []) -> BattleSim:
 	var encounter := EncounterData.new()
 	for i in 3:
 		var data := UnitData.new()
@@ -118,6 +207,9 @@ func _sim(effects: Array) -> BattleSim:
 		if i == 0:
 			data.ability_mana = 90
 			data.ability_effects.assign(effects)
+			data.ability_name = "First"
+			data.second_ability_name = "Second"
+			data.second_ability_effects.assign(second)
 		var slot := EncounterSlot.new()
 		slot.unit = data
 		slot.cell = Vector2i(2 + i, 1)

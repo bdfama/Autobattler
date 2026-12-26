@@ -94,6 +94,11 @@ var skill_factor: float = 1.0
 var skill_aims: Array[BattleUnit] = []
 var ability_name: String = ""
 var ability_effects: Array[Effect] = []
+## A unit with two skills: the one after the next. A cast swaps them, so ability_* is always the next one.
+var other_ability_name: String = ""
+var other_ability_effects: Array[Effect] = []
+## Statuses its own gear and perks give; a strip of buffs (StatusRules.strip) leaves them.
+var own_statuses: Dictionary = {}
 ## Equipped skills and fused combos, cast with the ability:
 ## [{"name": String, "effects": Array[Effect], "level": int, "element": int, "fx": String}]
 var skill_casts: Array[Dictionary] = []
@@ -154,6 +159,18 @@ var was_below_half: bool = false ## "First time below half HP" relics are used u
 var attack_cooldown: float = 0.0
 var move_cooldown: int = 0
 var target: BattleUnit
+
+
+## The other skill is the next one now.
+func swap_abilities() -> void:
+	if other_ability_effects.is_empty():
+		return
+	var name := ability_name
+	var effects := ability_effects
+	ability_name = other_ability_name
+	ability_effects = other_ability_effects
+	other_ability_name = name
+	other_ability_effects = effects
 
 
 func is_totem() -> bool:

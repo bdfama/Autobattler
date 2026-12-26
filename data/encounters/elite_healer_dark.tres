@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/encounter_slot.gd" id="slot_script"]
+[ext_resource type="Script" path="res://scripts/data/encounter_data.gd" id="enc_script"]
+[ext_resource type="Resource" path="res://data/units/enemies/elite_healer_dark.tres" id="unit_elite_healer_dark"]
+[ext_resource type="Resource" path="res://data/units/enemies/skeleton.tres" id="unit_skeleton"]
+[ext_resource type="Resource" path="res://data/units/enemies/dusk_stalker.tres" id="unit_dusk_stalker"]
+[ext_resource type="Resource" path="res://data/tricks/hexer.tres" id="trick_hexer"]
+
+[sub_resource type="Resource" id="elite_healer_dark_slot_1_elite_healer_dark"]
+script = ExtResource("slot_script")
+unit = ExtResource("unit_elite_healer_dark")
+level = 2
+cell = Vector2i(3, 0)
+
+[sub_resource type="Resource" id="elite_healer_dark_slot_2_skeleton"]
+script = ExtResource("slot_script")
+unit = ExtResource("unit_skeleton")
+cell = Vector2i(2, 3)
+
+[sub_resource type="Resource" id="elite_healer_dark_slot_3_dusk_stalker"]
+script = ExtResource("slot_script")
+unit = ExtResource("unit_dusk_stalker")
+cell = Vector2i(4, 3)
+
+[resource]
+script = ExtResource("enc_script")
+id = &"elite_healer_dark"
+display_name = "Elite Healer"
+kind = 1
+champion = true
+trick = ExtResource("trick_hexer")
+enemies = Array[ExtResource("slot_script")]([SubResource("elite_healer_dark_slot_1_elite_healer_dark"), SubResource("elite_healer_dark_slot_2_skeleton"), SubResource("elite_healer_dark_slot_3_dusk_stalker")])
+gold_min = 35
+gold_max = 50

@@ -168,6 +168,8 @@ func _test_screen() -> void:
 	t.check(foes.size() >= 2, "two enemies")
 	var near := _put(foes[0], Vector2i(4, 4))
 	var far := _put(foes[1], Vector2i(2, 3))
+	for i in range(2, foes.size()): # Out of the way.
+		_put(foes[i], Vector2i(i - 2, 0))
 	var body := _put(hero, Vector2i(3, 4)) # Right in front of foes[1].
 	_screen._board.move_child(_screen._tokens[hero.id], -1)
 	var aim = _screen._aim
