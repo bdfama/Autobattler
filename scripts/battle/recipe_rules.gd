@@ -11,7 +11,9 @@ extends RefCounted
 
 const SIZE := 4
 ## Every recipe has one fixed strength, times its own `power`.
-const STRENGTH := 1.25
+const STRENGTH := 2.0
+## Every recipe gives You this share of your max HP back: a big moment for a weak build too.
+const YOU_HEAL := 0.12
 ## Attacks per turn the heroes get while a recipe's haste lasts.
 const HASTE_ATTACKS := 1.0
 const HASTE_KEY := "recipe:haste"
@@ -467,6 +469,7 @@ func _help_your_side(sim: BattleSim, recipe: RecipeData) -> void:
 	sim._source = FightSources.source(&"recipe", recipe.id, recipe.display_name, sim.commander)
 	sim._caster = sim.commander
 	var heroes := sim.living(BattleSim.Team.PLAYER)
+	sim.heal(sim.commander, roundi(sim.commander.max_hp * YOU_HEAL), sim.commander)
 	if recipe.heal > 0.0:
 		for unit: BattleUnit in heroes + ([sim.commander] as Array[BattleUnit]):
 			sim.heal(unit, roundi(unit.max_hp * recipe.heal), sim.commander)
