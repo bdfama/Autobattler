@@ -46,7 +46,6 @@ func _fight(rerolls: int = 0) -> void:
 		offers = state.shop_offers(offers["cards"] + offers["gear"])
 		state.shop_relics()
 	state.pending_picks.clear()
-	state.card_raise = false
 	state.leave_shop()
 
 

@@ -195,7 +195,7 @@ func _eat_recipe(sim: BattleSim, skill: BossSkillData) -> void:
 		return
 	var id := sim.recipes.tear_out()
 	if id == &"":
-		var targets := _drawn(sim, _heroes(sim))
+		var targets := _with_spirits(sim, _drawn(sim, _heroes(sim)))
 		_begin(sim, skill, targets, NONE)
 		for target in targets:
 			_hit(sim, skill, target)
@@ -204,7 +204,8 @@ func _eat_recipe(sim: BattleSim, skill: BossSkillData) -> void:
 
 
 func _magma_breath(sim: BattleSim, skill: BossSkillData) -> void:
-	var targets := _drawn(sim, _nearest_row(sim))
+	var row := _nearest_row(sim)
+	var targets := _drawn(sim, row) + _row_spirits(sim, row)
 	_begin(sim, skill, targets)
 	for target in targets:
 		_hit(sim, skill, target)
@@ -213,7 +214,7 @@ func _magma_breath(sim: BattleSim, skill: BossSkillData) -> void:
 
 
 func _molten_shell(sim: BattleSim, skill: BossSkillData) -> void:
-	var targets := _drawn(sim, _heroes(sim))
+	var targets := _with_spirits(sim, _drawn(sim, _heroes(sim)))
 	_begin(sim, skill, targets)
 	for target in targets:
 		_hit(sim, skill, target)
@@ -248,7 +249,7 @@ func _last_toll(sim: BattleSim, skill: BossSkillData) -> void:
 	if closed <= 0:
 		_begin(sim, skill, [], NONE)
 		return
-	var targets := _drawn(sim, _heroes(sim))
+	var targets := _with_spirits(sim, _drawn(sim, _heroes(sim)))
 	_begin(sim, skill, targets)
 	for target in targets:
 		_hit(sim, skill, target, closed)
@@ -266,6 +267,8 @@ func _kaleidoscope(sim: BattleSim, skill: BossSkillData) -> void:
 
 func _toxic_bloom(sim: BattleSim, skill: BossSkillData) -> void:
 	var targets := _poisoned(sim)
+	targets.append_array(SpiritRules.reached(sim, boss).filter(
+		func(u: BattleUnit) -> bool: return u.get_status(BattleUnit.Status.POISON) > 0))
 	_begin(sim, skill, _drawn(sim, targets), NONE if targets.is_empty() else &"")
 	var drawn := sim.skill_rules.draws(boss)
 	var most := 0
@@ -351,6 +354,22 @@ func planned_hits(sim: BattleSim, skill: BossSkillData) -> Array[Array]:
 ## Whom a skill that reaches `targets` hits: You instead under Come at Me.
 func _drawn(sim: BattleSim, targets: Array[BattleUnit]) -> Array[BattleUnit]:
 	return sim.skill_rules.aimed_at(sim, boss, targets)
+
+
+## `targets` of a skill that hits all your heroes, and the Spirits it reaches too.
+func _with_spirits(sim: BattleSim, targets: Array[BattleUnit]) -> Array[BattleUnit]:
+	return targets + SpiritRules.reached(sim, boss)
+
+
+## The Spirits in the row of `heroes`; without a hero on the board, in the row of them nearest to the boss.
+func _row_spirits(sim: BattleSim, heroes: Array[BattleUnit]) -> Array[BattleUnit]:
+	var spirits := SpiritRules.reached(sim, boss)
+	var on_board := heroes.filter(func(u: BattleUnit) -> bool: return not u.is_commander)
+	var row := 1000
+	for unit: BattleUnit in (spirits if on_board.is_empty() else on_board):
+		row = mini(row, absi(unit.cell.y - boss.cell.y))
+	spirits.assign(spirits.filter(func(u: BattleUnit) -> bool: return absi(u.cell.y - boss.cell.y) == row))
+	return spirits
 
 
 ## You get no debuffs of a boss skill, unless you called it to you.

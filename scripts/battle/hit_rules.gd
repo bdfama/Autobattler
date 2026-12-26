@@ -15,6 +15,8 @@ static func deal_damage(sim: BattleSim, source: BattleUnit, target: BattleUnit, 
 		sim.skill_rules.note_hit(sim, source, target, amount)
 		return
 	if target.summoned:
+		if not basic_attack and SpiritRules.boss_hit(sim, source, target, amount):
+			return
 		var hit := FlatHits.add(sim, scaled_hit(sim, amount), source, target,
 			source.element_of_hit(sim._current_element, basic_attack))
 		sim.wisp_cards.summons(sim).hurt_summon(sim, source, target, int(round(hit)), "", basic_attack)

@@ -38,7 +38,6 @@ const TUTORIAL := {
 	&"e_end": "That's all I've got. Don't cry, it's embarrassing.",
 	&"r_class": "You get a grade. Yes, like school. Sorry.",
 	&"r_take": "Free stuff. You're welcome.",
-	&"e_raise": "A free upgrade. Look at you, being spoiled.",
 	&"s_gold": "Money. It leaves faster than it comes.",
 	&"s_hero": "You could use some friends. Buy one.",
 	&"s2_hero": "Another one of those. You collect them now.",

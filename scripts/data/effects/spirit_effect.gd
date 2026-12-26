@@ -5,8 +5,8 @@ extends Effect
 
 const SPIRIT_CALL := "res://data/hero_moves/spirit_call.tres"
 
-@export var hp: float = 60.0
-@export var hp_per_level: float = 27.0
+@export var hp: float = 40.0
+@export var hp_per_level: float = 18.0
 @export var attack: float = 15.0
 @export var attack_per_level: float = 7.0
 @export var turns: int = 2

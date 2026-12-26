@@ -17,7 +17,8 @@ func run() -> void:
 	_test_boss_chest()
 	_test_relics()
 	_test_save()
-	_test_card_raise()
+	_test_old_raise_save()
+	_test_max_level()
 	if had_save:
 		FileAccess.open(player_file, FileAccess.WRITE).store_buffer(before)
 	elif FileAccess.file_exists(player_file):
@@ -94,40 +95,29 @@ func _test_boss_chest() -> void:
 	t.check(run.boss_chest.is_empty(), "chest: a new run has none")
 
 
-func _test_card_raise() -> void:
+## A save from when a world boss still gave a free level holds its flag: it loads and is ignored.
+func _test_old_raise_save() -> void:
 	var saves: GDScript = load("res://scripts/autoload/run_save.gd")
 	var old_path: String = saves.file_path
-	saves.file_path = "user://raise_test_run.json"
+	saves.file_path = "user://old_raise_test_run.json"
 	var run := _start()
-	t.check(not run.has_card_raise(), "raise: none at the start")
-	_win(run, MapNode.Type.BOSS, 0, 0.0)
-	t.check(run.has_card_raise() and not run.raisable().is_empty(), "raise: after a world boss")
 	saves.checkpoint("map")
-	var gold: int = run.gold
-	run.skip_card_raise()
-	run.skip_card_raise()
-	t.check(not run.has_card_raise() and run.gold == gold + run.rules.card_raise_skip_gold, "raise: skipping pays once")
-	t.check(saves.resume() == "map" and run.has_card_raise(), "raise: survives the autosave")
-	var card: CardInstance = run.upgradable_spells()[0]
-	var level := card.level
-	t.check(run.raise_card(card) != "" and card.level == level + 1 and not run.has_card_raise(), "raise: one free level")
-	t.check(run.raise_card(card) == "" and card.level == level + 1, "raise: only once")
-	var heroes: Array = run.raisable().filter(func(c: CardInstance) -> bool: return c.data.kind == CardData.Kind.HERO)
-	t.check(not heroes.is_empty(), "raise: heroes too")
-	if not heroes.is_empty():
-		var hero: CardInstance = heroes[0]
-		run.card_raise = true
-		run.pending_level_ups.clear()
-		level = hero.level
-		t.check(run.raise_card(hero) != "" and hero.level == level + 1 and run.has_pending_level_up(), "raise: a hero levels with its choices")
-		hero.level = run.max_level_of(hero.data)
-		run.card_raise = true
-		t.check(not run.raisable().has(hero) and run.raise_card(hero) == "", "raise: not past the highest level")
-		t.check(not run.can_acquire(hero.data), "max level: not offered again")
-		run.acquire(hero.data)
-		t.check(hero.level == run.max_level_of(hero.data), "max level: not taken again")
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(saves.file_path))
+	data["state"]["card_raise"] = true
+	FileAccess.open(saves.file_path, FileAccess.WRITE).store_string(JSON.stringify(data, "", false, true))
+	run.gold += 1
+	t.check(saves.resume() == "map" and run.active, "old save: card_raise still loads")
 	saves.clear()
 	saves.file_path = old_path
+
+
+func _test_max_level() -> void:
+	var run := _start()
+	var hero: CardInstance = run.heroes()[0]
+	hero.level = run.max_level_of(hero.data)
+	t.check(not run.can_acquire(hero.data), "max level: not offered again")
+	run.acquire(hero.data)
+	t.check(hero.level == run.max_level_of(hero.data), "max level: not taken again")
 
 
 func _test_relics() -> void:

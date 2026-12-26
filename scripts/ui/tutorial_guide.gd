@@ -31,7 +31,7 @@ const POPUPS: Array[String] = ["PickScreen", "LevelUpPicker", "OfferPopup", "Tea
 	"DeckPicker", "ElementsHelp", "SkillPicker", "SpellMergePicker", "FormChoice", "FreeChoice",
 	"RecipePagePicker", "PackPicker", "RetrainPicker", "AwakeningPopup",
 	"VictoryPanel", "EquipScreen"]
-const POPUP_NAMES: Array[String] = ["ChestShade", "CardRaise", "ConfirmGiveUp"]
+const POPUP_NAMES: Array[String] = ["ChestShade", "ConfirmGiveUp"]
 
 ## The guide of the running game, for covers().
 static var _current: TutorialGuide

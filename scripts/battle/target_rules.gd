@@ -55,7 +55,7 @@ static func get_targets(sim: BattleSim, source: BattleUnit, target: Effect.Targe
 	var foes := sim.living(foe_team)
 	var allies := sim.living(source.team)
 	if sim.wisp_cards.summons(sim) != null and source.team == BattleSim.Team.ENEMY:
-		foes = sim.wisp_cards.summons(sim).seen_by_enemies(sim, foes)
+		foes = SpiritRules.pickable(sim, source, target, sim.wisp_cards.summons(sim).seen_by_enemies(sim, foes))
 	if sim.ban_rules != null and source.team == BattleSim.Team.ENEMY:
 		foes = sim.ban_rules.seen_by_enemies(foes)
 	# Without heroes on the board (totems are none) the player is their own ally, also outside the area.
