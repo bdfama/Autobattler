@@ -110,7 +110,7 @@ func _show() -> void:
 	foot.add_child(deck)
 	if first == null:
 		first = deck # Enter must not take a relic unasked.
-	if pick["kind"] == &"relic":
+	if pick["kind"] == &"relic" and not RunState.tutorial.on: # A fixed run.
 		foot.add_child(_reroll_button())
 	if pick["kind"] in [&"recruit", &"deck_spell"]:
 		var skip_button := UiKit.button("Skip", skip, 140)

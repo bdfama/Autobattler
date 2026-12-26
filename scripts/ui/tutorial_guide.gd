@@ -9,6 +9,8 @@ extends CanvasLayer
 
 const LAYER := 90
 const WIDTH := 400.0
+## The box of a "small" step.
+const SMALL_WIDTH := 290.0
 const SCREEN := Rect2(0, 0, 1280, 720)
 const MARGIN := 8.0
 const GAP := 14.0
@@ -169,6 +171,9 @@ func update() -> void:
 	for step: Dictionary in _open.values():
 		if step.has("until") and step["on"].has(_screen_name) and step["until"].call(_screen):
 			_done(step)
+	if _step.get("repeat", false) and _step["on"].has(_screen_name) and _step["until"].call(_screen):
+		_figure.cast()
+		_step = {}
 	var popup := _top_popup(_screen)
 	for step in _steps:
 		if not step["on"].has(_screen_name) or RunState.tutorial.has_seen(step["id"]) or not step["when"].call(_screen):
@@ -183,7 +188,7 @@ func update() -> void:
 			_bar = false
 		_step = step
 		_rects = rects
-		if step.has("until") or step.has("left"):
+		if (step.has("until") or step.has("left")) and not step.get("repeat", false):
 			_open[step["id"]] = step
 		_show_box()
 		return
@@ -222,7 +227,7 @@ func next() -> void:
 	var stop: bool = _step.get("stop", false)
 	_end(_step)
 	if stop:
-		RunState.tutorial.stop()
+		RunState.tutorial.finish()
 	_put_away()
 	update()
 
@@ -275,7 +280,7 @@ func _show_box() -> void:
 	var title := "Skip the tutorial?" if _asking else String(_step["title"])
 	var next_button := has_next()
 	var key := "%s|%s|%s|%s|%s" % [_step["id"], text, next_button, _asking, _bar]
-	var width := BAR_WIDTH if _bar else WIDTH
+	var width := BAR_WIDTH if _bar else (SMALL_WIDTH if _step.get("small", false) else WIDTH)
 	if key != _shown:
 		_shown = key
 		_title.text = title
@@ -344,7 +349,7 @@ func _lay_out() -> void:
 	_title.add_theme_font_size_override("font_size", 18 if _bar else 22)
 	_head.custom_minimum_size.x = BAR_HEAD if _bar else 0.0
 	_words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_box.custom_minimum_size.x = BAR_WIDTH if _bar else WIDTH
+	_box.custom_minimum_size.x = BAR_WIDTH if _bar else (SMALL_WIDTH if _step.get("small", false) else WIDTH)
 	var parent: Node = _head if _bar else _column
 	if _buttons.get_parent() != parent:
 		_buttons.reparent(parent, false)

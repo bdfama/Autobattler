@@ -16,6 +16,7 @@ static func start_next_act(run: Node) -> void:
 	run._fill_companions()
 	run.boss_swaps = 0
 	run.has_ban_breaker = false
+	run.tutorial.next_world(run)
 	generate_map(run)
 	roll_bans(run)
 	run.changed.emit()
@@ -247,7 +248,7 @@ static func boss_ahead(run: Node) -> bool:
 
 
 static func can_swap_boss(run: Node) -> bool:
-	return boss_ahead(run) and CardDB.final_bosses().size() > 1
+	return boss_ahead(run) and CardDB.final_bosses().size() > 1 and not run.tutorial.fixes(run)
 
 
 static func boss_swap_price(run: Node) -> int:

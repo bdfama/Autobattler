@@ -71,6 +71,7 @@ static func shop_relics(run: Node, shown: Array[RelicData] = [], kept: Array[Rel
 		shuffle(run, picked)
 	var offers: Array[RelicData] = []
 	offers.assign(kept + picked)
+	run.tutorial.keep_required(run, offers, true)
 	return offers
 
 

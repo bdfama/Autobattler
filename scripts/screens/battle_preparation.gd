@@ -105,6 +105,15 @@ func _on_field_clicked() -> void:
 	_sync_prep_ui()
 
 
+## The tutorial's merge is not done yet: says so, and the fight does not start.
+func _start_refused() -> bool:
+	if not RunState.tutorial.must_merge(RunState):
+		return false
+	screen._team.put_down()
+	screen._team.notice.emit("Merge your two heroes first.")
+	return true
+
+
 ## Decides what of the preparation UI is on screen.
 func _sync_prep_ui() -> void:
 	if not screen.preparing():

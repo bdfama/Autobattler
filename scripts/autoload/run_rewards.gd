@@ -107,6 +107,9 @@ static func finish_battle(run: Node, winner: String, player_hp: int, downed: Arr
 	for hero in downed:
 		if hero.offstage or wounds.has(hero):
 			continue
+		if run.tutorial.keeps_fallen(run, winner) and not hero.data.is_totem():
+			hero.wound = run.rules.fallen_wound # On the board, where it stood.
+			continue
 		if hero.data.is_totem():
 			hero.wound = run.rules.fallen_wound
 		elif not dead.has(hero):
@@ -326,6 +329,9 @@ static func end_run(run: Node, victory: bool) -> void:
 ## found places come last and are always kept free; what is left comes from every card.
 ## Never heroes: those come from the picks (the Mage can still find totems).
 static func reward_cards(run: Node, count: int) -> Array[CardData]:
+	var fixed: Array[CardData] = run.tutorial.rewards(run)
+	if not fixed.is_empty():
+		return fixed
 	var grade := reward_grade(run)
 	var found_places := clampi(run.rules.rating_found_cards[grade], 0, count)
 	var places := count - found_places
@@ -377,6 +383,9 @@ static func found_offers(run: Node, count: int, grade: int, taken: Array[CardDat
 ## The relics to choose from after a boss (boss_chest, class C without one): Epics, one of them
 ## fitting your build when possible, in class S one Legendary. Other tiers only fill up.
 static func chest_relics(run: Node) -> Array[RelicData]:
+	var fixed: Array[RelicData] = run.tutorial.boss_relics(run)
+	if not fixed.is_empty():
+		return fixed
 	var count := int(run.boss_chest.get("relic_options", run.rules.chest_relic_options[0]))
 	var pool: Array[RelicData] = run._relic_pool()
 	var is_epic := func(r: RelicData) -> bool: return r.rarity == CardData.Rarity.EPIC

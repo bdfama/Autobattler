@@ -28,7 +28,8 @@ func run() -> void:
 	_bus = t.root.get_node("EventBus")
 	var kept := [_save.tutorial_done, _save.last_class, _save.last_played, _save.battle_speed,
 			_save.runs_played, _save.runs_won, _save.best_floor,
-			t.root.get_node("CardDB").rules.start_relic_enabled, RunSave.game_path]
+			t.root.get_node("CardDB").rules.start_relic_enabled, RunSave.game_path, _save.achievements]
+	_save.achievements = PackedStringArray()
 	RunSave.game_path = TEST_RUN
 	t.root.get_node("CardDB").rules.start_relic_enabled = true
 	_main = load("res://scenes/main.tscn").instantiate()
@@ -42,6 +43,7 @@ func run() -> void:
 	await _test_early_close()
 	_check_texts()
 	_check_lines()
+	await _test_achievements()
 	await _test_skip_and_resume()
 	_main.queue_free()
 	await _frames(2)
@@ -55,6 +57,7 @@ func run() -> void:
 	_save.best_floor = kept[6]
 	RunSave.clear()
 	RunSave.game_path = kept[8]
+	_save.achievements = kept[9]
 	_run.start_run(t.lib.classes[&"warrior"], 1)
 
 
@@ -319,14 +322,15 @@ func _test_steps() -> void:
 				break
 		await _wait_for_planning(screen))
 	await _read(&"f_plans")
+	await _do(&"f_recipe", func() -> void:
+		var wanted: CardInstance = _run.tutorial.recipe_card(screen.sim, screen.hand)
+		t.check(wanted != null and _texts[-1].contains(wanted.data.display_name), "tutorial_ui: f_recipe names the card")
+		screen._slots.slot_card(wanted))
+	await _do(&"f_end", func() -> void: await _next_turn(screen))
 	await _read(&"f_skills")
-	await _do(&"f_end", func() -> void:
-		screen.sim.commander.hp = screen.sim.commander.max_hp
-		screen.end_turn()
-		await _wait_for_planning(screen))
 	await _read(&"f_mult")
-	await _read(&"f_recipe")
 	await _read(&"f_defence")
+	await _test_slot_turns(screen)
 	screen.sim.turn = _run.rules.world_end_turn - 1
 	screen.call("_show_turn")
 	if await _see(&"f_wisphalo"):
@@ -381,6 +385,39 @@ func _close_raise(screen: Node) -> void:
 	if raise != null:
 		raise.queue_free()
 	await _frames()
+
+
+func _next_turn(screen: Node) -> void:
+	screen.sim.commander.hp = screen.sim.commander.max_hp
+	screen.end_turn()
+	await _wait_for_planning(screen)
+
+
+## The pointer comes back every turn, and a full slot gets a short hint before the Epic.
+func _test_slot_turns(screen: Node) -> void:
+	var first: CardInstance = _run.tutorial.recipe_card(screen.sim, screen.hand)
+	if first == null:
+		t.check(false, "tutorial_ui: the second turn has a card for the slot")
+		return
+	if await _see(&"f_slot"):
+		t.check(_texts[-1] == "Put %s in the slot." % first.data.display_name and not _guide.has_next()
+				and _guide.box_rect().size.x < 320.0, "tutorial_ui: later turns get a small pointer (%s)" % _texts[-1])
+	await _next_turn(screen)
+	t.check(not _run.tutorial.has_seen(&"f_slot"), "tutorial_ui: the pointer repeats")
+	if await _see(&"f_slot"):
+		var card: CardInstance = _run.tutorial.recipe_card(screen.sim, screen.hand)
+		screen._slots.slot_card(card)
+		_guide.update()
+		t.check(_guide.current_id() != &"f_slot", "tutorial_ui: it ends when the card lies in the slot")
+	for i in 4: # The player puts in whatever is at hand.
+		if screen.sim.recipes.is_full():
+			break
+		await _next_turn(screen)
+		for card: CardInstance in screen.hand.duplicate():
+			if screen._slots.slot_card(card):
+				break
+	t.check(screen.sim.recipes.is_full(), "tutorial_ui: the slot fills")
+	await _read(&"f_full")
 
 
 ## Closing the Elements tab before its step is read never blocks.
@@ -443,6 +480,10 @@ func _test_rewards_and_shop() -> void:
 	_run.gold = 0 # Nothing to buy with: the step must not block.
 	if await _see(&"s_hero"):
 		t.check(_guide.has_next(), "tutorial_ui: a hero you can't pay does not block")
+	var hero_price: int = t.root.get_node("CardDB").get_card(&"bloom_engine").get_shop_price()
+	_run.gold = hero_price
+	_guide.update()
+	await _test_refusals(screen)
 	_run.gold = 500
 	_guide.update()
 	var offers: Array = screen.get("_offers")["heroes"]
@@ -463,12 +504,14 @@ func _test_rewards_and_shop() -> void:
 
 func _test_later_steps() -> void:
 	_run.enter_node(_run.available_nodes()[0])
-	await _go("battle")
+	var fight := await _go("battle")
 	await _read(&"p_bench")
-	await _read(&"p_merge")
+	await _test_merge(fight)
+	await _test_brew(fight)
 	var none: Array[CardInstance] = []
 	_run.finish_battle("player", 100, none, {}, 10.0)
 	_run.leave_rewards()
+	await _test_second_shop()
 	await _go("map")
 	await _close("PickScreen")
 	await _close("LevelUpPicker")
@@ -487,8 +530,141 @@ func _test_later_steps() -> void:
 	_run.card_raise = false
 	await _close_raise(screen)
 	await _read(&"e_world")
+	var toast := _main.find_child("AchievementToast", false, false)
+	t.check(not toast.showing() and not _save.achievements.has("tutorial"), "tutorial_ui: no toast before the end")
 	await _read(&"e_end")
 	t.check(not _run.tutorial.on and _save.tutorial_done and _run.active, "tutorial_ui: the last step ends it, the run goes on")
+	var title := toast.find_child("Title", true, false) as Label
+	t.check(toast.showing() and title.text == "Wisp Approved" and _save.achievements.has("tutorial")
+			and toast.find_children("*", "Control", true, false).all(
+				func(c: Control) -> bool: return c.mouse_filter == Control.MOUSE_FILTER_IGNORE),
+			"tutorial_ui: the end shows the achievement, the mouse goes through it")
+	toast.advance(toast.SECONDS + 1.0)
+	t.check(not toast.showing() and not _run.tutorial.finish() and not _save.earn_achievement(&"tutorial")
+			and not toast.showing(), "tutorial_ui: the toast leaves and comes only once")
+
+
+## Only what the shop asks for may be bought while its gold is needed.
+func _test_refusals(screen: Node) -> void:
+	var gold: int = _run.gold
+	var cards: Array = screen.get("_offers")["cards"]
+	var relics: Array = screen.get("_relics")
+	screen.call("_buy", "cards", 0)
+	var message := screen.find_child("Message", true, false) as Label
+	t.check(_run.gold == gold and not screen.get("_sold").has("cards0") and message.text.begins_with("Keep "),
+			"tutorial_ui: another card is refused and says why (%s)" % message.text)
+	for act: Callable in [func() -> void: screen.call("_buy_relic", 0), func() -> void: screen.call("_buy_pack", 0),
+			func() -> void: screen.call("_reroll"), func() -> void: screen.call("_remove"),
+			func() -> void: screen.call("_heal"), func() -> void: screen.call("_buy_breaker")]:
+		act.call()
+	t.check(_run.gold == gold and screen.get("_sold").is_empty() and screen.find_child("DeckPicker", true, false) == null
+			and not _run.has_ban_breaker and cards.size() > 0 and relics.size() > 0,
+			"tutorial_ui: no way of spending gets past it")
+	screen.call("_open_card", "cards", 0)
+	await _frames()
+	var popup: Node = load("res://scripts/ui/tutorial_steps.gd")._find_class(screen, "OfferPopup")
+	t.check((popup.find_child("Buy", true, false) as Button).disabled, "tutorial_ui: the close-up says no too")
+	await _close("OfferPopup")
+	screen.call("_leave")
+	await _frames()
+	message = screen.find_child("Message", true, false) as Label
+	t.check(_bus.current_screen == "shop" and message.text.begins_with("Buy "), "tutorial_ui: Leave is refused")
+	_run.gold = 0
+	t.check(_run.tutorial.leave_refusal(_run) == "" and _run.tutorial.buy_refusal(_run, 0, null) == "",
+			"tutorial_ui: without gold nothing is locked")
+	_run.gold = gold
+	_guide.update()
+
+
+## Merging is done on the real screen; until then the fight does not start.
+func _test_merge(screen: Node) -> void:
+	screen.call("_start_fight")
+	var hint: Label = screen.get("_hint")
+	t.check(screen.preparing() and hint.text.begins_with("Merge"), "tutorial_ui: no start before the merge (%s)" % hint.text)
+	hint.text = ""
+	var key := InputEventKey.new()
+	key.keycode = KEY_SPACE
+	key.pressed = true
+	screen.call("_unhandled_key_input", key)
+	t.check(screen.preparing() and hint.text.begins_with("Merge"), "tutorial_ui: not by key either")
+	var pair: Array[CardInstance] = _run.tutorial.merge_pair(_run)
+	await _do(&"p_merge", func() -> void:
+		var moved: CardInstance = pair[0] if not _run.is_on_board(pair[0]) else pair[1]
+		screen.get("_team").drop_hero(moved, pair[1] if moved == pair[0] else pair[0])
+		await _frames()
+		if await _see(&"p_merge"):
+			var popup: Node = load("res://scripts/ui/tutorial_steps.gd")._find_class(screen, "MergePopup")
+			t.check(popup.keep == pair[0], "tutorial_ui: the shop's hero is the one to keep")
+			(popup.find_child("Confirm", true, false) as Button).pressed.emit())
+	t.check(_run.heroes().size() == 1 and not _run.tutorial.must_merge(_run), "tutorial_ui: the heroes are merged")
+	t.check(not _run.has_pending_level_up(), "tutorial_ui: the planned merge asks nothing more")
+
+
+## The slot saved for the Epic is brewed in its second round.
+func _test_brew(screen: Node) -> void:
+	screen.call("_start_fight")
+	await _wait_for_planning(screen)
+	for i in 6:
+		if screen.sim.recipes.is_full():
+			break
+		for card: CardInstance in screen.hand.duplicate():
+			if screen._slots.slot_card(card):
+				break
+		if not screen.sim.recipes.is_full():
+			await _next_turn(screen)
+	screen.sim.round = 2
+	screen.call("_show_turn")
+	await _do(&"f_brew", func() -> void:
+		screen._slots.brew_slot()
+		await _wait_for_planning(screen))
+
+
+## The second shop explains nothing: two pointers.
+func _test_second_shop() -> void:
+	var screen := await _go("shop")
+	await _close("LevelUpPicker")
+	var wanted: Array = _run.tutorial.required(_run)
+	t.check(wanted.size() == 2, "tutorial_ui: the second shop asks for two things (%s)" % [wanted])
+	await _do(&"s2_hero", func() -> void:
+		var card: CardData = wanted[0]
+		t.check(_texts[-1] == "Buy %s again: that makes level 2." % card.display_name, "tutorial_ui: s2_hero says it (%s)" % _texts[-1])
+		var index: int = screen.get("_offers")["heroes"].find(card)
+		screen.call("_open_card", "heroes", index)
+		await _frames()
+		await _see(&"s2_hero")
+		screen.call("_buy", "heroes", index)
+		await _close("OfferPopup"))
+	for i in 3:
+		if _run.has_pending_level_up():
+			_run.choose_perk(0)
+	await _close("LevelUpPicker")
+	await _do(&"s2_relic", func() -> void:
+		var relic: RelicData = wanted[1]
+		t.check(_texts[-1] == "Buy %s." % relic.display_name, "tutorial_ui: s2_relic says it (%s)" % _texts[-1])
+		screen.call("_buy_relic", screen.get("_relics").find(relic)))
+	_guide.update()
+	t.check(_guide.current_id() == &"" and _run.tutorial.leave_refusal(_run) == "",
+			"tutorial_ui: then nothing more (%s)" % _guide.current_id())
+	_run.leave_shop({})
+
+
+## Earned ones are gold in the Settings popup; a skip earns nothing.
+func _test_achievements() -> void:
+	var menu := await _go("main_menu")
+	var row := menu.find_child("Achievement_tutorial", true, false) as Label
+	(menu.find_child("Sound", true, false) as Button).pressed.emit()
+	await _frames()
+	t.check(row != null and row.is_visible_in_tree() and row.get_theme_color("font_color") == AchievementList.EARNED
+			and SCREEN.encloses((menu.find_child("Music", true, false) as Control).get_global_rect()),
+			"tutorial_ui: Settings shows the earned achievement")
+	_save.achievements = PackedStringArray()
+	menu = await _go("main_menu")
+	row = menu.find_child("Achievement_tutorial", true, false) as Label
+	t.check(row.get_theme_color("font_color") == UiKit.MUTED, "tutorial_ui: grey before it is earned")
+	_run.start_tutorial(3)
+	_guide.skip()
+	t.check(_save.achievements.is_empty() and not _main.find_child("AchievementToast", false, false).showing(),
+			"tutorial_ui: skipping earns nothing")
 
 
 func _check_lines() -> void:

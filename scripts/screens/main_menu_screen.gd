@@ -127,7 +127,7 @@ func _on_continue() -> void:
 	_build_menu()
 
 
-## "Settings" with its panel, bottom right: the volumes and the tutorial.
+## "Settings" with its panel, bottom right: the volumes, the tutorial and the achievements.
 func _build_sound() -> void:
 	_sound = Button.new()
 	_sound.name = "Sound"
@@ -153,6 +153,7 @@ func _build_sound() -> void:
 	_replay = UiKit.button(REPLAY_TEXT, _on_replay)
 	_replay.name = "PlayTutorial"
 	_music.add_row(_replay)
+	_music.add_row(AchievementList.new())
 
 	var main := _hand.main_button()
 	_sound.focus_neighbor_left = _sound.get_path_to(main)

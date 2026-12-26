@@ -40,6 +40,8 @@ var _packs: Array[StringName] = []
 ## &"remove", &"upgrade", &"heal", &"retrain", or &"" if this shop has no service.
 var _service: StringName = &""
 var _message: String = ""
+## The message says why something was not done.
+var _refused: bool = false
 ## Cards unlocked in Eternal, which has no rewards screen to say it.
 var _news: Array[CardData] = []
 var _root: Control
@@ -64,6 +66,20 @@ func _roll_origins() -> void:
 	_origins.clear()
 	for card: CardData in _offers["heroes"]:
 		_origins.append(RunState.offered_origin(card))
+
+
+## The tutorial keeps gold for what this shop asks for (TutorialRun): says why on the counter.
+func _refuse(price: int, thing: Resource = null) -> bool:
+	return _show_refusal(RunState.tutorial.buy_refusal(RunState, price, thing))
+
+
+func _show_refusal(reason: String) -> bool:
+	if reason == "":
+		return false
+	_message = reason
+	_refused = true
+	_build()
+	return true
 
 
 func _build() -> void:
@@ -211,11 +227,12 @@ func _fill_fallen(slot: Control, index: int) -> void:
 
 
 func _open_fallen(index: int) -> void:
-	_show_offer(OfferPopup.fallen_info(_offers["fallen"][index]), _buy_back.bind(index))
+	var hero: CardInstance = _offers["fallen"][index]
+	_show_offer(OfferPopup.fallen_info(hero), _buy_back.bind(index), RunState.buy_back_price(hero))
 
 
 func _buy_back(index: int) -> void:
-	if _sold.has("fallen%d" % index):
+	if _sold.has("fallen%d" % index) or _refuse(RunState.buy_back_price(_offers["fallen"][index])):
 		return
 	var message := RunState.buy_back(_offers["fallen"][index])
 	if message == "":
@@ -324,6 +341,8 @@ func _fill_retrain(slot: Control) -> void:
 
 
 func _retrain() -> void:
+	if _refuse(RunState.rules.retrain_price):
+		return
 	var picker := RetrainPicker.new()
 	picker.done.connect(func(message: String) -> void:
 		_message = message
@@ -365,6 +384,8 @@ func _add_service_word(tile: Control, text: String) -> void:
 
 
 func _heal() -> void:
+	if _refuse(RunState.rules.heal_price):
+		return
 	var before := RunState.hp
 	if not RunState.buy_heal():
 		return
@@ -375,7 +396,8 @@ func _heal() -> void:
 
 ## The result message on the counter, and below it Reroll, Lock, the curses and Leave.
 func _build_counter() -> void:
-	var message := UiKit.label(_message, 17, UiKit.BETTER)
+	var message := UiKit.label(_message, 17, PlaceChoice.SHORT_COLOR if _refused else UiKit.BETTER)
+	_refused = false
 	message.name = "Message"
 	message.position = Vector2(140, 623)
 	message.size = Vector2(1000, 28)
@@ -453,6 +475,8 @@ func _leave_text() -> String:
 
 ## Hands the unsold offers over, so a locked shop can show them again.
 func _leave() -> void:
+	if _show_refusal(RunState.tutorial.leave_refusal(RunState)):
+		return
 	var unsold := {"relics": [] as Array[RelicData], "packs": [] as Array[StringName]}
 	for key: String in ["heroes", "gear", "cards"]:
 		var cards: Array[CardData] = []
@@ -541,7 +565,7 @@ func _reroll_button() -> Button:
 
 ## New heroes, skills, items, cards and relics; the packs and the service stay.
 func _reroll() -> void:
-	if not RunState.reroll_shop():
+	if _refuse(RunState.reroll_price()) or not RunState.reroll_shop():
 		return
 	var shown: Array[CardData] = []
 	for key: String in _offers:
@@ -613,9 +637,12 @@ func _pack_tile(kind: StringName) -> OfferTile:
 
 
 ## The close-up of an offer; `on_buy` runs when Buy is pressed.
-func _show_offer(info: Dictionary, on_buy: Callable) -> void:
+func _show_offer(info: Dictionary, on_buy: Callable, price: int, thing: Resource = null) -> void:
 	if is_instance_valid(_popup) and not _popup.is_queued_for_deletion():
 		return
+	var reason := RunState.tutorial.buy_refusal(RunState, price, thing)
+	if reason != "":
+		info["refused"] = reason
 	Sfx.play("card")
 	_popup = OfferPopup.new().setup(info)
 	_popup.bought.connect(on_buy)
@@ -629,7 +656,7 @@ func _open_card(key: String, index: int) -> void:
 	if _roster_full(card):
 		info["refused"] = "%d totems is the most" % RunState.rules.max_totems if card.is_totem() \
 				else "Roster full (%d heroes)" % RunState.roster_limit()
-	_show_offer(info, _buy.bind(key, index))
+	_show_offer(info, _buy.bind(key, index), card.get_shop_price(), card)
 
 
 ## A new hero or totem you have no place for.
@@ -642,7 +669,8 @@ func _roster_full(card: CardData) -> bool:
 
 
 func _open_relic(index: int) -> void:
-	_show_offer(OfferPopup.relic_info(_relics[index]), _buy_relic.bind(index))
+	var relic := _relics[index]
+	_show_offer(OfferPopup.relic_info(relic), _buy_relic.bind(index), RunState.relic_price(relic), relic)
 
 
 func _open_pack_offer(index: int) -> void:
@@ -655,11 +683,11 @@ func _open_pack_offer(index: int) -> void:
 		"origin": CardInstance.Origin.NONE, "price": PackRules.price(kind, RunState.rules), "maxed": false,
 		"strip": [["", "1 of %d" % RunState.rules.pack_options, "You keep one"]],
 		"blocks": [["", tip.left(1).to_upper() + tip.substr(1) + ".", false]],
-	}, _buy_pack.bind(index))
+	}, _buy_pack.bind(index), PackRules.price(kind, RunState.rules))
 
 
 func _buy_pack(index: int) -> void:
-	if index >= _packs.size() or _sold.has("pack%d" % index):
+	if index >= _packs.size() or _sold.has("pack%d" % index) or _refuse(PackRules.price(_packs[index], RunState.rules)):
 		return
 	var kind := _packs[index]
 	if kind == &"recipes":
@@ -737,7 +765,7 @@ func _sold_place() -> PanelContainer:
 
 func _buy(key: String, index: int) -> void:
 	var card: CardData = _offers[key][index]
-	if _sold.has(key + str(index)) or not RunState.can_acquire(card):
+	if _sold.has(key + str(index)) or not RunState.can_acquire(card) or _refuse(card.get_shop_price(), card):
 		return
 	if RunState.spend_gold(card.get_shop_price()):
 		_message = RunState.acquire(card)
@@ -751,6 +779,8 @@ func _buy_relic(index: int) -> void:
 	if _sold.has("relics%d" % index):
 		return
 	var relic := _relics[index]
+	if _refuse(RunState.relic_price(relic), relic):
+		return
 	if RunState.spend_gold(RunState.relic_price(relic)):
 		RunState.add_relic(relic)
 		Sfx.play("coin")
@@ -761,10 +791,14 @@ func _buy_relic(index: int) -> void:
 
 
 func _upgrade() -> void:
+	if _refuse(RunState.cheapest_upgrade()):
+		return
 	var picker := DeckPicker.new()
 	picker.price_of = func(card: CardInstance) -> int: return RunState.upgrade_price(card.data)
 	picker.setup(DeckPicker.Mode.UPGRADE, "Upgrade which spell?")
 	picker.picked.connect(func(card: CardInstance) -> void:
+		if _refuse(RunState.upgrade_price(card.data)):
+			return
 		if RunState.spend_gold(RunState.upgrade_price(card.data)):
 			_message = RunState.upgrade_spell(card.data)
 			Sfx.play("coin")
@@ -775,6 +809,8 @@ func _upgrade() -> void:
 
 
 func _remove() -> void:
+	if _refuse(RunState.rules.remove_price):
+		return
 	var picker := DeckPicker.new().setup(DeckPicker.Mode.REMOVE, "Remove which card, hero or skill?")
 	picker.picked.connect(func(card: CardInstance) -> void:
 		if RunState.spend_gold(RunState.rules.remove_price):
@@ -787,6 +823,8 @@ func _remove() -> void:
 
 
 func _cleanse(affliction: RelicData) -> void:
+	if _refuse(RunState.rules.cleanse_price):
+		return
 	if RunState.spend_gold(RunState.rules.cleanse_price):
 		RunState.cleanse_affliction(affliction)
 		Sfx.play("coin")
@@ -908,7 +946,7 @@ func _boss_button(text: String, value: String, coin: bool, can: bool, on_pressed
 
 
 func _swap_boss() -> void:
-	if not RunState.swap_boss():
+	if _refuse(RunState.boss_swap_price()) or not RunState.swap_boss():
 		return
 	_message = "%s waits for you now." % RunState.boss_encounter().display_name
 	Sfx.play("coin")
@@ -916,7 +954,7 @@ func _swap_boss() -> void:
 
 
 func _buy_breaker() -> void:
-	if not RunState.buy_ban_breaker():
+	if _refuse(RunState.rules.ban_breaker_price) or not RunState.buy_ban_breaker():
 		return
 	_message = "Ban Breaker ready for the boss."
 	Sfx.play("coin")

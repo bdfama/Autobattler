@@ -22,6 +22,7 @@ var boss_rules: Dictionary = {} ## StringName -> BossRuleData
 var boss_skills: Dictionary = {} ## StringName -> BossSkillData
 var bans: Dictionary = {} ## StringName -> BanData
 var tricks: Dictionary = {} ## StringName -> TrickData
+var achievements: Dictionary = {} ## StringName -> AchievementData
 var rules: GameRules
 
 
@@ -43,6 +44,7 @@ func load_all(root: String = DATA_ROOT) -> void:
 	bans = _load_folder(root.path_join("bans"))
 	tricks = _load_folder(root.path_join("tricks"))
 	player_skills = _load_folder(root.path_join("player_skills"))
+	achievements = _load_folder(root.path_join("achievements"))
 	for unit: UnitData in units.values():
 		if unit.hero_class != null:
 			unit.use_class()
