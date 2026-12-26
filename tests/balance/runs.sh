@@ -1,4 +1,5 @@
 cd "$(dirname "$0")/../.."
+export XDG_DATA_HOME=$(mktemp -d) # An empty save: unlocks left by tests or play change what the runs offer.
 one(){ [ -n "$ONLY" ] && [[ " $ONLY " != *" $1_$2_$3 "* ]] && return; REF=1 CLS=$1 SOLO=$2 YOU=$3 N=${N:-40} timeout 580 godot --headless --path . -s tests/balance/runs.gd 2>&1 | grep "SCRIPT\|reached\|^shop\|^a\|^love" > /tmp/o_$1_$2_$3.txt; }
 rm -f /tmp/o_*; one warrior 0 0 & one mage 0 0 & one warrior 1 1 & one mage 1 1 & one warrior 0 1 & wait
 for f in /tmp/o_*; do python3 - $f <<'P'

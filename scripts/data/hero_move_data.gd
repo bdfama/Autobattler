@@ -2,7 +2,7 @@ class_name HeroMoveData
 extends FusionSkillData
 ## Something a hero of David can do (data/hero_moves/<id>.tres): one of its two CARDs, its ULTIMATE,
 ## or a SKILL of its class. The numbers are times a stat of the hero, so the sum can be shown.
-## The rules are in scripts/battle/hero_moves.gd, those of the older ones in the FusionSets.
+## The rules are in scripts/battle/hero_moves.gd and the files it lists (*_moves.gd), those of the older ones in the FusionSets.
 
 const MOVES := "res://data/hero_moves"
 const ATTACK := &"attack"
