@@ -43,25 +43,13 @@ func _slot_changeable() -> bool:
 ## A deck card that may go in the slot. It only does so by a drag onto the slot.
 func _can_slot_card(card: CardInstance) -> bool:
 	return card != null and _slot_open() and screen.hand.has(card) and not screen.deck.kept.has(card) \
-			and (card.data.is_castable() or screen.sim.recipes.can_burn(card)) and screen.sim.slot_refusal(card) == ""
-
-
-## A curse in the hand that the slot takes now: it glows.
-func _burnable(card: CardInstance) -> bool:
-	return screen._slot != null and screen.sim.planning and screen.sim.recipes.can_slot() and screen.sim.recipes.can_burn(card) and screen.hand.has(card)
+			and card.data.is_castable() and screen.sim.slot_refusal(card) == ""
 
 
 func _curse_hint(card: CardInstance) -> String:
-	var rules := RunState.rules
-	if not rules.recipes_enabled:
-		return "%s is a curse: it can't be played. Remove it at a shop." % card.data.display_name
-	if screen.sim != null and screen.sim.slot_refusal(card) != "":
-		return "%s: you can't burn it now." % screen.sim.slot_refusal(card)
-	if screen.sim != null and screen.sim.recipes.can_burn(card):
-		if screen.sim.recipes.slot_wait():
-			return "You can burn it in the recipe slot next turn."
-		return "Drag it into the recipe slot to burn it for good."
-	return "At Mult %s you can burn it in the recipe slot." % RecipeKit.factor_text(rules.recipe_burn_mult)
+	if card.data.effects.all(func(e: Effect) -> bool: return e == null):
+		return "%s can't be played and stays in your hand. Remove it at a shop." % card.data.display_name
+	return "%s is a curse: it strikes when drawn, then leaves your hand. Remove it at a shop." % card.data.display_name
 
 
 func slot_card(card: CardInstance) -> bool:
@@ -120,16 +108,12 @@ func brew_slot() -> bool:
 	return true
 
 
-## After a brew the cards go to this fight's discard; a burned curse leaves the run.
+## After a brew the cards go to this fight's discard.
 func _put_away(used: Array[Dictionary]) -> void:
 	for entry in used:
 		var card: CardInstance = entry["card"]
-		if card == null:
-			continue
-		if card.data.kind != CardData.Kind.CURSE:
+		if card != null:
 			screen.deck.put_away(card)
-		elif RunState.deck.has(card): # Not a curse of this fight only.
-			RunState.remove_card(card)
 
 
 func _after_slot() -> void:

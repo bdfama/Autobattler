@@ -174,7 +174,7 @@ static func _prepare() -> Array[Dictionary]:
 static func _fight() -> Array[Dictionary]:
 	return [
 		{"id": &"f_cards", "on": ["battle"], "title": "Cards", "do": true,
-			"text": func(s: Node) -> String: return "Cards cost energy; you get %d each turn and unused energy is lost. Unplayed cards stay in your hand. Click a card to pick it up, then click the field, or drag it there. Right click puts it back." \
+			"text": func(s: Node) -> String: return "Cards cost energy; you get %d each turn and unused energy is lost. Unplayed cards stay in your hand. Click a card to pick it up, then click the field, or drag it there. Right click puts it back. With only one target it plays at once." \
 				% s.deck.energy_per_hand,
 			"when": func(s: Node) -> bool: return _planning(s) and s.sim.cards_played == 0 and not s.hand.is_empty(),
 			"until": func(s: Node) -> bool: return s.sim != null and s.sim.cards_played > 0,

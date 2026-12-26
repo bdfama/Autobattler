@@ -109,6 +109,8 @@ static func deal_damage(sim: BattleSim, source: BattleUnit, target: BattleUnit, 
 	var shielded := ShieldRules.absorb(sim, target, total) if basic_attack else 0
 	var hp_loss := total - blocked - shielded
 	var hp_before := target.hp
+	if hp_loss > 0:
+		DeathRules.note_blow(target, source, _hit_name(sim, source, basic_attack))
 	sim._drop_hp(target, hp_loss)
 	if basic_attack:
 		sim.blows.note_turn(sim, source, target, hp_loss)
@@ -168,6 +170,18 @@ static func deal_damage(sim: BattleSim, source: BattleUnit, target: BattleUnit, 
 		sim.fusion_rules.moves.on_hp_lost(sim.fusion_rules, sim, source, target, removed)
 	if sim.hero_rules != null and source.team != target.team and not sim.finished:
 		sim.hero_rules.after_hit(sim, source, target, base_removed, basic_attack, crit)
+
+
+## What a hit is called when it fells a hero.
+static func _hit_name(sim: BattleSim, source: BattleUnit, basic_attack: bool) -> String:
+	if basic_attack:
+		return "Attack"
+	if source.team == BattleSim.Team.ENEMY:
+		if sim.boss_skills != null and sim.boss_skills.casting:
+			return sim.boss_skills.casting_name
+		if sim._in_skill and source.ability_name != "":
+			return source.ability_name
+	return sim._source.get("name", "Attack")
 
 
 ## DEFENSE of a hero: each point takes 1% off a basic attack.
@@ -251,6 +265,10 @@ static func lose_hp(sim: BattleSim, target: BattleUnit, amount: int, cause: Stri
 	if sim.perk_rules != null and cause != "Guard" and sim.perk_rules.guard(sim, source, target, amount):
 		amount = 0
 	var hp_before := target.hp
+	if amount > 0:
+		# A curse card goes by its own name.
+		var named: bool = sim._source.get("kind", &"") == &"curse" and cause in ["Curse", "Trap"]
+		DeathRules.note_blow(target, source, sim._source["name"] if named else cause)
 	sim._drop_hp(target, amount)
 	if cause == "Burn":
 		sim.blows.note_turn(sim, source, target, amount)

@@ -78,6 +78,7 @@ func strike(sim: BattleSim) -> void:
 			continue
 		if yours and (spared or blessed):
 			continue
+		DeathRules.note_blow(unit, null, CAUSE)
 		if unit.is_boss:
 			sim._drop_hp(unit, _share(unit, amount * BOSS_SHARE))
 		elif last:

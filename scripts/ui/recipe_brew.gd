@@ -33,8 +33,6 @@ var _column: Control
 var _wheel: RecipeWheel
 var _word: Label
 var _cards: Array[Panel] = []
-## The slot entries of the curses this brew burns.
-var _burned: Array[Dictionary] = []
 var _sums: HBoxContainer
 var _result: HBoxContainer
 var _done_steps: Dictionary = {}
@@ -65,8 +63,6 @@ func play(plan: Dictionary, note: Dictionary, cards: Array[Dictionary] = []) -> 
 	var elements: Array = plan["elements"]
 	for i in elements.size():
 		_add_card(i, elements[i], cards[i] if i < cards.size() else {})
-	_burned = cards.filter(func(entry: Dictionary) -> bool:
-		return entry.get("card") != null and entry["card"].data.kind == CardData.Kind.CURSE)
 	_sums = _row("Sums", Rect2(40, 474, 560, 70), 26)
 	_result = _row("Result", Rect2(40, 570, 560, 74), 10)
 	if _recipe != null:
@@ -228,10 +224,6 @@ func _show_word() -> void:
 		title.add_theme_font_size_override("font_size", 34)
 		if _note.get("near") != null:
 			_show_near()
-	if not _burned.is_empty():
-		var words := "%s burned!" % _burned[0]["name"] if _burned.size() == 1 else "%d curses burned!" % _burned.size()
-		var burn := _centered("Burned", 34, UiKit.element_color(CardData.Element.FIRE), Rect2(0, 6, 1280, 40), self)
-		burn.text = words
 	_pop(_word, 2.0)
 
 

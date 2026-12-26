@@ -166,6 +166,9 @@ static func _ability(sim: BattleSim, unit: BattleUnit) -> Dictionary:
 	var aims := unit.skill_aims.duplicate()
 	# A hunter chooses again when the turn runs.
 	var focus := sim.hunt_target(unit) if sim.planning and sim.is_hunter(unit) else unit.target
+	var held: BattleUnit = sim.marks.held_by(unit) if sim.marks != null else null
+	if held != null:
+		focus = held
 	for effect in unit.ability_effects:
 		if effect == null or not effect.targets_enemies():
 			continue
@@ -284,6 +287,9 @@ static func _attack_target(sim: BattleSim, unit: BattleUnit) -> BattleUnit:
 		return sim.commander
 	if sim.marks != null and sim.marks.goes_for_you(unit):
 		return sim.marks.plan_target(unit)
+	var held: BattleUnit = sim.marks.held_by(unit) if sim.marks != null else null
+	if held != null:
+		return held
 	var taunt := sim.fusion_rules.taunter(sim, unit) if sim.fusion_rules != null else null
 	if taunt == null and sim.totem_rules != null:
 		taunt = sim.totem_rules.taunter(sim, unit)

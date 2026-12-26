@@ -173,6 +173,7 @@ func _initialize() -> void:
 	if _mine(): await _with_templates(func() -> void: await preload("res://tests/pick_tests.gd").new(self).run())
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/mage_battle_tests.gd").new(self).run())
 	if _mine(): await _with_templates(func() -> void: await preload("res://tests/fight_screen_tests.gd").new(self).run())
+	if _mine(): await _with_templates(func() -> void: await load("res://tests/five_points_ui_tests.gd").new(self).run()) # five_points_ui
 	if _mine(): await load("res://tests/prep_screen_tests.gd").new(self).run() # prep: equip screen and hero row
 	if _mine(): await _with_templates(func() -> void: await load("res://tests/pickup_ui_tests.gd").new(self).run()) # pickup: a click only picks a card or skill up
 	if _mine(): await load("res://tests/bench_ui_tests.gd").new(self).run() # bench ui
@@ -399,7 +400,7 @@ func _test_curses() -> void:
 	check(lib.afflictions.size() >= 2, "afflictions load")
 	for c: CardData in curses:
 		check(not c.in_reward_pool and not c.merges() and not c.is_castable(), "curse %s is not a normal card" % c.id)
-	check(card("cursed_blade").build_description() == "When drawn: Deal 12 damage to all heroes. Deal 12 damage to DAVID.", "curse text: " + card("cursed_blade").build_description())
+	check(card("cursed_blade").build_description() == "When drawn: Deal 12 damage to all heroes. Deal 12 damage to DAVID. Then it leaves your hand.", "curse text: " + card("cursed_blade").build_description())
 	var sim := _sim([_hero("tide_guardian", Vector2i(3, 5)), _hero("thorn_archer", Vector2i(3, 9))], "slimes")
 	sim.start()
 	for u in sim.units:
@@ -2339,7 +2340,7 @@ func _test_come_at_me_skills() -> void:
 
 func _test_player_skill_bar() -> void:
 	root.size = Vector2i(1280, 720)
-	var screen := await _battle_screen(0, {Vector2i(3, 6): CardInstance.new(card("aegis_01"))})
+	var screen := await _battle_screen(0, {Vector2i(3, 6): CardInstance.new(card("aegis_01")), Vector2i(2, 6): CardInstance.new(card("aegis_01"))})
 	screen.call("_start_fight")
 	var bar: Control = screen.get("_player_tiles")
 	var sim: BattleSim = screen.get("sim")
@@ -2362,6 +2363,15 @@ func _test_player_skill_bar() -> void:
 	check(screen.play_player_skill(0) and aimer.active() and sim.player_skill_cards()[0]["ready"], "one press only picks the Detonate up")
 	check(screen.play_player_skill(0) and not sim.player_skill_cards()[0]["ready"], "the second sets it off, without aiming")
 	check(sim.living(BattleSim.Team.ENEMY).all(func(u: BattleUnit) -> bool: return u.hp < u.max_hp), "and hits the whole field, your half too")
+	screen.free()
+	# With one hero, Rally has one target: the key casts it at once.
+	screen = await _battle_screen(0, {Vector2i(3, 6): CardInstance.new(card("aegis_01"))})
+	screen.call("_start_fight")
+	sim = screen.get("sim")
+	sim._player_charge[1] = sim.player_skills[1].data.player_charge_turns()
+	screen.call("_after_events")
+	_key(KEY_W)
+	check(not screen.get("_aim").active() and not sim.player_skill_cards()[1]["ready"], "with one target W casts at once")
 	screen.free()
 
 

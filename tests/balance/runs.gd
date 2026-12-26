@@ -89,7 +89,6 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	if OS.get_environment("RECIPES") != "0": sim.use_recipes(run.recipes())
 	sim.recipes.known.assign(sim.recipes.list().map(func(r): return r.id))
 	sim.recipes.load_slot(RunRecipes.entries(run))
-	var curses := slot_curses(sim)
 	sim.use_gold(run.player_class.recipe_gold, run.player_class.recipe_gold_per_right)
 	sim.hold_skills = true
 	sim.ultimates = MeterLog.new()
@@ -131,7 +130,7 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 				in_turn = 0
 				if planned > 1: deck.new_hand()
 				for c in deck.last_drawn:
-					if c.data.kind == CardData.Kind.CURSE and not sim.finished: sim.trigger_curse(c)
+					strike(sim, deck, c)
 				freeze(sim, deck)
 			# The player's commands of this turn: cards while they are worth it, skills in between.
 			if order >= 1.0 and not sim.finished: BattleBot.play_skills(sim, deck)
@@ -168,7 +167,7 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 				deck.put_away(next)
 				if order >= 1.0 and not sim.finished: BattleBot.play_skills(sim, deck)
 				after_play(sim, deck, seen)
-			if not sim.finished: slot_leftovers(sim, deck, curses)
+			if not sim.finished: slot_leftovers(sim, deck)
 			if order >= 1.0 and not sim.finished: BattleBot.play_skills(sim, deck)
 			elif order > 0.0 and not sim.finished:
 				for card in sim.ready_skills():
@@ -236,10 +235,7 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	var earned: int = sim.gold_earned() if sim.has_method(&"gold_earned") else 0
 	if sim.winner == "player": run.roll_battle_gold(earned)
 	if sim.winner == "player": run.note_pace(sim.turn, sim.turn * 25.0) # A player takes about 25 s a turn.
-	if sim.winner == "player": # The slot goes on to the next fight; curses it burned leave the run.
-		var left := slot_curses(sim)
-		for curse in curses:
-			if not left.has(curse) and run.deck.has(curse): run.remove_card(curse)
+	if sim.winner == "player": # The slot goes on to the next fight.
 		RunRecipes.keep(run, sim.recipes.carried())
 	var held: int = run.gold
 	var next: String = run.finish_battle(sim.winner, sim.commander.hp, fallen, wounds, sim.tick / 10.0)
@@ -256,11 +252,17 @@ func handle(sim, deck: FightDeck, ev: Array) -> void:
 		deck.wisp_event(e)
 		if e["type"] == "draw_request":
 			for c in deck.draw(e["count"]):
-				if c.data.kind == CardData.Kind.CURSE and not sim.finished: sim.trigger_curse(c)
+				strike(sim, deck, c)
 		if e["type"] == "add_curse":
 			var curse: CardData = db.get_card(StringName(e["card_id"]))
 			# A trick's curse is in the draw pile for this fight only, not in the run's deck.
 			deck.shuffle_in(CardInstance.new(curse) if e.get("fight_only", false) else run.add_curse_card(curse))
+## A drawn curse strikes and leaves the hand (Dead Weight stays).
+func strike(sim, deck: FightDeck, card: CardInstance) -> void:
+	if card.data.kind != CardData.Kind.CURSE or sim.finished:
+		return
+	sim.trigger_curse(card)
+	deck.put_curse_away(card)
 ## The events of what was just played; `seen` keeps them for the counts of the turn.
 func after_play(sim, deck: FightDeck, seen: Array) -> void:
 	var ev: Array = sim.take_events()
@@ -340,7 +342,7 @@ func freeze(sim, deck: FightDeck) -> void:
 		sim.trick_rules.freeze(typed_hand(deck.hand))
 ## One card per turn goes from the hand in the recipe slot while it keeps a recipe possible (RECIPES=0: never); the
 ## bot brews when a Detonate is worth it. This player knows the whole book, so a new one is weaker.
-func slot_leftovers(sim, deck: FightDeck, curses: Array) -> void:
+func slot_leftovers(sim, deck: FightDeck) -> void:
 	var card := BattleBot.pick_slot(sim, typed_hand(deck.hand) if plan == null else plan.without_payoff(deck.hand))
 	if card != null and sim.slot_refusal(card) == "":
 		var elements: Array[int] = sim.recipes.elements()
@@ -348,10 +350,7 @@ func slot_leftovers(sim, deck: FightDeck, curses: Array) -> void:
 		if sim.recipes.list().any(func(r): return r.missing(elements) != null and not sim.recipes.eaten.has(r.id)) \
 				and sim.recipes.slot_card(card):
 			deck.take(card) # Out of the deck until the brew.
-			if card.data.kind == CardData.Kind.CURSE: curses.append(card)
 	BattleBot.brew_slot(sim, deck)
-func slot_curses(sim) -> Array:
-	return sim.recipes.slot.map(func(e): return e["card"]).filter(func(c): return c != null and c.data.kind == CardData.Kind.CURSE)
 ## Every pending level-up: the first option, or what the build likes best.
 func level_ups():
 	while run.has_pending_level_up():

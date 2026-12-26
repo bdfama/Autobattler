@@ -21,6 +21,7 @@ func run() -> void:
 	_test_champion()
 	_test_worldeater()
 	_test_queen()
+	_test_who_felled()
 	_test_empress()
 	_test_no_heroes_and_stun()
 	_test_same_seed()
@@ -178,6 +179,22 @@ func _test_queen() -> void:
 	t.check(sim.mult.value() == value, "the sealed card adds nothing")
 	sim.mult.last_element = WATER
 	t.check(not sim.mult.breaks(FIRE), "and never breaks")
+	var sealed: CardInstance = t._spell_of([], 0, 1, 0.0)
+	sealed.data.element = FIRE
+	t.check(sim.card_refusal(sealed) == "Fire is sealed", "a card of the sealed element can't be played")
+	sealed.data.element = WATER
+	t.check(sim.card_refusal(sealed) == "", "other elements can")
+	var halves: Array[CardData] = []
+	for element: int in [FIRE, WATER]:
+		var half := CardData.new()
+		half.element = element as CardData.Element
+		halves.append(half)
+	sealed.data.element = FIRE
+	sealed.data.halves = halves
+	t.check(sim.card_refusal(sealed) == "", "a merged spell with one sealed half can")
+	halves[1].element = FIRE as CardData.Element
+	t.check(sim.card_refusal(sealed) == "Fire is sealed" and sim.slot_refusal(sealed) == "",
+		"with both sealed it can't, but the recipe slot takes it")
 	sim.run_turn()
 	t.check(sim.mult.sealed_element == FIRE, "it holds for the next planning")
 	sim.run_turn()
@@ -242,3 +259,26 @@ func _test_same_seed() -> void:
 				events.append_array(sim.run_turn())
 			runs.append(str(events))
 		t.check(runs[0] == runs[1], "%s: same seed, same fight" % id)
+
+
+## The "died" event of a hero names who did it and with what.
+func _test_who_felled() -> void:
+	var sim := _sim(&"worldeater", 3)
+	var front: BattleUnit = _heroes(sim)[0]
+	front.hp = 1
+	var died := _first(_cast(sim, &"magma_breath"), "died")
+	t.check(died["unit"] == front.id and died["by"] == sim.boss_skills.boss.display_name and died["cause"] == "Magma Breath",
+		"a boss skill: %s" % died)
+	sim = _sim(&"worldeater", 3)
+	var boss: BattleUnit = sim.boss_skills.boss
+	front = _heroes(sim)[0]
+	front.hp = 1
+	sim.take_events()
+	sim.deal_damage(boss, front, 100000.0, true)
+	died = _first(sim.take_events(), "died")
+	t.check(died["by"] == boss.display_name and died["cause"] == "Attack", "a basic attack: %s" % died)
+	front = _heroes(sim)[0]
+	front.hp = 1
+	sim.lose_hp(front, 5, "Burn")
+	died = _first(sim.take_events(), "died")
+	t.check(died["by"] == "" and died["cause"] == "Burn", "damage over time from nobody: %s" % died)

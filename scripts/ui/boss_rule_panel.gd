@@ -117,10 +117,12 @@ static func _line_of(status: Dictionary) -> Array:
 	match status["id"]:
 		&"devour":
 			var left: int = status["turns_left"]
-			var words := "%d turn%s" % [left, "" if left == 1 else "s"]
+			var words := "Bite in %d turns" % left
+			if left <= 2:
+				words = "Bite at the end of %s turn" % ("this" if left <= 1 else "next")
 			if status["would_choke"]:
-				return ["Bite in %s: he will choke" % words, false]
-			return ["Bite in %s" % words, left <= SOON_TURNS]
+				return ["%s:\nhe will choke" % words, false] # Two lines: one would reach the hero tiles.
+			return [words, left <= SOON_TURNS]
 		&"six_hands":
 			return ["%d of %d hands closed" % [status["closed"], status["hands"]], status["closed"] > 0]
 		&"fair_duel":
