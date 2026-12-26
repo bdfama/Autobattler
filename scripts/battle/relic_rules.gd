@@ -574,9 +574,9 @@ func on_tick(sim: BattleSim) -> void:
 			var unit: BattleUnit = echo["unit"]
 			if unit.is_alive() and not sim.finished:
 				_busy = true
-				sim.blows.resume(echo["blow"]) # Still the blow of the cast it repeats.
+				sim.blows.resume(echo["blow"], sim) # Still the blow of the cast it repeats.
 				sim.cast_hero_skill(unit, echo["skill"], echo["strength"])
-				sim.blows.close()
+				sim.blows.close(sim)
 				_busy = false
 				_flash(sim, echo["rule"])
 	# Stats that follow the fight; what runs out with the turn waits for on_turn_end.

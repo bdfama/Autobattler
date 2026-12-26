@@ -95,8 +95,8 @@ func hurry() -> float:
 	return HURRY
 
 
-## The token of a unit of the sim on its cell.
-func add_token(unit: BattleUnit) -> UnitToken:
+## The token of a unit of the sim, on its cell unless another is given.
+func add_token(unit: BattleUnit, cell := unit.cell) -> UnitToken:
 	var token := UnitToken.new()
 	token.body_scale = unit.data.board_scale
 	token.setup(unit.display_name, unit.element, unit.data.art, unit.level,
@@ -107,7 +107,7 @@ func add_token(unit: BattleUnit) -> UnitToken:
 	token.tooltip_text = screen._prep._unit_tip(unit.display_name, unit.level)
 	token.unit_id = unit.id
 	token.set_animation(unit.data.sprite_frames)
-	screen._board.add_token(token, unit.cell)
+	screen._board.add_token(token, cell)
 	token.set_hp(unit.hp, unit.max_hp)
 	token.set_mana(unit.mana, unit.max_mana)
 	screen._tokens[unit.id] = token
@@ -118,6 +118,30 @@ func add_token(unit: BattleUnit) -> UnitToken:
 	elif unit.team == BattleSim.Team.ENEMY:
 		token.clicked.connect(screen._look.show_enemy.bind(unit.id))
 	return token
+
+
+## A unit that joins the running fight appears on `cell`; it may have walked or been hit since.
+func add_newcomer(unit: BattleUnit, cell: Vector2i, hp: int, ink: Color) -> UnitToken:
+	var token := add_token(unit, cell)
+	token.set_hp(hp, unit.max_hp)
+	token.fade_in()
+	screen._fx.rise(screen._stage._token_center(unit.id), ink)
+	screen._play._sound("recipe_put")
+	return token
+
+
+## An enemy called more enemies to its side.
+func on_called(event: Dictionary) -> void:
+	var names := PackedStringArray()
+	for index in (event["units"] as Array).size():
+		var unit := screen._unit_by_id(event["units"][index])
+		if unit == null or screen._tokens.has(unit.id):
+			continue
+		add_newcomer(unit, event["cells"][index], unit.max_hp, UiKit.element_color(unit.element))
+		screen._stage._show_statuses(unit.id)
+		names.append(unit.display_name)
+	if not names.is_empty():
+		screen._write("[color=#ffa45c]%s calls %s.[/color]" % [screen._name_of(event["unit"]), ", ".join(names)])
 
 
 ## Round 2 is here. Hand, energy, Mult and meters stay as they are.

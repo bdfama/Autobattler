@@ -189,4 +189,4 @@ func _test_champions() -> void:
 			and first.ability_name == first.data.ability_name, "%s: the former boss does the trick, with its own HP and skill" % encounter.id)
 		t.check(sim.units.filter(func(u: BattleUnit) -> bool: return u.data == encounter.enemies[0].unit).size() == 1,
 			"%s stands there once" % encounter.id)
-	t.check(found == 15, "six former bosses, the Ophan, the Archmage, the Storm Warden and six Elite Healers are elites")
+	t.check(found == 16, "six former bosses, the Ophan, the Archmage, the Storm Warden, the Grave Caller and six Elite Healers are elites")

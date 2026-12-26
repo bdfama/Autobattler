@@ -22,10 +22,7 @@ static func create(sim: BattleSim, encounter: EncounterData, marks: int) -> Roun
 	made._next = encounter
 	made._next_marks = marks
 	for unit in sim.living(BattleSim.Team.ENEMY):
-		unit.max_hp = maxi(roundi(unit.max_hp * sim.rules.first_round_hp), 1)
-		unit.hp = unit.max_hp
-		unit.attack = roundi(unit.attack * sim.rules.first_round_attack)
-		unit.skill_factor *= sim.rules.first_round_attack
+		weaken(sim.rules, unit)
 	var bans := sim.ban_rules
 	if bans != null:
 		for ban in bans._bans:
@@ -33,6 +30,14 @@ static func create(sim: BattleSim, encounter: EncounterData, marks: int) -> Roun
 		made._bans_off = bans._off_turns
 		sim.ban_rules = null
 	return made
+
+
+## An enemy of the first round.
+static func weaken(rules: GameRules, unit: BattleUnit) -> void:
+	unit.max_hp = maxi(roundi(unit.max_hp * rules.first_round_hp), 1)
+	unit.hp = unit.max_hp
+	unit.attack = roundi(unit.attack * rules.first_round_attack)
+	unit.skill_factor *= rules.first_round_attack
 
 
 func pending() -> bool:
@@ -139,7 +144,9 @@ func _spawn(sim: BattleSim, encounter: EncounterData) -> Array[BattleUnit]:
 	for slot: EncounterSlot in slots:
 		var cell := slot.cell
 		if taken.has(cell) or not sim.layout.has_cell(cell):
-			cell = sim.layout.nearest_free(cell, reserved, 0, BattleSim.BOARD_HEIGHT - 1)
+			cell = sim.layout.nearest_free(slot.cell, reserved, 0, FightSetup.last_row(slot.unit))
+			if not sim.layout.has_cell(cell):
+				cell = sim.layout.nearest_free(slot.cell, reserved, 0, BattleSim.BOARD_HEIGHT - 1)
 			reserved[cell] = true
 		taken[cell] = true
 		var level := slot.level if encounter.rule == null else mini(slot.level, sim.world)

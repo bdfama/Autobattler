@@ -1,9 +1,14 @@
 class_name FreeChoice
 extends Control
 ## The overlay over the rewards screen for one free offer of a fight (RunState.open_rewards()): the
-## totems, relics or cards as tiles. A click shows one up close with "Take", which
-## calls `take` with the option. "Take nothing" calls `leave` and closes. The screen keeps the offer
+## relics as full columns, where a click takes one, or the totems or cards as tiles, where a click
+## shows one up close with "Take". Taking calls `take` with the option. "Take nothing" calls `leave` and closes. The screen keeps the offer
 ## up to date and calls `refresh()` or `close()`.
+
+const RELIC_HEIGHT := 500.0
+const RELIC_WIDTH := 372.0
+const RELIC_GAP := 16.0
+const ROW_WIDTH := 1248.0
 
 var offer: Dictionary
 ## func(option: Resource) -> void
@@ -67,6 +72,8 @@ func refresh() -> void:
 	column.add_child(free)
 	if offer["kind"] == &"card":
 		_add_groups(column)
+	elif offer["kind"] == &"relic":
+		_add_relics(column)
 	else:
 		var row := _row(column, 16)
 		for option: Resource in offer["options"]:
@@ -90,11 +97,20 @@ func _row(parent: Control, separation: int) -> HBoxContainer:
 	return row
 
 
+## Side by side with all they do; narrower when a chest offers more.
+func _add_relics(parent: Control) -> void:
+	var options: Array = offer["options"]
+	var count := options.size()
+	var width := minf(RELIC_WIDTH, floorf((ROW_WIDTH - (count - 1) * RELIC_GAP) / maxi(count, 1)))
+	var row := _row(parent, int(RELIC_GAP))
+	for relic: RelicData in options:
+		var column := RelicColumn.new().setup(relic, Vector2(width, RELIC_HEIGHT))
+		column.name = "Relic_%s" % relic.id
+		column.chosen.connect(_take.bind(relic))
+		row.add_child(column)
+
+
 func _place(option: Resource) -> Control:
-	if option is RelicData:
-		var relic := option as RelicData
-		return _slot(OfferTile.for_relic(relic), "Relic_%s" % relic.id, relic.display_name, "",
-				OfferPopup.relic_info(relic), option)
 	var totem := option as CardData
 	var level := RunState.level_after_acquire(totem)
 	return _slot(OfferTile.for_card(totem, level), "Totem_%s" % totem.id, totem.display_name,

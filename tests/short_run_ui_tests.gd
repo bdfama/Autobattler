@@ -48,12 +48,6 @@ func _test_reroll() -> void:
 	var button := picks.find_child("RerollRelics", true, false) as Button
 	t.check(button != null and not button.disabled and button.text == "Reroll (%d left)" % total, "a reroll button")
 	var before: Array = state.next_pick()["options"].duplicate()
-	(picks.find_child("Pick_0", true, false) as Button).pressed.emit()
-	picks.reroll()
-	t.check(state.start_relic_rerolls_left() == total, "no reroll through a close-up")
-	for child in picks.get_children():
-		if child is OfferPopup:
-			child.free()
 	button.pressed.emit()
 	t.check(state.next_pick()["options"] != before and state.start_relic_rerolls_left() == total - 1, "three other relics")
 	var shown := (picks.find_child("Pick_0", true, false).find_child("Name", true, false) as Label).text

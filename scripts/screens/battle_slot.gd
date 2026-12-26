@@ -140,13 +140,10 @@ func _after_slot() -> void:
 	screen._refresh_hand()
 
 
-## A skill with a shape is aimed at once. One without is cast when the button is let go, so
-## it can still be dragged to the slot.
+## The press picks the skill up (SpellAim); it can also still be dragged to the slot.
 func _on_skill_card_pressed(unit: BattleUnit, at: Vector2) -> void:
 	if _slot_open() and screen.sim.skill_refusal(unit) == "":
 		screen._skill_drag = unit
-		if not screen._needs_pointing(unit):
-			return
 	screen.play_skill(unit, at)
 
 
@@ -199,10 +196,6 @@ func _slot_input(event: InputEventMouse) -> bool:
 			return false
 		if on_slot:
 			return _insert(slot_skill(unit), place)
-		if not screen._aim.active() and not screen._needs_pointing(unit):
-			var held := screen._hand_view.card_for_unit(unit)
-			if (held != null and held.covers_point(click.global_position)) or not screen._ui_covers(click.global_position):
-				screen.cast_skill(unit)
 		return false
 	return false
 

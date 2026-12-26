@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://djgrgjvelunxu"
-path="res://.godot/imported/beam_left.png-295870a21b38dbbadfb540a6bbf008f6.ctex"
+uid="uid://cqi12jfu747pk"
+path="res://.godot/imported/south-east.png-b162ac63fd1770daf1b7856e751fc727.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/ui/player_select/beam_left.png"
-dest_files=["res://.godot/imported/beam_left.png-295870a21b38dbbadfb540a6bbf008f6.ctex"]
+source_file="res://art/units/grave_caller/south-east.png"
+dest_files=["res://.godot/imported/south-east.png-b162ac63fd1770daf1b7856e751fc727.ctex"]
 
 [params]
 

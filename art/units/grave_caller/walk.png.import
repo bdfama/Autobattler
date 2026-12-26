@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cwunrq7xurmvq"
-path="res://.godot/imported/light_left.png-904b5f9564f5698e9efc864b8a393cb8.ctex"
+uid="uid://8x1qxt80ogt3"
+path="res://.godot/imported/walk.png-e101f30fc9316b94a5d50fce21adf6e5.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/ui/player_select/light_left.png"
-dest_files=["res://.godot/imported/light_left.png-904b5f9564f5698e9efc864b8a393cb8.ctex"]
+source_file="res://art/units/grave_caller/walk.png"
+dest_files=["res://.godot/imported/walk.png-e101f30fc9316b94a5d50fce21adf6e5.ctex"]
 
 [params]
 

@@ -56,7 +56,8 @@ func rows() -> Array[Dictionary]:
 
 
 func on_died(unit: BattleUnit, killer: BattleUnit) -> void:
-	if unit.team != BattleSim.Team.ENEMY or unit.summoned or unit.flags.has(TrickRules.BOMB):
+	if unit.team != BattleSim.Team.ENEMY or unit.summoned or unit.flags.has(TrickRules.BOMB) \
+			or unit.flags.has(CallRules.CALLED):
 		return
 	_dead += 1
 	var sim := _sim()

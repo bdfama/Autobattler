@@ -169,6 +169,7 @@ func _initialize() -> void:
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/mage_battle_tests.gd").new(self).run())
 	if _mine(): await _with_templates(func() -> void: await preload("res://tests/fight_screen_tests.gd").new(self).run())
 	if _mine(): await load("res://tests/prep_screen_tests.gd").new(self).run() # prep: equip screen and hero row
+	if _mine(): await _with_templates(func() -> void: await load("res://tests/pickup_ui_tests.gd").new(self).run()) # pickup: a click only picks a card or skill up
 	if _mine(): await load("res://tests/bench_ui_tests.gd").new(self).run() # bench ui
 	if _mine(): await _with_templates(func() -> void: await load("res://tests/field_notes_tests.gd").new(self).run()) # field notes
 	if _mine(): await load("res://tests/plate_merge_tests.gd").new(self).run() # plate and merge
@@ -183,7 +184,10 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/block_turns_tests.gd").new(self).run() # block_turns
 	if _mine(): load("res://tests/blow_limit_tests.gd").new(self).run() # blow_limit
 	if _mine(): await preload("res://tests/enemy_plan_tests.gd").new(self).run() # enemy_plans
+	if _mine(): preload("res://tests/back_row_tests.gd").new(self).run() # back_row
 	if _mine(): load("res://tests/cleric_enemy_tests.gd").new(self).run() # cleric: enemy heals and cleanses
+	if _mine(): load("res://tests/call_tests.gd").new(self).run() # call_tests: enemies that call more enemies
+	if _mine(): await load("res://tests/call_ui_tests.gd").new(self).run() # call_ui: their tokens in the battle
 	if _mine(): await preload("res://tests/danger_ui_tests.gd").new(self).run() # danger_ui
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/ban_trick_battle_tests.gd").new(self).run()) # ban battle, trick, hunters
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/mark_tests.gd").new(self).run()) # mark: enemies that go for You
@@ -232,6 +236,7 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/unlock_tests.gd").new(self).run() # unlock: rules, finds, old saves
 	if _mine(): preload("res://tests/deed_tests.gd").new(self).run() # unlock: deed cards
 	if _mine(): await load("res://tests/chest_ui_tests.gd").new(self).run() # chest screen
+	if _mine(): await load("res://tests/relic_column_ui_tests.gd").new(self).run() # relic_column: one click takes a relic
 	if _mine(): await load("res://tests/card_find_ui_tests.gd").new(self).run() # card find screen
 	if _mine(): await load("res://tests/pause_menu_tests.gd").new(self).run() # pause
 	if _mine(): preload("res://tests/guide_size_tests.gd").new().run(self) # guides
@@ -246,6 +251,7 @@ func _initialize() -> void:
 	if _mine(): load("res://tests/bench_battle_tests.gd").new(self).run() # bench_battle
 	if _mine(): load("res://tests/money_passive_tests.gd").new(self).run() # money_passive
 	if _mine(): await load("res://tests/perfect_fx_tests.gd").new(self).run() # perfect
+	if _mine(): await load("res://tests/cheer_fx_tests.gd").new(self).run() # cheer
 	if _mine(): await _test_victory_count()
 	if _mine(): await _test_victory_tabs()
 	if _mine(): _test_sound_setting()
@@ -917,18 +923,32 @@ func _test_player_selection() -> void:
 		_press(screen, "Player_%s" % classes[i].id)
 		await process_frame
 		await process_frame
-		check(screen.selected == i and (screen.find_child("Name", true, false) as Label).text == classes[i].display_name,
+		await create_timer(0.8).timeout # The halves slide.
+		check(screen.selected == i and (screen.find_child("Name", true, false) as Label).text == classes[i].player_name,
 			"clicking %s chooses it" % classes[i].id)
-		check(screen._figures[i].lit and not screen._figures[1 - i].lit, "only the chosen player is lit")
+		check(screen._halves[i].lit and not screen._halves[1 - i].lit, "only the chosen player is lit")
 		var info: Control = screen.find_child("Info", true, false)
-		var words: Label = info.find_child("Description", true, false)
-		check(words.get_line_count() * words.get_line_height() <= 74, "the description of %s fits" % classes[i].id)
-		for row: Control in info.find_children("*", "HBoxContainer", false, false):
-			check(row.position.x + row.size.x < (info.find_child("Play", true, false) as Control).position.x, "the numbers stay left of the buttons")
+		check((info.find_child("Kind", true, false) as Label).text == classes[i].display_name, "%s shows its class" % classes[i].id)
 		var shown := 0
 		for stat: Node in info.find_child("Deck", true, false).get_children():
 			shown += (stat.find_child("Value", true, false) as Label).text.to_int()
 		check(shown == saves.get_deck(classes[i]).size(), "every card of the deck is counted: %d" % shown)
+		# Both names, the numbers and HaloWisp's box are on screen and clear of each other.
+		var parts: Array[Control] = []
+		for part: String in ["Name", "Numbers", "Deck", "Skills", "Description", "Play", "Back", "Speech", "Wisp"]:
+			parts.append(screen.find_child(part, true, false))
+		parts.append(screen.find_child("Other", true, false).get_child(0))
+		for a in parts.size():
+			var rect := parts[a].get_global_rect()
+			check(Rect2(0, 0, 1280, 720).encloses(rect), "%s of %s is on screen: %s" % [parts[a].name, classes[i].id, rect])
+			for b in range(a + 1, parts.size()):
+				check(not rect.intersects(parts[b].get_global_rect()), "%s: %s and %s do not overlap" % [classes[i].id, parts[a].name, parts[b].name])
+		var words: Label = screen.find_child("Words", true, false)
+		for line: String in PlayerSelectLines.OF[classes[i].id] + PlayerSelectLines.LOCKED:
+			words.text = line
+			check(words.get_line_count() * words.get_line_height() <= words.size.y, "the line fits the box: %s" % line)
+		var last_line := PlayerSelectLines.LOCKED[0]
+		check(PlayerSelectLines.pick(classes[i].id, true, last_line) != last_line, "never the same line twice in a row")
 		_check_on_screen(screen, "player selection")
 	_key(KEY_LEFT)
 	check(screen.selected == 0, "left chooses the left player")
@@ -1339,6 +1359,9 @@ func _test_fight_stats() -> void:
 			for event in events:
 				if event["type"] == "trick" and event["step"] == &"bomb":
 					left[event["target"]] = event["hp"]
+				if event["type"] == "called":
+					for called: String in event["units"]:
+						left[called] = sim.find_unit(called).max_hp
 				if event["type"] in ["damage", "lose_hp", "heal"]:
 					var target: String = event["target"]
 					if not target.begins_with("enemy"):
@@ -2312,15 +2335,18 @@ func _test_player_skill_bar() -> void:
 	sim._player_charge[1] = sim.player_skills[1].data.player_charge_turns()
 	screen.call("_after_events")
 	check(bar.is_ready(0) and bar.is_ready(1), "they fill up")
+	var aimer: Node = screen.get("_aim")
 	_key(KEY_W)
-	_key(KEY_W) # The first press waits for a hero, the second leaves the choice to the skill.
-	check(not sim.player_skill_cards()[1]["ready"] and not bar.is_ready(1), "W plays the second")
+	check(aimer.active() and sim.player_skill_cards()[1]["ready"] and bar.is_ready(1), "W picks the second up")
+	_key(KEY_W)
+	check(not sim.player_skill_cards()[1]["ready"] and not bar.is_ready(1), "W again plays it")
 	for foe: BattleUnit in sim.living(BattleSim.Team.ENEMY):
 		foe.max_hp = 100000
 		foe.hp = 100000
 		foe.block = 0
 	sim.living(BattleSim.Team.ENEMY)[0].cell = Vector2i(0, 8)
-	check(screen.play_player_skill(0) and not sim.player_skill_cards()[0]["ready"], "the Detonate goes off at once, without aiming")
+	check(screen.play_player_skill(0) and aimer.active() and sim.player_skill_cards()[0]["ready"], "one press only picks the Detonate up")
+	check(screen.play_player_skill(0) and not sim.player_skill_cards()[0]["ready"], "the second sets it off, without aiming")
 	check(sim.living(BattleSim.Team.ENEMY).all(func(u: BattleUnit) -> bool: return u.hp < u.max_hp), "and hits the whole field, your half too")
 	screen.free()
 
@@ -5465,8 +5491,13 @@ func _test_skill_aiming() -> void:
 			entry["index"] = index
 			break
 	screen._play._apply_events(sim.take_events())
-	check(sim.skill_aim(hero).is_empty() and screen.play_skill(hero) and not aimer.active() and not sim.is_holding(hero),
-			"a skill without a shape plays at once")
+	check(sim.skill_aim(hero).is_empty() and screen.play_skill(hero) and aimer.active() and sim.is_holding(hero),
+			"a skill without a shape is picked up first")
+	screen.play_skill(hero)
+	if aimer.active(): # One that needs a unit stays held.
+		check(not sim.skill_picks(hero).is_empty() and sim.is_holding(hero), "and waits for its unit")
+	else:
+		check(not sim.is_holding(hero), "and the second press plays it")
 	screen.free()
 	run.deck.clear()
 
