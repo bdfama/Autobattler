@@ -55,3 +55,4 @@
 - Stat keys: `burn_hits` (basic attacks), `leech_both` (hit given or taken that takes HP or Shield); `crit` 100+
   ignores the crit cap and, like `dodge` 50+, does not grow.
 - `FightCounts.Kind.FIGHTERS` (no totems), `OPEN_PLACES` (`rules.slots_after(world - 1)` minus heroes placed).
+- Tipping Point (`DoubleHighestEffect`, rule in `TippingPoint.find(sim)`): doubles the highest Burn, Thorns, Regen, Shield or Strength of any living unit as shown (all Strength in one, David's Shield in HP), tie to the enemy. Never scaled, Block and relic bonuses don't touch it; Burn through `double_burn`. Empty find = `card_refusal`; `aim_targets` returns the unit; the bot only plays it when it helps your side. Event `tipping_point` {target, kind, name, amount, after}.
