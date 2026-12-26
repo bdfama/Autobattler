@@ -25,6 +25,8 @@ var instance: CardInstance
 var level: int = 1
 var interactive: bool = true
 var compact: bool = false
+## A combat card drawn at this width instead of full or compact; 0 = not. Set before setup.
+var width: float = 0.0
 ## No rules text, so the picture gets the room. Set before setup.
 var textless: bool = false
 ## Null: the look of the player's class (CardLook.current). Set before setup.
@@ -73,6 +75,8 @@ func _build() -> void:
 	for child in get_children():
 		child.queue_free()
 	var s := COMPACT_SCALE if compact else FULL_SCALE
+	if width > 0.0:
+		s = width / TEMPLATE_SIZE.x
 	custom_minimum_size = TEMPLATE_SIZE * s
 	size = custom_minimum_size
 	mouse_filter = Control.MOUSE_FILTER_STOP if interactive or draggable else Control.MOUSE_FILTER_PASS
