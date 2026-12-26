@@ -11,6 +11,7 @@ const START_RELIC_CARDS := 2 ## Cards that come with a start relic of an element
 const HERO_PICKS: Array[StringName] = [&"deck_hero", &"recruit"]
 const SHOP_FALLEN := 3 ## Fallen heroes a shop sells back at most.
 const LOW_HP_WIN := 15 ## "Win with low HP" unlock goal: fewer HP than this.
+const PERK_CHOICES := 3
 
 var active: bool = false
 ## This run is the one in the autosave (RunSave), so ending it clears the file. Runs that
@@ -183,126 +184,13 @@ func start_tutorial(p_seed: int = 0) -> void:
 
 ## `p_deck` replaces the saved deck of the class.
 func start_run(p_class: PlayerClassData, p_seed: int = 0, p_deck: Array[CardData] = []) -> void:
-	tutorial = TutorialRun.new()
-	chooses_cards = true
-	rules = CardDB.rules
-	BossRuleData.worlds = rules.worlds_per_run
-	owns_save = false
-	player_class = p_class
-	player_skills = SaveManager.get_player_skills(player_class)
-	ultimate_charge = 0.0
-	awakening_seen = 0
-	_noted_fight = Vector2i(-1, -1)
-	seed_value = p_seed if p_seed != 0 else int(Time.get_unix_time_from_system())
-	rng.seed = seed_value
-	max_hp = player_class.max_hp
-	hp = max_hp
-	gold = player_class.starting_gold
-	deck.clear()
-	fallen.clear()
-	_rolled_gold = -1
-	last_interest = 0
-	last_fast_gold = 0
-	_pace_noted = false
-	rewards_done = false
-	shop_rerolls = 0
-	retrained = false
-	shop_locked = false
-	shop_kept = {}
-	pack_state = PackRules.new()
-	quota = RarityQuota.new()
-	quota.begun = true
-	board.clear()
-	relics.clear()
-	relic_stacks.clear()
-	fight_log.clear()
-	bosses_beaten = 0
-	chest_turns = 0
-	chest_seconds = 0.0
-	chest_par_turns = 0
-	boss_chest = {}
-	fight_rating = {}
-	found_cards.clear()
-	world_unlocks.clear()
-	spare_finds.clear()
-	_team_fingerprint = ""
-	afflictions.clear()
-	blessings.clear()
-	last_curse_text = ""
-	pending_level_ups.clear()
-	_acquired_heroes.clear()
-	_granted.clear()
-	_companions.clear()
-	totem_offer.clear()
-	last_unlocked_class = &""
-	merges_left = 0 # The first merge comes after the first fight.
-	act = 1
-	you = CardInstance.new()
-	you.is_you = true
-	pending_picks.clear()
-	used_encounters.clear()
-	used_tricks.clear()
-	start_element = CardData.Element.NEUTRAL
-	start_relic_exclude.assign(SaveManager.last_start_relics)
-	bans.clear()
-	boss_swaps = 0
-	has_ban_breaker = false
-	last_gold_lost = 0
-	_fight_sim = null
-	_deal_starting_cards(SaveManager.get_deck(player_class) if p_deck.is_empty() else p_deck)
-	for card in player_class.starting_extras:
-		_add_or_merge(card)
-	if rules.start_relic_enabled:
-		_queue_pick(&"relic", &"start")
-	current_node = -1
-	_join_deck()
-	gems_earned = 0
-	pending_relic_choice = false
-	floor_offset = 0
-	cleared_all_acts = false
-	pending_next_act = false
-	card_raise = false
-	final_boss_id = SaveManager.next_boss()
-	boss_ids.clear()
-	RunMap.draw_bosses(self)
-	_update_you_slots()
-	RunMap.generate_map(self)
-	RunMap.roll_bans(self)
-	active = true
-	changed.emit()
+	RunStart.start_run(self, p_class, p_seed, p_deck)
 
 
 ## You start with all combat cards. Heroes and gear wait in the reserve for the picks, and so
 ## do the cards of a later world.
 func _deal_starting_cards(cards: Array[CardData]) -> void:
-	reserve.clear()
-	var shuffled := cards.filter(func(c: CardData) -> bool: return c.fits_class(_class_id()))
-	for i in range(shuffled.size() - 1, 0, -1):
-		var j := rng.randi_range(0, i)
-		var tmp: CardData = shuffled[i]
-		shuffled[i] = shuffled[j]
-		shuffled[j] = tmp
-	for card: CardData in shuffled:
-		if not card.is_combat_card() or card.min_act > act:
-			reserve.append(card)
-			continue
-		_add_or_merge(card)
-		if player_class.own_cards.has(card):
-			deck.back().own_card = true
-
-
-## A class with a hero or item limit has no start pick for it: those of its deck join at once.
-func _join_deck() -> void:
-	if player_class.hero_limit > 0 and places_heroes():
-		for data: CardData in reserve.filter(_is_hero):
-			acquire(data, true)
-	else:
-		_queue_pick(&"deck_hero", &"start")
-	if player_class.item_limit > 0:
-		for data: CardData in reserve.filter(func(c: CardData) -> bool: return c.is_gear()):
-			acquire(data)
-	else:
-		_queue_pick(&"deck_skill", &"start")
+	RunStart._deal_starting_cards(self, cards)
 
 
 ## Run saves from before Player setup have no skills, older ones may hold a skill that was replaced.
@@ -708,53 +596,7 @@ func _first_hand_less() -> int:
 ## The same instances as long as nothing about the skill or its wearer changes. `fighting` leaves
 ## out the skills of heroes on the bench.
 func granted_cards(fighting := true) -> Array[CardInstance]:
-	var list: Array[CardInstance] = []
-	for holder in _holders():
-		if fighting and not holder.is_you and not is_on_board(holder):
-			continue
-		for gear in holder.items:
-			for half: Array in [[gear.data, gear.level], [gear.part, gear.part_level]]:
-				if half[0] != null and half[0].granted_card != null:
-					list.append_array(_granted_by(holder, gear, half[0], half[1]))
-		if holder.uses_kit():
-			list.append_array(_hero_cards(holder))
-	return list
-
-
-## The CARDs and the ULTIMATE of a hero. The same instances for the whole run; their text follows its stats.
-func _hero_cards(hero: CardInstance) -> Array[CardInstance]:
-	var cards: Array[CardInstance] = []
-	var stats := HeroStats.of(hero, rules)
-	var last: CardInstance = null
-	for move in hero.hero_moves():
-		if move.is_ultimate() and last != null:
-			last.data = last.data.with_move(move, stats) # Merged: both ultimates in one card.
-			continue
-		var slot := "%d:%s" % [hero.uid, move.id]
-		if not _granted.has(slot):
-			var made := CardInstance.new(null, 1)
-			made.hero = hero
-			_granted[slot] = {"key": "", "cards": [made] as Array[CardInstance]}
-		var card: CardInstance = _granted[slot]["cards"][0]
-		card.data = move.make_card(hero.data.unit if HeroMoveData.owns(hero.data.unit, move) else hero.part.unit, stats)
-		cards.append(card)
-		if move.is_ultimate():
-			last = card
-	return cards
-
-
-func _granted_by(holder: CardInstance, gear: CardInstance, skill: CardData, level: int) -> Array[CardInstance]:
-	var cards: Array[CardInstance] = []
-	var extra := 0 if holder.is_you else roundi(preview_unit(holder).skill_armor * skill.granted_thorns_per_def)
-	var slot := "%d:%s" % [gear.uid, skill.id]
-	var key := "%d:%d:%d" % [holder.uid, level, extra]
-	if not _granted.has(slot) or _granted[slot]["key"] != key:
-		var data := skill.granted_card.with_thorns(level, extra, holder.data.display_name if holder.data != null else "")
-		for i in skill.granted_count:
-			cards.append(CardInstance.new(data, level))
-		_granted[slot] = {"key": key, "cards": cards}
-	cards.assign(_granted[slot]["cards"])
-	return cards
+	return RunBoard.granted_cards(self, fighting)
 
 
 ## Every hero you own, on the board or not. Without totems.
@@ -825,253 +667,40 @@ func _roster_refuses(data: CardData) -> bool:
 ## the latest reason. Apart are the two picks a run
 ## starts with. Returns the pick.
 func _queue_pick(kind: StringName, why: StringName = &"") -> Dictionary:
-	var options: Array[CardData] = []
-	var place := Vector2i(act, current_node)
-	if kind in HERO_PICKS and why != &"start":
-		for pick in pending_picks:
-			if not pick["kind"] in HERO_PICKS or pick.get("place") != place:
-				continue
-			if kind == &"deck_hero":
-				pick["kind"] = kind
-				pick["why"] = why
-				pick["options"] = options # They may be rolled for a recruit.
-			return pick
-	pending_picks.append({"kind": kind, "options": options, "why": why, "place": place})
-	return pending_picks.back()
+	return RunPicks._queue_pick(self, kind, why)
 
 
 ## The pick the player has to make now, {} without one. Its options are rolled the first time
 ## (a hero pick with too few is filled up); picks without any option disappear.
 func next_pick() -> Dictionary:
-	while not pending_picks.is_empty():
-		var pick := pending_picks[0]
-		if pick["kind"] == &"relic":
-			if _fill_relic_pick(pick):
-				return pick
-			pending_picks.pop_front()
-			continue
-		var options: Array[CardData] = []
-		options.assign((pick["options"] as Array).filter(can_acquire))
-		if pick.get("why") == &"start" and pick["kind"] == &"deck_hero":
-			options.assign(options.filter(func(c: CardData) -> bool: return find_instance(c) == null))
-		if options.is_empty() and pick["kind"] != &"deck_hero":
-			options = _roll_pick(pick["kind"])
-		elif pick["kind"] == &"deck_hero" and options.size() < PICK_OPTIONS:
-			_fill_hero_options(options, pick.get("exclude", []))
-		if pick.get("why") == &"start" and pick["kind"] == &"deck_hero":
-			_offer_start_element(options)
-		if not options.is_empty():
-			pick["options"] = options
-			return pick
-		pending_picks.pop_front()
-	return {}
+	return RunPicks.next_pick(self)
 
 
 ## Takes option `index` of next_pick(). Returns the text of acquire(), "" without such an option.
 func take_pick(index: int) -> String:
-	var pick := next_pick()
-	if pick.is_empty() or index < 0 or index >= pick["options"].size():
-		return ""
-	if pick["kind"] == &"relic":
-		return _take_start_relic(pick["options"][index])
-	var data: CardData = pick["options"][index]
-	var level := pick_level(data)
-	pending_picks.pop_front()
-	var owned := deck.size()
-	var text := acquire(data)
-	# Replacements and heroes of later worlds start above level 1, with a perk for every level.
-	if deck.size() > owned and data.kind == CardData.Kind.HERO:
-		var card: CardInstance = deck.back()
-		if card.uses_kit() and mini(level, max_level_of(data)) > 1:
-			LevelChoice.arrive(card, mini(level, max_level_of(data)), CardDB.library, pending_level_ups, rng, 2)
-		while card.level < mini(level, max_level_of(data)):
-			card.level += 1
-			_queue_level_up(card)
-		changed.emit()
-	return text
+	return RunPicks.take_pick(self, index)
 
 
 ## The level `data` has after taking it in the pick of next_pick().
 func pick_level(data: CardData) -> int:
-	if find_instance(data) != null:
-		return level_after_acquire(data)
-	var level := int(next_pick().get("level", 1))
-	if data.kind == CardData.Kind.HERO and not data.is_totem():
-		return maxi(level, rules.hero_join_levels[clampi(act, 1, rules.hero_join_levels.size()) - 1])
-	return level
+	return RunPicks.pick_level(self, data)
 
 
 ## Only a recruit or a spell can be turned down.
 func skip_pick() -> bool:
-	if next_pick().get("kind") not in [&"recruit", &"deck_spell"]:
-		return false
-	pending_picks.pop_front()
-	changed.emit()
-	return true
+	return RunPicks.skip_pick(self)
 
 
 # ---------------------------------------------------------------- start relic
 
-## Rolls the options of the &"relic" pick once. False when there is nothing to offer.
-func _fill_relic_pick(pick: Dictionary) -> bool:
-	var options: Array[RelicData] = []
-	for relic: Variant in pick["options"]: # An unrolled pick holds an empty Array[CardData].
-		if relic is RelicData and not relics.has(relic):
-			options.append(relic)
-	if not options.is_empty():
-		pick["options"] = options
-		return true
-	var all: Array[RelicData] = []
-	for relic in CardDB.all_relics():
-		if relic.start_choice and not relics.has(relic) and (places_heroes() or not relic.needs_heroes):
-			all.append(relic)
-	# One with an element and one without, the third any.
-	for with_element: bool in [true, false]:
-		_pick_start_relic(options, all.filter(func(r: RelicData) -> bool:
-				return (r.element != CardData.Element.NEUTRAL) == with_element))
-	while options.size() < PICK_OPTIONS and options.size() < all.size():
-		_pick_start_relic(options, all.filter(func(r: RelicData) -> bool: return not options.has(r)))
-	if options.is_empty():
-		return false
-	RunOffers.shuffle(self, options)
-	_set_start_relics(pick, options)
-	if tracks_bosses():
-		var ids: Array[StringName] = []
-		ids.assign(options.map(func(r: RelicData) -> StringName: return r.id))
-		SaveManager.note_start_relics(ids)
-	return true
-
-
-## One of `pool`, if it has any: preferably not offered at the start of the previous run.
-func _pick_start_relic(options: Array[RelicData], pool: Array) -> void:
-	var fresh := pool.filter(func(r: RelicData) -> bool: return not start_relic_exclude.has(r.id))
-	var from := pool if fresh.is_empty() else fresh
-	if not from.is_empty():
-		options.append(from[rng.randi_range(0, from.size() - 1)])
-
-
-## Puts these options in the start relic pick, each with its two cards.
-func _set_start_relics(pick: Dictionary, options: Array[RelicData]) -> void:
-	var cards := {}
-	for relic in options:
-		cards[relic.id] = _roll_start_cards(relic)
-	pick["options"] = options
-	pick["cards"] = cards
-
-
 ## For balance runs and tests: these relics are the options of the waiting start relic pick.
 func offer_start_relics(options: Array[RelicData]) -> bool:
-	if next_pick().get("kind") != &"relic":
-		return false
-	_set_start_relics(pending_picks[0], options)
-	return true
-
-
-## Two Common combat cards of the relic's element (the same one twice if there is only one).
-func _roll_start_cards(relic: RelicData) -> Array[CardData]:
-	if relic.element == CardData.Element.NEUTRAL:
-		return [] as Array[CardData]
-	var pool := _offer_pool().filter(func(c: CardData) -> bool:
-		return c.is_castable() and c.element == relic.element and c.rarity == CardData.Rarity.COMMON)
-	var cards := RunOffers.draw_offers(self, pool, START_RELIC_CARDS, Callable(), 0.0, false)
-	if cards.size() == 1:
-		cards.append(cards[0])
-	return cards
+	return RunPicks.offer_start_relics(self, options)
 
 
 ## The cards that come with `relic` in the waiting start relic pick; none without an element.
 func start_relic_cards(relic: RelicData) -> Array[CardData]:
-	var cards: Array[CardData] = []
-	for pick in pending_picks:
-		if pick["kind"] == &"relic":
-			cards.assign(pick.get("cards", {}).get(relic.id, []))
-	return cards
-
-
-func _take_start_relic(relic: RelicData) -> String:
-	var cards := start_relic_cards(relic)
-	pending_picks.pop_front()
-	add_relic(relic)
-	start_element = relic.element
-	for card in cards:
-		CardFinds.taken(self, card)
-		_add_or_merge(card)
-	changed.emit()
-	return "%s joins your relics." % relic.display_name
-
-
-## A start relic with an element brings at least one hero of it into the start hero pick, if your
-## reserve has one and you have none yet.
-func _offer_start_element(options: Array[CardData]) -> void:
-	var of_element := func(c: CardData) -> bool: return c.element == start_element
-	if start_element == CardData.Element.NEUTRAL or options.any(of_element) \
-			or heroes().any(func(hero: CardInstance) -> bool: return hero.defense_element() == start_element):
-		return
-	var pool := reserve.filter(func(c: CardData) -> bool:
-		return _is_hero(c) and not c.shelved and _suits(c) and can_acquire(c) and of_element.call(c))
-	if pool.is_empty():
-		return
-	var hero: CardData = pool[rng.randi_range(0, pool.size() - 1)]
-	if options.size() < PICK_OPTIONS:
-		options.append(hero)
-	else:
-		options[rng.randi_range(0, options.size() - 1)] = hero
-
-
-## deck_skill comes from the reserve; a deck_spell is any spell, often one you own (it levels up);
-## a recruit is any other hero, often one you own. A class that places no heroes gets no hero
-## picks after the start, so its recruits can also be the heroes left in its deck.
-func _roll_pick(kind: StringName) -> Array[CardData]:
-	if kind == &"deck_spell":
-		return RunOffers.draw_offers(self, _offer_pool().filter(func(c: CardData) -> bool: return c.is_castable()),
-				PICK_OPTIONS, RunOffers.is_known_spell.bind(self), rules.known_spell_share, true)
-	if kind == &"recruit":
-		var pool := _recruit_pool()
-		if not places_heroes():
-			pool.append_array(reserve.filter(func(c: CardData) -> bool:
-				return _is_hero(c) and not c.shelved and _suits(c) and can_acquire(c)))
-		return RunOffers.draw_offers(self, pool, PICK_OPTIONS, RunOffers.is_known_hero.bind(self), rules.known_hero_share, false)
-	var pool := reserve.filter(func(c: CardData) -> bool:
-		return c.is_gear() and not c.shelved and _suits(c) and can_acquire(c))
-	return RunOffers.draw_offers(self, pool, PICK_OPTIONS, Callable(), 0.0, false)
-
-
-## A hero pick always has PICK_OPTIONS choices while there are enough: your own heroes from the
-## reserve first, then (not for a replacement) those of the class's starting deck, then any
-## hero you could recruit. Never one you own, the pick has to bring an extra hero; only with a
-## full roster it levels one of yours up instead.
-func _fill_hero_options(options: Array[CardData], exclude: Array) -> void:
-	var groups: Array = [reserve]
-	# With a hero limit the starting deck is just the hero you began with.
-	if exclude.is_empty() and player_class.hero_limit == 0:
-		groups.append(player_class.starting_deck)
-	groups.append(_recruit_pool())
-	for group: Array in groups:
-		var pool: Array = []
-		for c: CardData in group:
-			if _is_hero(c) and not c.shelved and _suits(c) and can_acquire(c) \
-					and not options.has(c) and not exclude.has(c) and not pool.has(c) and find_instance(c) == null:
-				pool.append(c)
-		if options.size() < PICK_OPTIONS and not pool.is_empty():
-			options.append_array(RunOffers.draw_offers(self, pool, PICK_OPTIONS - options.size(), Callable(), 0.0, false))
-	if player_class.hero_limit > 0:
-		_fit_one_hero(options, exclude)
-	if options.is_empty() and heroes().size() >= roster_limit():
-		var own: Array = []
-		for hero in heroes():
-			if not own.has(hero.data) and can_acquire(hero.data):
-				own.append(hero.data)
-		options.append_array(RunOffers.draw_offers(self, own, PICK_OPTIONS, Callable(), 0.0, false))
-
-
-## At least one of the heroes to choose from fits your build, while there is such a hero.
-func _fit_one_hero(options: Array[CardData], exclude: Array) -> void:
-	if options.is_empty() or options.any(fits_build):
-		return
-	var pool := _recruit_pool().filter(func(c: CardData) -> bool:
-		return fits_build(c) and can_acquire(c) and not exclude.has(c) and find_instance(c) == null)
-	if not pool.is_empty():
-		options[rng.randi_range(0, options.size() - 1)] = pool[rng.randi_range(0, pool.size() - 1)]
+	return RunPicks.start_relic_cards(self, relic)
 
 
 func _recruit_pool() -> Array:
@@ -1087,57 +716,23 @@ func companion_limit() -> int:
 
 ## The heroes that lend their skill cards in a fight, in deck order.
 func companions() -> Array[CardInstance]:
-	return heroes().filter(func(c: CardInstance) -> bool: return _companions.has(c)).slice(0, companion_limit())
+	return RunBoard.companions(self)
 
 
 ## Takes a hero along or lets it rest. False if there is no room or it is not such a hero.
 func set_companion(card: CardInstance, on: bool) -> bool:
-	if places_heroes() or not heroes().has(card):
-		return false
-	var chosen := companions()
-	if chosen.has(card) == on:
-		return true
-	if on and chosen.size() >= companion_limit():
-		return false
-	if on:
-		_companions.append(card)
-	else:
-		_companions.erase(card)
-	changed.emit()
-	return true
+	return RunBoard.set_companion(self, card, on)
 
 
 ## Resting heroes take the free places, in deck order.
 func _fill_companions() -> void:
-	for hero in heroes():
-		if companions().size() >= companion_limit():
-			return
-		if not _companions.has(hero):
-			_companions.append(hero)
+	RunBoard._fill_companions(self)
 
 
 ## After loading a run: one from before a class stopped placing heroes takes them off the board,
 ## with their gear back in the bag. Also empties You of a class that no longer wears items.
 func settle_class() -> void:
-	_update_you_slots()
-	# Old saves may still wait with a perk choice for a spell that gets none any more.
-	pending_level_ups = pending_level_ups.filter(func(e: Dictionary) -> bool: return not _levels_without_perk(e["card"]))
-	if places_heroes():
-		return
-	var changed_class := false
-	for hero in heroes():
-		if hero.offstage:
-			continue
-		changed_class = true
-		if is_on_board(hero):
-			board.erase(hero_cell(hero))
-		for item in hero.items:
-			item.locked = false
-		hero.items.clear()
-		hero.wound = 0.0
-		hero.offstage = true
-	if changed_class:
-		_fill_companions()
+	RunBoard.settle_class(self)
 
 
 # ---------------------------------------------------------------- board and gear
@@ -1176,14 +771,7 @@ func hero_cell(card: CardInstance) -> Vector2i:
 
 
 func place_hero(card: CardInstance, cell: Vector2i) -> bool:
-	if not _can_stand(card) or not BattleSim.is_player_cell(cell) or board.has(cell):
-		return false
-	if not card.data.is_totem() and board.values().filter(
-			func(c: CardInstance) -> bool: return not c.data.is_totem()).size() >= board_limit():
-		return false
-	board[cell] = card
-	changed.emit()
-	return true
+	return RunBoard.place_hero(self, card, cell)
 
 
 ## The battlefield of the current fight.
@@ -1216,27 +804,12 @@ func take_totem_offer(index: int) -> bool:
 ## Heroes keep their cells between fights; those whose cell does not exist on this
 ## battlefield move to the nearest free one.
 func settle_board() -> void:
-	var layout := board_layout()
-	for cell: Vector2i in board.keys():
-		if layout.has_cell(cell):
-			continue
-		var spot := layout.nearest_free(cell, board, BattleSim.PLAYER_FIRST_ROW, BattleSim.BOARD_HEIGHT - 1)
-		if spot != Vector2i(-1, -1):
-			board[spot] = board[cell]
-			board.erase(cell)
+	RunBoard.settle_board(self)
 
 
 ## Moves (or swaps) heroes on the board during preparation.
 func move_hero(from: Vector2i, to: Vector2i) -> void:
-	if not board.has(from) or not BattleSim.is_player_cell(to) or from == to:
-		return
-	var other: CardInstance = board.get(to)
-	board[to] = board[from]
-	if other != null:
-		board[from] = other
-	else:
-		board.erase(from)
-	changed.emit()
+	RunBoard.move_hero(self, from, to)
 
 
 ## Takes a hero off the board; it waits on the bench with its gear.
@@ -1250,82 +823,29 @@ func bench_hero(card: CardInstance) -> bool:
 
 ## Why this hero (or You) can't wear this item at all, "" if it can. `slot`: the one it would go in.
 func gear_refusal(gear: CardInstance, hero: CardInstance, slot: int = -1) -> String:
-	var reason := ItemRules.legendary_refusal(gear, hero, slot, holder_of(gear))
-	if reason != "":
-		return reason
-	var pieces: Array[CardData] = [gear.data]
-	if gear.part != null:
-		pieces.append(gear.part)
-	if hero.is_you:
-		if not you_wears_items():
-			return "You can't wear items."
-		return "Only a hero can use %s." % gear.get_display_name() if pieces.any(func(c: CardData) -> bool: return c.gear_rule != &"") else ""
-	return ""
+	return RunBoard.gear_refusal(self, gear, hero, slot)
 
 
 ## Equips an item or skill for free on a hero or on `you`, from the bag or another holder.
 ## Gear that was in `slot` (or the first unlocked one when full) swaps places with it.
 ## Locked gear can't be moved or replaced.
 func equip(gear: CardInstance, hero: CardInstance, slot: int = -1) -> bool:
-	if not gear.data.is_gear() or hero.item_slots() <= 0 or hero.items.has(gear) or gear_refusal(gear, hero, slot) != "":
-		return false
-	var from := holder_of(gear)
-	if from != null and gear.locked:
-		return false
-	var index := -1
-	if slot >= 0 and slot < hero.items.size():
-		index = slot
-		if hero.items[index].locked:
-			return false
-	elif not hero.has_free_item_slot():
-		for i in hero.items.size():
-			if not hero.items[i].locked:
-				index = i
-				break
-		if index < 0:
-			return false
-	if index >= 0 and gear_refusal(gear, hero, index) != "": # The swapped item has to fit too.
-		return false
-	var from_index := from.items.find(gear) if from != null else -1
-	if from != null:
-		from.items.remove_at(from_index)
-	if index < 0:
-		hero.items.append(gear)
-	else:
-		if from != null:
-			from.items.insert(from_index, hero.items[index])
-		hero.items[index] = gear
-	changed.emit()
-	return true
+	return RunBoard.equip(self, gear, hero, slot)
 
 
 ## Puts equipped gear back in the bag (free), unless it is locked.
 func unequip(gear: CardInstance) -> bool:
-	var hero := holder_of(gear)
-	if hero == null or gear.locked:
-		return false
-	hero.items.erase(gear)
-	changed.emit()
-	return true
+	return RunBoard.unequip(self, gear)
 
 
 ## A fight starts: the gear of board heroes and you is stuck until it is freed.
 func lock_gear() -> void:
-	var holders: Array = board.values()
-	if you != null:
-		holders.append(you)
-	for holder: CardInstance in holders:
-		for item in holder.items:
-			item.locked = true
-	changed.emit()
+	RunBoard.lock_gear(self)
 
 
 ## Frees all gear (every new world).
 func unlock_gear() -> void:
-	for holder in _holders():
-		for item in holder.items:
-			item.locked = false
-	changed.emit()
+	RunBoard.unlock_gear(self)
 
 
 ## False for a class whose Player has no item slots at all.
@@ -1336,46 +856,18 @@ func you_wears_items() -> bool:
 ## Slots of `you`: more per act (up to the maximum) plus relic slots, none for a class that
 ## doesn't wear items. Overflow goes to the bag.
 func _update_you_slots() -> void:
-	if you == null:
-		return
-	var count := mini(rules.you_slots + act - 1, rules.you_max_slots)
-	for relic in bonuses():
-		for effect in relic.effects:
-			if effect != null and effect.has_method(&"you_slots"):
-				count += int(effect.call(&"you_slots"))
-	you.slots = maxi(count, 0) if you_wears_items() else 0
-	while you.items.size() > you.slots:
-		var dropped: CardInstance = you.items.pop_back()
-		dropped.locked = false
+	RunBoard._update_you_slots(self)
 
 
 ## The hero as it would enter a fight now, with level, gear, perks, relics and wounds applied.
 ## A hero on the board fights next to the others; a bench hero or companion is shown alone.
 ## For `you` it is the commander, next to the heroes on the board.
 func preview_unit(hero: CardInstance) -> BattleUnit:
-	if hero.is_you:
-		return _preview_sim(_board_entries(), total_floor()).commander
-	if is_on_board(hero):
-		for unit in _preview_sim(_board_entries(), 1).units:
-			if unit.card == hero:
-				return unit
-	# On the bench, or fused away by Forced Fusion.
-	var cell := hero_cell(hero)
-	if not is_on_board(hero):
-		# Any row outside the preferred zone, so there is no zone bonus.
-		cell = Vector2i(0, BattleSim.BOARD_HEIGHT - 1 if hero.data.unit.preferred_zone == UnitData.Zone.FRONT else BattleSim.PLAYER_FIRST_ROW)
-	return _preview_sim([{"card": hero, "cell": cell}], 1).units[0]
-
-
-func _board_entries() -> Array:
-	var entries: Array = []
-	for cell: Vector2i in board:
-		entries.append({"card": board[cell], "cell": cell})
-	return entries
+	return RunBoard.preview_unit(self, hero)
 
 
 func _preview_sim(entries: Array, floor_no: int) -> BattleSim:
-	return BattleSim.new(rules, PlayerHp.to_points(hp), PlayerHp.to_points(max_hp), entries, EncounterData.new(), floor_no, bonuses(), 1, act, you, relic_stacks)
+	return RunBoard._preview_sim(self, entries, floor_no)
 
 
 ## Adds a card. A hero with the same name levels up, a spell you already have upgrades all its
@@ -1415,11 +907,7 @@ func copies_of(data: CardData) -> Array[CardInstance]:
 
 ## Spells and player cards that can still level up, one per card.
 func upgradable_spells() -> Array[CardInstance]:
-	var list: Array[CardInstance] = []
-	for card in deck:
-		if card.data.is_castable() and card.level < rules.max_level and find_instance(card.data) == card:
-			list.append(card)
-	return list
+	return RunLevels.upgradable_spells(self)
 
 
 func has_card_raise() -> bool:
@@ -1453,14 +941,7 @@ func cheapest_upgrade() -> int:
 ## Levels up every copy of a spell and lets the player pick a perk.
 ## Copies of a merged spell can differ in level; those at the maximum are left alone.
 func upgrade_spell(data: CardData) -> String:
-	var copies := copies_of(data).filter(func(c: CardInstance) -> bool: return c.level < rules.max_level)
-	if copies.is_empty():
-		return "%s is already max level." % data.display_name
-	for card in copies:
-		card.level += 1
-	_queue_level_up(copies[0], copies)
-	changed.emit()
-	return "%s reached level %d%s" % [data.display_name, copies.map(func(c: CardInstance) -> int: return c.level).min(), " (all %d copies)!" % copies.size() if copies.size() > 1 else "!"]
+	return RunLevels.upgrade_spell(self, data)
 
 
 func _add_or_merge(data: CardData, origin: CardInstance.Origin = CardInstance.Origin.NONE) -> String:
@@ -1491,13 +972,7 @@ func _add_or_merge(data: CardData, origin: CardInstance.Origin = CardInstance.Or
 
 ## One level for an owned hero, with its level-up choices. Returns a short text for the UI.
 func level_hero(card: CardInstance) -> String:
-	if card.level >= max_level_of(card.data):
-		return "%s is already max level." % card.data.display_name
-	card.level += 1
-	if card.uses_kit():
-		card.part_level = card.level
-	_queue_level_up(card)
-	return "%s reached level %d!" % [card.data.display_name, card.level]
+	return RunLevels.level_hero(self, card)
 
 
 # ---------------------------------------------------------------- origins and merging
@@ -1505,53 +980,23 @@ func level_hero(card: CardInstance) -> String:
 ## Nature or Mech: fixed per hero. Heroes without a type roll it, the same until you acquire them.
 ## Totems have none.
 func offered_origin(data: CardData) -> CardInstance.Origin:
-	if data.kind != CardData.Kind.HERO or data.is_totem():
-		return CardInstance.Origin.NONE
-	match data.unit.hero_type:
-		UnitData.HeroType.NATURE:
-			return CardInstance.Origin.NATURE
-		UnitData.HeroType.MECH:
-			return CardInstance.Origin.MECH
-	var roll := RandomNumberGenerator.new()
-	roll.seed = hash("%d:%s:%d" % [seed_value, data.id, int(_acquired_heroes.get(data.id, 0))])
-	return CardInstance.Origin.NATURE if roll.randi_range(0, 1) == 0 else CardInstance.Origin.MECH
+	return RunMerges.offered_origin(self, data)
 
 
 ## The hero a copy of this origin levels up: the same origin first, then a hybrid with this
 ## hero as main. Prefers one below the maximum level. Null if the copy is a new hero.
 func _matching_hero(data: CardData, origin: CardInstance.Origin) -> CardInstance:
-	var same: Array[CardInstance] = []
-	var hybrids: Array[CardInstance] = []
-	for card in deck:
-		if card.uses_kit() and (card.data == data or card.part == data):
-			return card
-		if card.data != data:
-			continue
-		if card.origin == origin or card.origin == CardInstance.Origin.NONE:
-			same.append(card)
-		elif card.origin == CardInstance.Origin.HYBRID:
-			hybrids.append(card)
-	var found := same + hybrids
-	for card in found:
-		if card.level < max_level_of(card.data):
-			return card
-	return found[0] if not found.is_empty() else null
+	return RunMerges._matching_hero(self, data, origin)
 
 
 ## Two different hero instances, one Nature and one Mech, while a merge is left.
 func can_merge_heroes(keep: CardInstance, other: CardInstance) -> bool:
-	return merges_left > 0 and are_mergeable_heroes(keep, other)
+	return RunMerges.can_merge_heroes(self, keep, other)
 
 
 ## Like can_merge_heroes(), whether or not a merge is left.
 func are_mergeable_heroes(keep: CardInstance, other: CardInstance) -> bool:
-	if keep == other or keep.is_you or other.is_you:
-		return false
-	for hero: CardInstance in [keep, other]:
-		if hero.data.kind != CardData.Kind.HERO or hero.data.is_totem() or hero.offstage:
-			return false
-	var origins := [keep.origin, other.origin]
-	return origins.has(CardInstance.Origin.NATURE) and origins.has(CardInstance.Origin.MECH)
+	return RunMerges.are_mergeable_heroes(self, keep, other)
 
 
 ## `keep` becomes the hybrid and keeps its gear and wound; `other` leaves the run.
@@ -1559,261 +1004,86 @@ func are_mergeable_heroes(keep: CardInstance, other: CardInstance) -> bool:
 ## It gets every skill of `other` except `dropped` (HeroSkill indexes of the new level), and the
 ## Detonate `detonate` (-1 = the one it has or the default).
 func merge_heroes(keep: CardInstance, other: CardInstance, dropped: Array[int] = [], detonate := -1) -> String:
-	if not can_merge_heroes(keep, other):
-		return "These heroes can't be merged."
-	var highest := maxi(keep.level, other.level)
-	merges_left -= 1
-	_blend(keep, other, dropped, detonate)
-	# The merge chose the Detonate already.
-	pending_level_ups = pending_level_ups.filter(func(e: Dictionary) -> bool:
-		return not e.has("detonates") or (e["card"] != keep and e["card"] != other))
-	_move_level_ups(other, keep)
-	if keep.uses_kit():
-		LevelChoice.refresh(keep, CardDB.library, pending_level_ups, rng)
-		_queue_skill_drops(keep)
-	# A fusion skill replaces the perk pick of the merge.
-	if keep.level > highest and CardDB.fusion_of(keep.data.unit) == null:
-		_queue_level_up(keep)
-	var spot := hero_cell(other) if is_on_board(other) and not is_on_board(keep) else Vector2i(-1, -1)
-	remove_card(other) # Its gear goes back to the bag, unlocked.
-	if spot != Vector2i(-1, -1):
-		place_hero(keep, spot)
-	return "%s and %s merged into a %s hero!" % [keep.data.display_name, other.data.display_name, keep.origin_name()]
+	return RunMerges.merge_heroes(self, keep, other, dropped, detonate)
 
 
 ## Two different skills in the bag, neither fused yet.
 func can_fuse_skills(a: CardInstance, b: CardInstance) -> bool:
-	if not BattleSim.hero_pairs or a == b or a.is_you or b.is_you:
-		return false
-	for skill: CardInstance in [a, b]:
-		if skill.data.kind != CardData.Kind.SKILL or skill.part != null or not deck.has(skill) or holder_of(skill) != null:
-			return false
-	return not (ItemRules.is_legendary(a) and ItemRules.is_legendary(b)) # One hero holds one Legendary.
+	return RunMerges.can_fuse_skills(self, a, b)
 
 
 ## `a` does the work of both skills in one slot; `b` leaves the run.
 func fuse_skills(a: CardInstance, b: CardInstance) -> String:
-	if not can_fuse_skills(a, b):
-		return "These skills can't be fused."
-	var highest := maxi(a.level, b.level)
-	_blend(a, b)
-	_move_level_ups(b, a)
-	if a.level > highest:
-		_queue_level_up(a)
-	remove_card(b)
-	return "%s and %s fused into %s!" % [a.data.display_name, b.data.display_name, a.get_display_name()]
+	return RunMerges.fuse_skills(self, a, b)
 
 
 ## A throwaway copy showing the result of a merge or fusion, or null. Changes nothing.
 func merge_preview(keep: CardInstance, other: CardInstance, dropped: Array[int] = [], detonate := -1) -> CardInstance:
-	if not can_merge_heroes(keep, other) and not can_fuse_skills(keep, other):
-		return null
-	var copy := CardInstance.new(keep.data, keep.level)
-	copy.origin = keep.origin
-	copy.items = keep.items.duplicate()
-	copy.perks = keep.perks.duplicate()
-	copy.wound = keep.wound
-	copy.scars = keep.scars
-	copy.skill_picks = keep.skill_picks.duplicate()
-	_blend(copy, other, dropped, detonate)
-	return copy
-
-
-func _blend(keep: CardInstance, other: CardInstance, dropped: Array[int] = [], detonate := -1) -> void:
-	if keep.uses_kit() and other.uses_kit():
-		_blend_kits(keep, other)
-		return
-	keep.part = other.data
-	keep.part_level = other.level
-	keep.perks.append_array(other.perks)
-	# One above the highest of the two, so the result is always at least level 2.
-	keep.level = mini(maxi(keep.level, other.level) + 1, max_level_of(keep.data))
-	if keep.data.kind == CardData.Kind.HERO:
-		keep.origin = CardInstance.Origin.HYBRID
-		keep.scars = maxi(keep.scars, other.scars)
-		for index in dropped:
-			if keep.active_skills(true).has(index):
-				keep.pick_skill(index, true)
-		keep.pick_detonate(detonate) # Ignores -1.
-	else:
-		keep.part_level = keep.level # Both halves of a fused skill get the new level.
-
-
-## One hero of two: the highest level, the CARDs and PASSIVEs of both, and the SKILLs of both until
-## merge_heroes() asks which two stay.
-func _blend_kits(keep: CardInstance, other: CardInstance) -> void:
-	keep.part = other.data
-	keep.level = maxi(keep.level, other.level)
-	keep.part_level = keep.level
-	for perk in other.perks:
-		if not keep.perks.has(perk):
-			keep.perks.append(perk)
-	keep.origin = CardInstance.Origin.HYBRID
-	keep.scars = maxi(keep.scars, other.scars)
+	return RunMerges.merge_preview(self, keep, other, dropped, detonate)
 
 
 ## Asks one SKILL to drop at a time until two are left.
 func _queue_skill_drops(hero: CardInstance) -> void:
-	var skills: Array[PerkData] = []
-	skills.assign(hero.perks.filter(func(p: PerkData) -> bool: return p.skill != &""))
-	if skills.size() > HeroMoveData.MAX_SKILLS:
-		pending_level_ups.push_front({"card": hero, "options": skills, "drop": true})
+	RunMerges._queue_skill_drops(self, hero)
 
 
 ## Two spells of the deck, neither merged yet, while a merge is left. The class's own
 ## cards (CardInstance.own_card) never merge.
 func can_merge_spells(a: CardInstance, b: CardInstance) -> bool:
-	return merges_left > 0 and has_spell_merge_room() and are_mergeable_spells(a, b)
+	return RunMerges.can_merge_spells(self, a, b)
 
 
 ## Merged spells you can have: rules.start_spell_merges, one more per beaten world boss.
 func spell_merge_limit() -> int:
-	return mini(rules.start_spell_merges + worlds_beaten(), rules.max_spell_merges)
+	return RunMerges.spell_merge_limit(self)
 
 
 func merged_spells() -> Array[CardInstance]:
-	return deck.filter(func(c: CardInstance) -> bool: return c.data.is_merged_spell())
+	return RunMerges.merged_spells(self)
 
 
 func has_spell_merge_room() -> bool:
-	return merged_spells().size() < spell_merge_limit()
+	return RunMerges.has_spell_merge_room(self)
 
 
 ## Like can_merge_spells(), whether or not a merge is left.
 func are_mergeable_spells(a: CardInstance, b: CardInstance) -> bool:
-	if player_class == null or not player_class.merges_spells or a == b:
-		return false
-	for card: CardInstance in [a, b]:
-		if card == null or card.data == null or not card.data.is_castable() or card.data.is_merged_spell() \
-				or card.own_card or not deck.has(card):
-			return false
-	return true
+	return RunMerges.are_mergeable_spells(self, a, b)
 
 
 ## `a` becomes the merged spell, one level above the highest; `b` leaves the run.
 ## `perk_pick`: which of spell_merge_perks() it gets.
 ## `detonate`: it becomes a Detonate, if it deals damage.
 func merge_spells(a: CardInstance, b: CardInstance, perk_pick := 0, detonate := false) -> String:
-	if are_mergeable_spells(a, b) and not has_spell_merge_room():
-		return NO_SPELL_ROOM
-	if not can_merge_spells(a, b):
-		return "These spells can't be merged."
-	var names := [a.data.display_name, b.data.display_name]
-	var perk := _merge_perk(a, b, perk_pick)
-	merges_left -= 1
-	_blend_spells(a, a, b, perk, detonate)
-	_move_level_ups(b, a)
-	remove_card(b)
-	return "%s and %s merged into one spell!" % names
+	return RunMerges.merge_spells(self, a, b, perk_pick, detonate)
 
 
 ## A throwaway copy showing the result of merge_spells(), or null. Changes nothing.
 func spell_merge_preview(a: CardInstance, b: CardInstance, perk_pick := 0, detonate := false) -> CardInstance:
-	if not can_merge_spells(a, b):
-		return null
-	var copy := CardInstance.new()
-	_blend_spells(copy, a, b, _merge_perk(a, b, perk_pick), detonate)
-	return copy
+	return RunMerges.spell_merge_preview(self, a, b, perk_pick, detonate)
 
 
 ## The perks to choose from when these spells merge. The same pair keeps the same ones, whichever
 ## leads and however often you look, and looking doesn't touch the run's dice.
 func spell_merge_perks(a: CardInstance, b: CardInstance) -> Array[PerkData]:
-	if not can_merge_spells(a, b):
-		return []
-	var merged := CardInstance.new()
-	_blend_spells(merged, a, b)
-	var ids := ["%s%d" % [a.data.id, a.level], "%s%d" % [b.data.id, b.level]]
-	ids.sort()
-	var dice := RandomNumberGenerator.new()
-	dice.seed = hash([rng.seed, ids])
-	return _perk_options(merged, dice)
-
-
-func _merge_perk(a: CardInstance, b: CardInstance, index: int) -> PerkData:
-	var options := spell_merge_perks(a, b)
-	return null if options.is_empty() else options[clampi(index, 0, options.size() - 1)]
-
-
-## Makes `into` the merged spell of `a` (which may be the same card) and `b`.
-func _blend_spells(into: CardInstance, a: CardInstance, b: CardInstance, extra: PerkData = null, detonate := false) -> void:
-	var perks := a.perks.duplicate()
-	for perk in b.perks:
-		if perk.stackable or not perks.has(perk):
-			perks.append(perk)
-	if extra != null:
-		perks.append(extra)
-	into.level = mini(maxi(a.level, b.level) + 1, rules.max_level)
-	into.data = CardData.merge_of(a.data, b.data, detonate)
-	into.perks = perks
-
-
-## Perks still to be picked for a merged-away card go to the card that stays.
-func _move_level_ups(from: CardInstance, to: CardInstance) -> void:
-	for entry in pending_level_ups:
-		if entry["card"] == from:
-			entry["card"] = to
-		var copies: Array = entry.get("copies", [])
-		if copies.has(from):
-			copies.erase(from)
-			if not copies.has(to):
-				copies.append(to)
+	return RunMerges.spell_merge_perks(self, a, b)
 
 
 # ---------------------------------------------------------------- level-up perks
 
-const PERK_CHOICES := 3
-
-
 ## `copies`: for spells, every card that gets the perk. Totems level without one, and so do the
 ## spells of a class without PlayerClassData.spell_perks.
 func _queue_level_up(card: CardInstance, copies: Array[CardInstance] = []) -> void:
-	if card.data.is_totem() or _levels_without_perk(card):
-		return
-	if card.uses_kit():
-		LevelChoice.queue(card, CardDB.library, pending_level_ups, rng)
-		return
-	if card.data.kind == CardData.Kind.HERO and card.has_detonate() and not card.skill_picks.has(CardInstance.DETONATE_KEY) \
-			and not pending_level_ups.any(func(e: Dictionary) -> bool: return e["card"] == card and e.has("detonates")):
-		pending_level_ups.append({"card": card, "detonates": HeroSkill.DETONATES.duplicate()})
-	var options := _perk_options(card, rng)
-	if not options.is_empty():
-		var entry := {"card": card, "options": options}
-		if not copies.is_empty():
-			entry["copies"] = copies
-		pending_level_ups.append(entry)
+	RunLevels._queue_level_up(self, card, copies)
 
 
 func _levels_without_perk(card: CardInstance) -> bool:
-	return card.data.is_castable() and player_class != null and not player_class.spell_perks
-
-
-## A hero takes a SKILL, PASSIVE or CARD; the ULTIMATE comes with its level. A third SKILL first asks which one it replaces. Its other waiting
-## choices get something else for what it has now.
-func _take_kit_perk(hero: CardInstance, perk: PerkData) -> void:
-	var skills := hero.perks.filter(func(p: PerkData) -> bool: return p.skill != &"")
-	if perk.skill != &"" and skills.size() >= HeroMoveData.MAX_SKILLS:
-		var current: Array[PerkData] = []
-		current.assign(skills)
-		pending_level_ups.push_front({"card": hero, "options": current, "replace_with": perk})
-		return
-	var move := perk.move_of()
-	if move != null and move.is_ultimate():
-		return
-	hero.perks.append(perk)
-	LevelChoice.refresh(hero, CardDB.library, pending_level_ups, rng)
+	return RunLevels._levels_without_perk(self, card)
 
 
 ## Up to PERK_CHOICES perks this card can still use.
 func _perk_options(card: CardInstance, dice: RandomNumberGenerator) -> Array[PerkData]:
-	var pool := CardDB.perks_for(card.data.kind).filter(func(p: PerkData) -> bool:
-		if p.spell_cost < 0 and card.get_cost() == 0:
-			return false
-		return p.stackable or not card.perks.has(p))
-	var options: Array[PerkData] = []
-	while options.size() < PERK_CHOICES and not pool.is_empty():
-		options.append(pool.pop_at(dice.randi_range(0, pool.size() - 1)))
-	return options
+	return RunLevels._perk_options(self, card, dice)
 
 
 func has_pending_level_up() -> bool:
@@ -1823,40 +1093,7 @@ func has_pending_level_up() -> bool:
 ## Pick option `index` for the oldest pending level-up: a perk, or the Detonate of a hero that
 ## reached level 3 ("detonates": HeroSkill indexes; returns null).
 func choose_perk(index: int) -> PerkData:
-	if pending_level_ups.is_empty():
-		return null
-	var entry: Dictionary = pending_level_ups.pop_front()
-	if entry.has("detonates"):
-		var skills: Array = entry["detonates"]
-		(entry["card"] as CardInstance).pick_detonate(int(skills[clampi(index, 0, skills.size() - 1)]))
-		changed.emit()
-		return null
-	var options: Array[PerkData] = entry["options"]
-	var perk := options[clampi(index, 0, options.size() - 1)]
-	var leveled: CardInstance = entry["card"]
-	if entry.has("drop"):
-		leveled.perks.erase(perk)
-		_queue_skill_drops(leveled)
-		changed.emit()
-		return null
-	if entry.has("replace_with"):
-		leveled.perks[leveled.perks.find(perk)] = entry["replace_with"]
-		LevelChoice.refresh(leveled, CardDB.library, pending_level_ups, rng)
-		changed.emit()
-		return entry["replace_with"]
-	if leveled.uses_kit():
-		_take_kit_perk(leveled, perk)
-		changed.emit()
-		return perk
-	var copies: Array[CardInstance] = [leveled]
-	if entry.has("copies"):
-		copies = entry["copies"]
-	elif leveled.data.is_castable():
-		copies = copies_of(leveled.data)
-	for card in copies:
-		card.perks.append(perk)
-	changed.emit()
-	return perk
+	return RunLevels.choose_perk(self, index)
 
 
 ## Every card instance in the run (deck plus items attached to heroes), once.
