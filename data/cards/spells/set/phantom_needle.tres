@@ -23,4 +23,3 @@ art = ExtResource("a")
 flavor_text = "Fires a shadow needle into the rear row."
 spell_group = 1
 effects = Array[ExtResource("e")]([SubResource("E0")])
-aim_radius = 0.8

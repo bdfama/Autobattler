@@ -1,34 +1,37 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_eff"]
-[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="2_card"]
-[ext_resource type="Script" path="res://scripts/data/effects/block_effect.gd" id="block_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e_base"]
+[ext_resource type="Script" path="res://scripts/data/effects/block_effect.gd" id="x0"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="card"]
 [ext_resource type="Texture2D" path="res://art/cards/spells/barrier.png" id="art"]
-[ext_resource type="Script" path="res://scripts/data/effects/shield_effect.gd" id="x_shield"]
+[ext_resource type="Script" path="res://scripts/data/effects/shield_effect.gd" id="xup"]
 
-[sub_resource type="Resource" id="Effect_0"]
-script = ExtResource("block_effect")
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("x0")
 target = 5
 
-[sub_resource type="Resource" id="Effect_1"]
-script = ExtResource("block_effect")
+[sub_resource type="Resource" id="E1"]
+script = ExtResource("x0")
 target = 11
 
-[sub_resource type="Resource" id="Shield_1"]
-script = ExtResource("x_shield")
-amount = 12.0
-per_level = 4.0
-target = 4
+[sub_resource type="Resource" id="Up"]
+script = ExtResource("xup")
+from_level = 2
+amount = 0.0
+per_level = 7.0
+target = 11
 
 [resource]
-script = ExtResource("2_card")
+script = ExtResource("card")
 id = &"tidal_guard"
 display_name = "Tidal Guard"
-element = 1
-art = ExtResource("art")
-effects = Array[ExtResource("1_eff")]([SubResource("Effect_0"), SubResource("Effect_1"), SubResource("Shield_1")])
 for_class = &"warrior"
 kind = 3
-cost = 1
-spell_group = 3
 flavor_text = "The wave stands between us and them."
+element = 1
+combo_type = 0
+rarity = 0
+cost = 1
+art = ExtResource("art")
+spell_group = 3
+effects = Array[ExtResource("e_base")]([SubResource("E0"), SubResource("E1"), SubResource("Up")])

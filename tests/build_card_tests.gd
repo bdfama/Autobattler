@@ -72,7 +72,7 @@ func _test_counts() -> void:
 	sim.lose_hp(hero, 10, "Test")
 	t.check(is_equal_approx(_amount(sim, "red_debt", foe) - lost, 10.0 * (t.card("red_debt").effects[0] as CountDamageEffect).per_count), "Red Debt counts the HP of You only, as the screen shows it")
 	var alone := t.card("last_one_standing").effects[0] as CountDamageEffect
-	t.check(is_equal_approx(_amount(sim, "last_one_standing", foe), alone.amount + 3 * alone.per_count), "one hero: 3 fewer than 4")
+	t.check(is_equal_approx(_amount(sim, "last_one_standing", foe), alone.amount + (sim.rules.slots_after(sim.world - 1) - 1) * alone.per_count), "one hero: the other places are empty")
 	var grove := t.card("grove_quake").effects[0] as CountDamageEffect
 	t.check(is_equal_approx(_amount(sim, "grove_quake", foe), grove.amount + grove.per_count), "one hero stands")
 
@@ -108,8 +108,8 @@ func _test_kill_bonus() -> void:
 	foe.hp = 1
 	sim.play_spell(CardInstance.new(t.card("fresh_blood")), foe)
 	var events := sim.take_events()
-	t.check(not foe.is_alive() and events.any(func(e: Dictionary) -> bool: return e["type"] == "draw_request" and e["count"] == 2)
-		and events.any(func(e: Dictionary) -> bool: return e["type"] == "energy_request" and e["amount"] == 1), "a kill gives 2 cards and 1 energy")
+	t.check(not foe.is_alive() and events.any(func(e: Dictionary) -> bool: return e["type"] == "draw_request" and e["count"] == 1)
+		and events.any(func(e: Dictionary) -> bool: return e["type"] == "energy_request" and e["amount"] == 1), "a kill gives 1 card and 1 energy")
 
 
 func _test_helpers() -> void:
@@ -118,14 +118,13 @@ func _test_helpers() -> void:
 	sim.add_status(foe, BattleUnit.Status.BURN, 5)
 	(t.card("fan_the_flames").effects[1] as MultiplyStatusEffect).apply(sim, sim.commander, 0, foe)
 	t.check(foe.get_status(BattleUnit.Status.BURN) == 10, "Fan the Flames doubles Burn")
-	var mult := sim.mult.value()
-	(t.card("hold_the_light").effects[0] as MultEffect).apply(sim, sim.commander, 1)
-	t.check(is_equal_approx(sim.mult.value(), mult + 1.5), "Hold the Light raises the Mult")
+	(t.card("hold_the_light").effects[1] as ApplyStatusEffect).apply(sim, sim.commander, 0, foe)
+	t.check(foe.get_status(BattleUnit.Status.BLIND) == 1, "Hold the Light Blinds")
 	var hp := sim.commander.hp
 	sim.take_events()
 	sim.play_spell(CardInstance.new(t.card("open_vein")))
-	t.check(sim.commander.hp < hp and sim.counts.you_lost == hp - sim.commander.hp and _events(sim, "energy_request")[0]["amount"] == 2,
-		"Open Vein: HP for energy")
+	t.check(sim.commander.hp < hp and sim.counts.you_lost == hp - sim.commander.hp and _events(sim, "draw_request")[0]["count"] == 2,
+		"Open Vein: HP for cards")
 
 
 func _test_texts() -> void:

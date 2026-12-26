@@ -67,6 +67,8 @@ func refresh(sim: BattleSim, rows: Array[Dictionary], folded: bool, others: Arra
 			blocked = "Stun" if unit.stun_ticks > 0 else "Silent"
 		if sim.skill_refusal(unit) != "":
 			blocked = "Locked" if sim.trick_rules != null and sim.trick_rules.jailed == unit else "Held"
+			if blocked == "Held" and CardRefusals.is_enraged(unit):
+				blocked = sim.skill_refusal(unit).replace("In a ", "In a\n")
 		tile.set_state(row["charge"], row["ready"], row.get("walking", false), blocked,
 			0 if row["ready"] else row["turns"], maxi(roundi(float(unit.max_mana) / GameRules.CHARGE_PER_TURN), 1),
 			row.get("queued", false))

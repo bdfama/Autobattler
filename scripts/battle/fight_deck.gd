@@ -146,6 +146,8 @@ func put_away(card: CardInstance) -> void:
 		return # Once per fight.
 	if loose.has(card) or (card.data.once_per_run and (_sim() == null or _sim().wisp_cards.is_gone(card))):
 		return
+	if card.data.once_per_battle:
+		return # Gone until the next fight.
 	discard.append(card)
 
 

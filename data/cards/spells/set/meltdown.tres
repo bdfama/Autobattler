@@ -1,37 +1,28 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
-[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
-[ext_resource type="Texture2D" path="res://art/cards/spells/meltdown.png" id="a"]
-[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="apply_status_effect"]
-[ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="stat_mod_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e_base"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="x0"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="card"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/meltdown.png" id="art"]
 
-[sub_resource type="Resource" id="Terms_1"]
-script = ExtResource("apply_status_effect")
-status = 10
-turns = 1.0
-turns_per_level = 0.2
-target = 2
-
-[sub_resource type="Resource" id="Terms_2"]
-script = ExtResource("apply_status_effect")
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("x0")
 status = 0
-stacks = 7
+stacks = 8
 per_level = 1
 target = 2
 
 [resource]
-script = ExtResource("c")
+script = ExtResource("card")
 id = &"meltdown"
 display_name = "Meltdown"
-element = 3
-rarity = 4
 unlocked_by_default = false
 unlock_cost_gems = 50
-cost = 2
-art = ExtResource("a")
 flavor_text = "Makes enemies take more damage while applying Burn."
+element = 3
+combo_type = 0
+rarity = 2
+cost = 1
+art = ExtResource("art")
 spell_group = 4
-effects = Array[ExtResource("e")]([SubResource("Terms_1"), SubResource("Terms_2")])
-aim_radius = 0.9
-aim_shape = 1
+effects = Array[ExtResource("e_base")]([SubResource("E0")])

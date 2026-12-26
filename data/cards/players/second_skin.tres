@@ -1,30 +1,26 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_or5aq"]
-[ext_resource type="Script" path="res://scripts/data/effects/heal_effect.gd" id="2_8m7i4"]
-[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="3_oo18c"]
-[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="4_2ibax"]
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e_base"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="x0"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="card"]
 [ext_resource type="Texture2D" path="res://art/cards/spells/eclipse_cloak.png" id="art"]
 
-[sub_resource type="Resource" id="Resource_iiovm"]
-script = ExtResource("2_8m7i4")
-amount = 24
-per_level = 8
-target = 3
-player_text = true
-
-[sub_resource type="Resource" id="Terms_1"]
-script = ExtResource("3_oo18c")
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("x0")
 status = 2
-stacks = 3
-target = 3
+stacks = 4
+per_level = 1
+target = 11
 
 [resource]
-script = ExtResource("4_2ibax")
+script = ExtResource("card")
 id = &"second_skin"
 display_name = "Second Skin"
 kind = 3
 element = 4
-rarity = 1
-effects = Array[ExtResource("1_or5aq")]([SubResource("Resource_iiovm"), SubResource("Terms_1")])
+combo_type = 0
+rarity = 0
+cost = 1
 art = ExtResource("art")
+spell_group = 2
+effects = Array[ExtResource("e_base")]([SubResource("E0")])

@@ -2,7 +2,8 @@ class_name AimCircle
 extends Node2D
 ## The area of an aimed spell, lying on the floor of the board. Its position is the aim point in
 ## board coordinates. A circle of r cells is an ellipse of (63.6r, 31.8r at CAMERA 0.75) on screen; a ROW or
-## COLUMN is the isometric strip from aim - r to aim + r (cell units) over the whole floor; a CONE
+## COLUMN is the isometric strip from aim - r to aim + r (cell units) over the whole floor; a CROSS
+## is the aimed cell with arms of floor(r) cells along its row and column; a CONE
 ## has its apex at `origin`, points at the aim and is r long (BattleSim._in_area).
 
 ## Half width on screen of a circle of one cell; the half height is half of it.
@@ -45,6 +46,24 @@ static func line_area(at: Vector2, cells: float, line: CardData.AimShape) -> Rec
 		low.x = maxf(at.x - cells, low.x)
 		high.x = minf(at.x + cells, high.x)
 	return Rect2(low, high - low)
+
+
+## The cells of a cross, as arm length along the row and the column (TargetRules.in_area).
+static func cross_reach(cells: float) -> int:
+	return floori(cells + BattleSim.AIM_EPSILON)
+
+
+## The outline of a cross on the floor in cell units, cut off at the edge of the floor.
+static func cross_area(at: Vector2, cells: float) -> PackedVector2Array:
+	var middle := at.round()
+	var reach := cross_reach(cells) + 0.5
+	var floor_area := Rect2(-0.5, -0.5, BattleSim.BOARD_WIDTH, BattleSim.BOARD_HEIGHT)
+	var arms: Array[PackedVector2Array] = []
+	for half: Vector2 in [Vector2(reach, 0.5), Vector2(0.5, reach)]:
+		var arm := Rect2(middle - half, half * 2.0).intersection(floor_area)
+		arms.append(PackedVector2Array([arm.position, Vector2(arm.end.x, arm.position.y), arm.end,
+			Vector2(arm.position.x, arm.end.y)]))
+	return Geometry2D.merge_polygons(arms[0], arms[1])[0]
 
 
 ## A cone on the floor in cell units: the apex, then the arc; cut off at the edge of the floor.
@@ -98,6 +117,10 @@ static func draw_symbol(item: CanvasItem, box: Rect2, symbol: CardData.AimShape,
 			for i in 7:
 				points.append(apex + Vector2.UP.rotated(lerpf(-0.65, 0.65, i / 6.0)) * area.size.y)
 			item.draw_colored_polygon(points, tint)
+		CardData.AimShape.CROSS:
+			var bar := area.size * 0.32
+			item.draw_rect(Rect2(area.position.x, middle.y - bar.y / 2.0, area.size.x, bar.y), tint)
+			item.draw_rect(Rect2(middle.x - bar.x / 2.0, area.position.y, bar.x, area.size.y), tint)
 		_:
 			item.draw_arc(middle, area.size.x * 0.42, 0.0, TAU, 24, tint, 2.0, true)
 			item.draw_circle(middle, area.size.x * 0.14, tint)
@@ -148,6 +171,9 @@ func _draw() -> void:
 		return
 	if shape == CardData.AimShape.CONE:
 		_draw_cone(tint, bright)
+		return
+	if shape == CardData.AimShape.CROSS:
+		_draw_cross(tint, bright)
 		return
 	if shape != CardData.AimShape.CIRCLE:
 		_draw_line_area(tint, bright)
@@ -205,6 +231,29 @@ func _draw_line_area(tint: Color, bright: Color) -> void:
 	_draw_aim_point(bright)
 
 
+## The cross, with the rim of the strip, a diamond on every cell and the aim point on its middle.
+func _draw_cross(tint: Color, bright: Color) -> void:
+	var outer := PackedVector2Array()
+	for spot in cross_area(aim, radius):
+		outer.append(_local(spot))
+	draw_colored_polygon(outer, Color(tint, 0.18 if empty else 0.34))
+	outer.append(outer[0])
+	draw_polyline(outer, Color(0, 0, 0, 0.65), 9.0, true)
+	draw_polyline(outer, bright, 5.0, true)
+	var middle := aim.round()
+	var beat := 0.09 + 0.02 * sin(_turn * 4.0)
+	for way: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		for i in range(1, cross_reach(radius) + 1):
+			var spot := middle + way * i
+			if Geometry2D.is_point_in_polygon(spot, cross_area(aim, radius)):
+				draw_colored_polygon(PackedVector2Array([_local(spot - way * beat * 2.0),
+					_local(spot + way.orthogonal() * beat), _local(spot + way * beat * 2.0),
+					_local(spot - way.orthogonal() * beat)]), bright)
+	draw_set_transform(_local(middle), 0.0, Vector2(1.0, 0.5))
+	_draw_aim_point(bright)
+	draw_set_transform(Vector2.ZERO)
+
+
 ## The cone of a hero skill, with the same rim, runes and middle as the circle.
 func _draw_cone(tint: Color, bright: Color) -> void:
 	var cells := cone_area(origin, aim, radius)
@@ -246,6 +295,9 @@ func _draw_dashed() -> void:
 	if shape == CardData.AimShape.CONE:
 		for cell in cone_area(origin, aim, radius):
 			points.append(_local(cell))
+	elif shape == CardData.AimShape.CROSS:
+		for spot in cross_area(aim, radius):
+			points.append(_local(spot))
 	elif shape == CardData.AimShape.CIRCLE:
 		for i in 48:
 			points.append(Vector2.from_angle(TAU * i / 48) * half_axes(radius))

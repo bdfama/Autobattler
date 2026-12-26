@@ -253,8 +253,7 @@ static func status_text(rules: GameRules, status: BattleUnit.Status, stacks: int
 		BattleUnit.Status.BURN:
 			return "loses %d HP when the turn ends, then it is gone." % (grown.call(stacks * BattleUnit.BURN_POWER))
 		BattleUnit.Status.POISON:
-			return "loses %d HP when the turn ends, then one point less. Takes %d%% more damage." % [grown.call(stacks * BattleUnit.POISON_POWER),
-				roundi(minf(stacks * rules.poison_damage_taken, rules.poison_damage_cap) * 100.0)]
+			return "can't be healed."
 		BattleUnit.Status.REGEN:
 			return "heals %d HP when the turn ends, then one point less." % (stacks * BattleUnit.REGEN_POWER)
 		BattleUnit.Status.STRENGTH:
@@ -269,6 +268,14 @@ static func status_text(rules: GameRules, status: BattleUnit.Status, stacks: int
 			return "skips its attacks, walking and skill."
 		BattleUnit.Status.SHOCK:
 			return "takes %d%% more damage." % roundi((rules.shock_factor - 1.0) * 100.0)
+		BattleUnit.Status.RAGE:
+			return "attacks %d times more per turn and has %d Strength more. Its SKILL can't be cast." % [
+				roundi(BattleUnit.RAGE_HITS), BattleUnit.RAGE_STRENGTH]
+		BattleUnit.Status.SLOW:
+			var fewer := roundi(BattleUnit.SLOW_BOSS_HITS if unit != null and unit.is_boss else BattleUnit.SLOW_HITS)
+			return "attacks %d time%s fewer per turn." % [fewer, "" if fewer == 1 else "s"]
+		BattleUnit.Status.BLIND:
+			return "%d%% of its attacks miss." % roundi(BattleUnit.BLIND_MISS * 100.0)
 	return ""
 
 

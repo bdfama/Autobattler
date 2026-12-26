@@ -1,28 +1,28 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
-[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
-[ext_resource type="Texture2D" path="res://art/cards/spells/orbital_strike.png" id="a"]
-[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="damage_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e_base"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="x0"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="card"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/orbital_strike.png" id="art"]
 
 [sub_resource type="Resource" id="E0"]
-script = ExtResource("damage_effect")
-amount = 86
-per_level = 86
-target = 7
+script = ExtResource("x0")
+amount = 80
+hits = 1
+per_level = 36
+target = 0
 
 [resource]
-script = ExtResource("c")
+script = ExtResource("card")
 id = &"orbital_strike"
 display_name = "Orbital Strike"
-element = 5
-combo_type = 2
-rarity = 4
 unlocked_by_default = false
 unlock_cost_gems = 50
-cost = 2
-art = ExtResource("a")
 flavor_text = "Calls down a satellite beam on the strongest enemy."
+element = 5
+combo_type = 2
+rarity = 0
+cost = 2
+art = ExtResource("art")
 spell_group = 1
-effects = Array[ExtResource("e")]([SubResource("E0")])
-aim_radius = 2.6
+effects = Array[ExtResource("e_base")]([SubResource("E0")])

@@ -1,36 +1,41 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
-[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
-[ext_resource type="Texture2D" path="res://art/cards/spells/inferno_aura.png" id="a"]
-[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="apply_status_effect"]
-[ext_resource type="Script" path="res://scripts/data/effects/multiply_status_effect.gd" id="multiply_status_effect"]
-
-[ext_resource type="Script" path="res://scripts/data/effects/block_effect.gd" id="x_you"]
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e_base"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="x0"]
+[ext_resource type="Script" path="res://scripts/data/effects/multiply_status_effect.gd" id="x1"]
+[ext_resource type="Script" path="res://scripts/data/effects/block_effect.gd" id="x2"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="card"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/inferno_aura.png" id="art"]
 
 [sub_resource type="Resource" id="E0"]
-script = ExtResource("apply_status_effect")
+script = ExtResource("x0")
 status = 0
 stacks = 7
-per_level = 4
+per_level = 1
 target = 2
 
 [sub_resource type="Resource" id="E1"]
-script = ExtResource("multiply_status_effect")
+script = ExtResource("x1")
+status = 0
+percent = 100
+percent_per_level = 0
 target = 2
 
-[sub_resource type="Resource" id="You_Guard"]
-script = ExtResource("x_you")
+[sub_resource type="Resource" id="E2"]
+script = ExtResource("x2")
 target = 11
 
 [resource]
-script = ExtResource("c")
+script = ExtResource("card")
 id = &"fan_the_flames"
 display_name = "Fan the Flames"
-element = 3
-rarity = 1
-art = ExtResource("a")
 flavor_text = "It was only a small fire a moment ago."
+element = 3
+combo_type = 0
+rarity = 2
+cost = 1
+art = ExtResource("art")
 spell_group = 4
-effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("E1"), SubResource("You_Guard")])
-aim_radius = 1.6
+effects = Array[ExtResource("e_base")]([SubResource("E0"), SubResource("E1"), SubResource("E2")])
+aim_shape = 0
+aim_radius = 1.5

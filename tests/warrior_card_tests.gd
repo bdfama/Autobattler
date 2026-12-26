@@ -58,11 +58,10 @@ func _test_strike() -> void:
 
 
 func _test_strikes() -> void:
+	var fire := t.card("fire_strike").effects[0] as DamageEffect
+	var water := t.card("water_strike").effects[0] as DamageEffect
+	t.check(fire.amount == 10.0 and fire.hits == 2 and water.amount == 15.0 and water.hits == 1, "the two element Strikes")
 	for id in ["fire_strike", "water_strike"]:
-		var effect := t.card(id).effects[0] as DamageEffect
-		var dark := t.card("dark_strike").effects[0] as DamageEffect
-		t.check(effect.amount == dark.amount and effect.per_level == dark.per_level and effect.target == dark.target,
-			"%s hits like Dark Strike" % id)
 		var sim := _fight()
 		_play(sim, id)
 		t.check(sim.living(BattleSim.Team.ENEMY).filter(func(u: BattleUnit) -> bool: return u.hp < HIGH_HP).size() == 1,
@@ -70,14 +69,11 @@ func _test_strikes() -> void:
 
 
 func _test_berserk() -> void:
-	var effect := t.card("berserk").effects[0] as StatModEffect
-	t.check(effect.get_stats(0)["speed"] == 1.0 and effect.get_stats(1)["speed"] == 1.5
-		and effect.get_turns(1) >= 1.0, "Berserk: 1 then 1.5 attacks a turn")
 	var sim := _fight()
 	var hero := sim.units[0]
 	var before := hero.attack_interval_ticks()
-	_play(sim, "berserk")
-	t.check(hero.attack_interval_ticks() < before, "Berserk speeds up heroes")
+	_play(sim, "berserk", hero)
+	t.check(hero.get_status(BattleUnit.Status.RAGE) == 1 and hero.attack_interval_ticks() < before, "Berserk: Rage speeds up the hero")
 
 
 func _test_tidal_guard() -> void:

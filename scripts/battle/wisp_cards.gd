@@ -189,7 +189,7 @@ func _drunk_cast(sim: BattleSim) -> void:
 		var card := CardInstance.new(spells[sim.rng.randi_range(0, spells.size() - 1)])
 		var focus := _random_target(sim, card.data)
 		_show(sim, HaloWispEffect.Kind.DRUNK, &"cast", focus.id if focus != null else "")
-		sim.resolve_again(card, focus, -1)
+		SpellPlay._play_again(sim, card, focus, -1, 1.0) # Not resolve_again: once-per-battle cards may come too.
 	if drunk_turns <= 0:
 		_show(sim, HaloWispEffect.Kind.DRUNK, &"leave", "")
 
@@ -212,7 +212,7 @@ func _random_target(sim: BattleSim, data: CardData) -> BattleUnit:
 		picks = sim.living(BattleSim.Team.ENEMY)
 	else:
 		picks.assign(sim.living(BattleSim.Team.PLAYER).filter(func(u: BattleUnit) -> bool: return not u.is_totem()))
-		if not data.is_aimed() or DavidHeal.takes(data.effects):
+		if not data.is_aimed() or DavidTarget.takes(data):
 			picks.append(sim.commander)
 	return null if picks.is_empty() else picks[sim.rng.randi_range(0, picks.size() - 1)]
 

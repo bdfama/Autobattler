@@ -6,10 +6,10 @@
 [resource]
 script = ExtResource("1")
 id = &"warrior_abyssal_drown"
-display_name = "Abyssal Drown"
+display_name = "Undertow"
 for_class = &"warrior"
 order = Array[int]([1, 4, 1, 1])
-text = "Also casts Abyssal Drown."
+text = "Also casts Undertow."
 dummy = true
 combo = ExtResource("2")
 power = 0.31

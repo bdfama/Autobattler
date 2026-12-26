@@ -1,35 +1,36 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
-[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
-[ext_resource type="Texture2D" path="res://art/cards/spells/titanium_plating.png" id="a"]
-[ext_resource type="Script" path="res://scripts/data/effects/shield_effect.gd" id="shield_effect"]
-[ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="stat_mod_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e_base"]
+[ext_resource type="Script" path="res://scripts/data/effects/shield_effect.gd" id="x0"]
+[ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="x1"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="card"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/titanium_plating.png" id="art"]
 
-[sub_resource type="Resource" id="Spec_1"]
-script = ExtResource("shield_effect")
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("x0")
 amount = 20.0
-per_level = 8.0
+per_level = 9.0
 target = 4
 
-[sub_resource type="Resource" id="More_1"]
-script = ExtResource("stat_mod_effect")
+[sub_resource type="Resource" id="E1"]
+script = ExtResource("x1")
 stats = {"strength": 3.0}
 turns = 2.0
-growth = 0.5
+growth = 0.34
+turns_per_level = 0.34
 target = 4
 
 [resource]
-script = ExtResource("c")
+script = ExtResource("card")
 id = &"titanium_plating"
 display_name = "Titanium Plating"
+flavor_text = "Plates the team in sturdy steel."
 element = 5
 combo_type = 1
 rarity = 2
 cost = 1
-art = ExtResource("a")
-flavor_text = "Plates the team in sturdy steel."
+art = ExtResource("art")
 spell_group = 3
-effects = Array[ExtResource("e")]([SubResource("Spec_1"), SubResource("More_1")])
-aim_radius = 0.9
+effects = Array[ExtResource("e_base")]([SubResource("E0"), SubResource("E1")])
 aim_shape = 1
+aim_radius = 0.9

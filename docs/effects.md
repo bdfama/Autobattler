@@ -2,11 +2,11 @@
 
 Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it here.
 
-320 effects: 45 final, 275 dummy (about 1972 PixelLab generations).
+322 effects: 45 final, 277 dummy (about 1984 PixelLab generations).
 
 | Group | Final | Dummy | Shows nothing | Ugly | Cost |
 |---|---|---|---|---|---|
-| Spell cards | 5 | 14 | 2 | 8 | 92 |
+| Spell cards | 5 | 16 | 2 | 10 | 104 |
 | Player skills | 0 | 13 | 3 | 0 | 104 |
 | Hero skills, combos and Bridges | 8 | 13 | 0 | 9 | 104 |
 | Secret recipes | 0 | 24 | 0 | 16 | 288 |
@@ -26,8 +26,8 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 
 | Effect | Name | Now | Made with | Cost | To draw |
 |---|---|---|---|---|---|
-| `spell/dark_strike` | Dark Strike (2 cards) | none | nothing | 6 | dark claw slash on one enemy |
-| `spell/light_strike` | Light Strike (1 cards) | none | nothing | 6 | golden blade of light on one enemy |
+| `spell/dark_strike` | Dark Strike (8 cards) | none | nothing | 6 | dark claw slash on one enemy |
+| `spell/light_strike` | Light Strike (3 cards) | none | nothing | 6 | golden blade of light on one enemy |
 | `recipe/beam` | Pattern beam | ugly | code | 12 | huge beam of light with an impact |
 | `recipe/four` | Pattern four | ugly | code | 12 | four seals that spin and merge |
 | `recipe/ice` | Pattern ice | ugly | code | 12 | ice crystals out of the floor |
@@ -40,9 +40,9 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `skill/earth` | Earth skill | ugly | code | 8 | rocks and roots that burst out of the floor |
 | `skill/light` | Light skill | ugly | code | 8 | holy light that comes down with a star burst |
 | `skill/lightning` | Lightning skill | ugly | code | 8 | thick bolt with a bright core and sparks; now a thin line |
-| `spell/buff` | Buff (38 cards) | ugly | code | 6 | rising arrows and a shield glint, recolored per element |
-| `spell/heal` | Heal (29 cards) | ugly | code | 6 | rising ring of light with small crosses, recolored per element |
-| `spell/light` | Light (8 cards) | ugly | code | 8 | pillar of holy light that bursts on the floor |
+| `spell/buff` | Buff (37 cards) | ugly | code | 6 | rising arrows and a shield glint, recolored per element |
+| `spell/heal` | Heal (25 cards) | ugly | code | 6 | rising ring of light with small crosses, recolored per element |
+| `spell/light` | Light (7 cards) | ugly | code | 8 | pillar of holy light that bursts on the floor |
 | `other/shot_hit` | Hit of a projectile | plain | code | 4 | small burst per element |
 | `player_skill/blood_magic` | Abyssal Oath | plain | code | 8 | blood runs up from You into a huge dark spear that pierces one enemy and jumps on after a kill; dark field, epic |
 | `player_skill/commanders_strike` | Dragonfall | plain | code | 8 | fire dragon that dives over the whole field, a burning blow, then a slash from every hero; dark field, epic |
@@ -50,7 +50,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `player_skill/meteor` | Starfall | plain | code | 8 | stars that fall one by one with small craters, and a moon that crashes on the whole field; dark field, epic |
 | `recipe/hole` | Pattern hole | plain | code | 12 | black hole that sucks everything in |
 | `recipe/storm` | Pattern storm | plain | code | 12 | storm clouds with thick bolts |
-| `spell/dark` | Dark (11 cards) | plain | borrowed | 8 | shadow orb that implodes and bursts; now the vortex of Abyssal Drown |
+| `spell/dark` | Dark (6 cards) | plain | borrowed | 8 | shadow orb that implodes and bursts; now the vortex of Abyssal Drown |
 | `spell/neutral_strike` | Neutral Strike (1 cards) | plain | code | 6 | white sword slash without an element |
 
 ## Priority 2: often (164, about 1236 generations)
@@ -155,9 +155,9 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `skill/eclipse` | Eclipse | ugly | borrowed | 8 | black sun with a burning rim |
 | `skill/flash` | Starflash | ugly | code | 8 | star that flashes with bolts |
 | `skill/quake` | Thunderquake | ugly | code | 8 | cracked floor with lightning out of the cracks |
-| `spell/earth` | Earth (6 cards) | ugly | borrowed | 8 | rock spikes and roots that break out of the floor; now the rings of Bloom Tide |
+| `spell/earth` | Earth (5 cards) | ugly | borrowed | 8 | rock spikes and roots that break out of the floor; now the rings of Bloom Tide |
 | `spell/fire_debuff` | Fire Debuff (5 cards) | ugly | code | 6 | smouldering floor with a melting armor mark |
-| `spell/lightning` | Lightning (8 cards) | ugly | code | 8 | thick bolt from the sky with a shock ring on the floor |
+| `spell/lightning` | Lightning (5 cards) | ugly | code | 8 | thick bolt from the sky with a shock ring on the floor |
 | `spell/lightning_debuff` | Lightning Debuff (4 cards) | ugly | code | 6 | crackling cage of small bolts around an enemy |
 | `surge/deep_freeze` | Deep Freeze | ugly | code | 6 | Ice closing around every enemy |
 | `surge/firestorm` | Firestorm | ugly | code | 6 | Flames leaping from the most burning enemy to all others |
@@ -214,15 +214,15 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `skill/prism` | Prism Mist | plain | borrowed | 8 | water prism that throws rainbow rays |
 | `skill/solar` | Solar Flare | plain | borrowed | 8 | sun disc that explodes |
 | `skill/surge` | Storm Surge | plain | borrowed | 8 | wave with lightning running through it |
-| `spell/dark_debuff` | Dark Debuff (11 cards) | plain | borrowed | 6 | purple curse mist with a skull |
-| `spell/water_debuff` | Water Debuff (4 cards) | plain | borrowed | 6 | frost that creeps up from the floor; now the same splash as damage |
+| `spell/dark_debuff` | Dark Debuff (10 cards) | plain | borrowed | 6 | purple curse mist with a skull |
+| `spell/water_debuff` | Water Debuff (2 cards) | plain | borrowed | 6 | frost that creeps up from the floor; now the same splash as damage |
 | `zone/dark` | Dark cells | plain | code | 6 | dark smoke with purple sparks over a floor cell |
 | `zone/fire` | Burning cells | plain | code | 6 | flames that lick over a floor cell |
 | `zone/light` | Sunlit cells | plain | code | 6 | warm light rays on a floor cell |
 | `zone/poison` | Poisoned cells | plain | code | 6 | green gas with bubbles over a floor cell |
 | `zone/storm` | Stormy cells | plain | code | 6 | small lightning strikes on a floor cell |
 
-## Priority 3: now and then (85, about 502 generations)
+## Priority 3: now and then (87, about 514 generations)
 
 | Effect | Name | Now | Made with | Cost | To draw |
 |---|---|---|---|---|---|
@@ -300,7 +300,9 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `move/wither` | Wither | ugly | code | 6 | short effect: Deal some times the Poison on an enemy as damage. The Poison stays. |
 | `other/jump_puff` | Landing of an Assassin | ugly | code | 2 | puff of dust |
 | `other/strip_blessings` | Strip Blessings (Elite Healer) | ugly | code | 6 | pale wave from the healer that pulls the shields and glows off your heroes |
+| `spell/earth_strike` | Earth Strike (1 cards) | ugly | code | 6 | a heavy stone or root slams into one enemy and throws up dust and bits of earth |
 | `spell/light_debuff` | Light Debuff (2 cards) | ugly | code | 6 | blinding flash with stars |
+| `spell/lightning_strike` | Lightning Strike (3 cards) | ugly | code | 6 | a jagged lightning bolt snaps down on one enemy with a crackle of sparks |
 | `trick/hexer` | Hexer | ugly | code | 6 | purple hex scroll that flies into the draw pile |
 | `trick/taxer` | Taxer | ugly | code | 6 | tax stamp on the first card |
 | `trick/trapper` | Trapper | ugly | code | 6 | bear trap that slides into the draw pile |

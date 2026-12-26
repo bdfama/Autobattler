@@ -86,7 +86,7 @@ func _test_texts() -> void:
 
 func _test_cleanse() -> void:
 	var cleanse := CleanseEffect.new()
-	cleanse.only = [BattleUnit.Status.BURN, BattleUnit.Status.POISON] as Array[int]
+	cleanse.only = [BattleUnit.Status.BURN, BattleUnit.Status.POISON] as Array[int] # Poison stays anyway.
 	cleanse.target = Effect.Target.ALL_ALLIES
 	var sim := _sim([cleanse])
 	for i in [1, 2]:
@@ -95,11 +95,11 @@ func _test_cleanse() -> void:
 	sim.cast_all(_foe(sim, 0))
 	for i in [1, 2]:
 		var foe := _foe(sim, i)
-		t.check(foe.get_status(BattleUnit.Status.BURN) == 0 and foe.get_status(BattleUnit.Status.POISON) == 0,
-			"Burn and Poison are gone")
+		t.check(foe.get_status(BattleUnit.Status.BURN) == 0 and foe.get_status(BattleUnit.Status.POISON) > 0,
+			"Burn is gone, Poison is never removed")
 		t.check(foe.get_status(BattleUnit.Status.WEAK) == 2, "Weak stays")
 	var text := EnemyPlans.ability_text(_foe(sim, 0))
-	t.check(text == "Remove Burn and Poison from all monsters.", "cleanse text: " + text)
+	t.check(text == "Remove Burn from all monsters.", "cleanse text: " + text)
 
 
 func _test_two_skills() -> void:

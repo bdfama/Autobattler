@@ -37,7 +37,7 @@ func _calm(sim: BattleSim) -> Array[BattleUnit]:
 
 
 func _state(unit: BattleUnit) -> String:
-	return str([unit.hp, unit.statuses, unit.mods, unit.mana, unit.attack, unit.block, unit.cell])
+	return str([unit.hp, unit.statuses, unit.mods, unit.mana, unit.attack, unit.block, unit.cell, unit.stun_ticks])
 
 
 func _test_every_card() -> void:
@@ -55,6 +55,7 @@ func _test_every_card() -> void:
 			t.check(data.is_aimed() or sim.card_picks(card).has(foes[i]), "%s waits for a click on an enemy" % data.id)
 			t.check(not data.is_aimed() or sim.aim_targets(card, Vector2(foes[i].cell), foes[i]).has(foes[i]), "%s shows who it hits" % data.id)
 			var preview := DamagePreview.card(sim, card, Vector2(foes[i].cell) if data.is_aimed() else BattleSim.NO_AIM, foes[i])
+			foes[i].stun_ticks = 0 # A stunned enemy can't be stunned again.
 			var before := _state(foes[i])
 			sim.play_spell(card, foes[i])
 			t.check(_state(foes[i]) != before, "%s hits the clicked enemy %d" % [data.id, i])

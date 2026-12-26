@@ -11,8 +11,8 @@
 script = ExtResource("2_apply")
 target = 0
 status = 1
-stacks = 6
-per_level = 5
+stacks = 2
+per_level = 0
 
 [sub_resource type="Resource" id="Relic_2"]
 script = ExtResource("4_trigg")

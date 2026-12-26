@@ -152,7 +152,7 @@ func _test_dizzying_dust() -> void:
 	t.check(is_equal_approx(sim.mult.preview(FIRE, 1), before), "the preview of the next one shows no gain")
 	_play(sim, FIRE)
 	t.check(is_equal_approx(sim.mult.value(), before), "the sixth adds nothing")
-	t.check(sim.commander.get_status(BattleUnit.Status.POISON) == 2, "and poisons")
+	t.check(sim.commander.get_status(BattleUnit.Status.POISON) == 1, "and Poisons DAVID")
 	_play(sim, DARK)
 	t.check(is_equal_approx(sim.mult.value(), 1.0 + 2.5 * same) and sim.mult.streak == 1, "a break keeps half and starts over: %s" % sim.mult.value())
 	_play(sim, DARK)

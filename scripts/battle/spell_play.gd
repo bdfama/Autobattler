@@ -11,10 +11,10 @@ static func play_spell(sim: BattleSim, card: CardInstance, focus: BattleUnit = n
 	if sim.finished or not sim.planning or sim.card_refusal(card) != "" or not sim.wisp_cards.focus_ok(sim, card, focus):
 		return false
 	var radius := spell_radius(sim, card)
-	if not card.data.is_aimed():
+	if not card.data.is_aimed() or plays_on_you(sim, card.data, focus):
 		aim = BattleSim.NO_AIM
 	elif aim == BattleSim.NO_AIM:
-		aim = sim.best_aim(card) if focus == null or (focus == sim.commander and DavidHeal.takes(card.data.effects)) \
+		aim = sim.best_aim(card) if focus == null or (focus == sim.commander and DavidTarget.takes(card.data)) \
 			else Vector2(focus.cell)
 	sim.command_log.append({"tick": sim.tick, "turn": sim.turn, "card": String(card.data.id), "level": card.level,
 		"focus": focus.id if focus != null else "", "aim": aim})
@@ -77,6 +77,18 @@ static func play_spell(sim: BattleSim, card: CardInstance, focus: BattleUnit = n
 	return true
 
 
+## Held on David: the card does its `you_effects` instead.
+static func plays_on_you(sim: BattleSim, data: CardData, focus: BattleUnit) -> bool:
+	return focus == sim.commander and not data.you_effects.is_empty() and DavidTarget.takes(data)
+
+
+## The order effects resolve in: Block is taken away first, else it would stop the rest of the card.
+static func effect_order(effects: Array[Effect]) -> Array:
+	var order := range(effects.size())
+	return order.filter(func(i: int) -> bool: return effects[i] is RemoveBlockEffect) \
+		+ order.filter(func(i: int) -> bool: return not effects[i] is RemoveBlockEffect)
+
+
 ## The effects of a card, `casts` times; everything that was resolving goes on afterwards.
 static func _resolve_spell(sim: BattleSim, card: CardInstance, aim: Vector2, radius: float, from_hand: bool, casts: int) -> void:
 	var before := [sim._source, sim._current_element, sim._magic, sim._caster, sim._aim, sim._aim_radius, sim._aim_shape, sim._aim_enemies, sim._total, sim._spell, sim._chosen,
@@ -94,7 +106,9 @@ static func _resolve_spell(sim: BattleSim, card: CardInstance, aim: Vector2, rad
 	if sim._total and aim != BattleSim.NO_AIM:
 		sim._aim_radius = PlayerSkillRules.WHOLE_FIELD
 		sim._aim_shape = CardData.AimShape.CIRCLE
-	sim._spell = {"card": String(card.data.id), "effects": card.data.effects, "group": card.data.spell_group,
+	var on_you := plays_on_you(sim, card.data, sim._chosen)
+	var effects := card.data.you_effects if on_you else card.data.effects
+	sim._spell = {"card": String(card.data.id), "effects": effects, "david": DavidTarget.takes(card.data), "group": card.data.spell_group,
 		"level": card.effect_level(), "touched": [], "healed": [], "factor": 1.0, "hits": [], "deaths": sim.counts.enemy_deaths,
 		"team_hit": _team_hit(sim) if from_hand and card.data.moves.is_empty() else 0, "helped": {},
 		"tide": sim.hero_rules.water_points(sim, sim._current_element) if sim.hero_rules != null else 0}
@@ -106,8 +120,8 @@ static func _resolve_spell(sim: BattleSim, card: CardInstance, aim: Vector2, rad
 				sim._spell["hero"] = hero
 				sim.fusion_rules.moves.play(sim.fusion_rules, sim, hero, card.data)
 			continue
-		for i in card.data.effects.size():
-			if card.data.effects[i] == null:
+		for i: int in effect_order(effects):
+			if effects[i] == null or card.effect_level() < effects[i].from_level:
 				continue
 			sim._current_element = sim.element_override if sim.element_override >= 0 else card.data.effect_element(i)
 			sim._spell["factor"] = _spell_factor(sim, card.data, sim._current_element)
@@ -115,12 +129,12 @@ static func _resolve_spell(sim: BattleSim, card: CardInstance, aim: Vector2, rad
 			# Two copies of one spell share their effects; as halves they still add up.
 			if card.data.is_merged_spell():
 				sim._spell["index"] = i
-			card.data.effects[i].apply(sim, sim.commander, card.effect_level() - 1)
+			effects[i].apply(sim, sim.commander, card.effect_level() - 1)
 	sim._current_element = card.data.element
 	sim.gold_rules.casting = null
 	if sim.totem_rules != null:
 		sim.totem_rules.after_spell(sim, sim._spell["hits"])
-	if card.data.linger_turns > 0 and sim._aim != BattleSim.NO_AIM:
+	if card.data.linger_turns > 0 and not on_you and sim._aim != BattleSim.NO_AIM:
 		sim.linger_rules.add(sim, card, casts)
 	var merge_combo := card.data.merge_combo()
 	if merge_combo != null:
@@ -163,8 +177,8 @@ static func _play_again(sim: BattleSim, card: CardInstance, focus: BattleUnit, e
 	sim._chosen = focus if focus != null and focus.is_alive() else null
 	sim._spell_focus = sim._chosen if sim._chosen != null and sim._chosen.team == BattleSim.Team.PLAYER and not card.data.is_aimed() else null
 	var aim := BattleSim.NO_AIM
-	if card.data.is_aimed():
-		aim = sim.best_aim(card) if sim._chosen == null or (sim._chosen == sim.commander and DavidHeal.takes(card.data.effects)) \
+	if card.data.is_aimed() and not plays_on_you(sim, card.data, sim._chosen):
+		aim = sim.best_aim(card) if sim._chosen == null or (sim._chosen == sim.commander and DavidTarget.takes(card.data)) \
 			else Vector2(sim._chosen.cell)
 	sim._emit("spell", {"name": card.get_display_name(), "card_id": String(card.data.id), "aim": aim, "radius": spell_radius(sim, card),
 		"shape": card.data.aim_shape})
@@ -177,6 +191,8 @@ static func _play_again(sim: BattleSim, card: CardInstance, focus: BattleUnit, e
 
 ## A card resolves again for free, without counting as played (Open Grave).
 static func resolve_again(sim: BattleSim, card: CardInstance, focus: BattleUnit, element: int) -> void:
+	if card.data.once_per_battle:
+		return # It left the fight when it was played.
 	_play_again(sim, card, focus, element, 1.0)
 
 

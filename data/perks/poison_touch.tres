@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = &"poison_touch"
 display_name = "Poison Touch"
-description = "Every Crit gives 3 Poison."
+description = "Every Crit gives Poison for 1 turn."
 for_items = false
 stackable = false
 rule = &"poison_touch"

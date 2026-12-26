@@ -6,7 +6,7 @@ extends RefCounted
 const KEEPS_RELIC := &"endless_fuse"
 ## Events with which somebody else starts to act: the damage of a hero skill ends there.
 const ACTS: Array[String] = ["attack", "spell", "skill", "ability", "boss_skill"]
-const WHAT := {FightCounts.Kind.BURN: "Burn", FightCounts.Kind.POISON: "Poison", FightCounts.Kind.THORNS: "Thorns",
+const WHAT := {FightCounts.Kind.BURN: "Burn", FightCounts.Kind.THORNS: "Thorns",
 	FightCounts.Kind.BLOCK: "Block", FightCounts.Kind.MULT: "Mult", FightCounts.Kind.HEALED: "Healing"}
 
 

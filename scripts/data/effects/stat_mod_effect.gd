@@ -33,7 +33,8 @@ static func is_harmful(stat: String, amount: float) -> bool:
 
 func covers_player() -> bool:
 	return float(stats.get("taken", 0.0)) < 0.0 or float(stats.get("hurt", 0.0)) < 0.0 \
-		or float(stats.get("dodge", 0.0)) > 0.0
+		or float(stats.get("dodge", 0.0)) > 0.0 \
+		or float(stats.get("mend", 0.0)) > 0.0
 
 
 func get_stats(level: int) -> Dictionary:
@@ -42,7 +43,8 @@ func get_stats(level: int) -> Dictionary:
 		var stat := String(key)
 		var value := float(stats[key])
 		if not stat in FLAGS:
-			value *= 1.0 + growth * level
+			if not _fixed(stat, value):
+				value *= 1.0 + growth * level
 			match stat:
 				"speed":
 					value = _attacks_step(float(stats[key]), value)
@@ -50,6 +52,11 @@ func get_stats(level: int) -> Dictionary:
 					value = roundf(value)
 		out[stat] = value
 	return out
+
+
+## "always Crit" (crit 100) and "half of all attacks" (dodge 50) are what they are at every level.
+static func _fixed(stat: String, value: float) -> bool:
+	return (stat == "crit" and value >= 100.0) or (stat == "dodge" and value >= 50.0)
 
 
 ## Attacks per turn grow in halves (quarters for small amounts) and never reach 0.
@@ -68,6 +75,8 @@ func apply(sim: BattleSim, source: BattleUnit, level: int, focus: BattleUnit = n
 		var amounts := get_stats(level)
 		if source.team == BattleSim.Team.PLAYER:
 			FlatHits.grow(amounts, sim.card_power)
+		if amounts.has("mend") and HealRules.from_card(sim, source):
+			amounts["mend"] = HealRules.card_heal(sim, self, t, amounts["mend"])
 		sim.add_mod(t, sim.mod_key(self), amounts, get_turns(level), when)
 
 
@@ -93,7 +102,13 @@ static func _stat_word(stat: String, value: float) -> String:
 			return "%s Burn on whoever hits" % number(value)
 		"mana":
 			return "%s%% %s skills" % [number(absf(value)), "faster" if value > 0.0 else "slower"]
-		"hurt", "mend", "leech":
+		"crit" when value >= 100.0:
+			return "always Crit"
+		"dodge" when value == 50.0:
+			return "dodge of half of all attacks"
+		"burn_hits":
+			return "%s Burn with every attack" % number(value)
+		"hurt", "mend", "leech", "leech_both":
 			return _own_verb(stat, value, false)
 		"no_heal":
 			return "can't be healed"
@@ -109,6 +124,8 @@ static func _stat_word(stat: String, value: float) -> String:
 ## "takes 3 less damage from every hit", "heals 6 HP at the end of each turn".
 static func _own_verb(stat: String, value: float, plural: bool) -> String:
 	var verb := ("take" if stat == "hurt" else "heal") + ("" if plural else "s")
+	if stat == "leech_both":
+		return "%s %s HP for every hit %s" % [verb, number(value), "they give or take" if plural else "it gives or takes"]
 	if stat == "leech":
 		return "%s %s HP with every hit" % [verb, number(value)]
 	if stat == "mend":
@@ -125,6 +142,9 @@ func describe_in(level: int, circle: bool) -> String:
 	var gains: PackedStringArray = []
 	var states: PackedStringArray = []
 	var one := not is_plural()
+	var alone := _own_sentence(amounts, circle, level)
+	if alone != "":
+		return alone
 	for stat: String in amounts:
 		match stat:
 			"undying":
@@ -133,13 +153,19 @@ func describe_in(level: int, circle: bool) -> String:
 				states.append("can't be Stunned")
 			"endless_burn":
 				states.append("%s Burn" % ("keeps its" if one else "keep their"))
-			"hurt", "mend", "leech":
+			"hurt", "mend", "leech", "leech_both":
 				var value: float = amounts[stat]
 				if target == Target.YOU or (player_text and target == Target.SELF): # Shown in HP.
 					value = signf(value) * PlayerHp.to_hp(roundi(absf(value)))
 				states.append(_own_verb(stat, value, not one))
 			"no_heal":
 				states.append("can't be healed")
+			"burn_hits":
+				states.append("%s %s Burn with every attack" % ["applies" if one else "apply", number(amounts[stat])])
+			"crit" when amounts[stat] >= 100.0:
+				states.append("always Crit%s" % ("s" if one else ""))
+			"dodge" when amounts[stat] == 50.0:
+				states.append("%s half of all attacks" % ("dodges" if one else "dodge"))
 			_:
 				gains.append(_stat_word(stat, amounts[stat]))
 	var clauses: PackedStringArray = []
@@ -147,15 +173,36 @@ func describe_in(level: int, circle: bool) -> String:
 		clauses.append("%s %s" % ["gets" if one else "get", join_words(gains)])
 	clauses.append_array(states)
 	var text := sentence(noun(circle)) + " " + join_words(clauses)
-	if turns > 0.0:
-		text += " for %s" % GameRules.duration_text(get_turns(level))
+	if amounts.has("leech_both") and turns > 0.0:
+		# The length goes first, else it reads as a part of "every hit".
+		text = "For %s, %s %s" % [GameRules.duration_text(get_turns(level)), noun(circle), join_words(clauses)]
+	elif amounts.keys() == ["mend"] and get_turns(level) == 1.0:
+		text = text.replace("of each turn", "of the turn")
 	else:
-		text += " for the fight"
+		text += _length_text(level)
 	if when == When.OPENING:
 		text += " (first %s only)" % GameRules.turns_text(BattleSim.OPENING_TURNS)
 	elif when == When.LATE:
 		text += " (after %s)" % GameRules.turns_text(BattleSim.OPENING_TURNS)
 	return text
+
+
+func _length_text(level: int) -> String:
+	return " for %s" % GameRules.duration_text(get_turns(level)) if turns > 0.0 else " for the fight"
+
+
+## A change that stands alone and reads better as its own sentence; "" for the rest.
+func _own_sentence(amounts: Dictionary, circle: bool, level: int) -> String:
+	if amounts.size() != 1 or when != When.ALWAYS:
+		return ""
+	if amounts.get("crit", 0.0) >= 100.0:
+		var who := sentence(noun(circle))
+		return "%s attacks always Crit%s" % [who + ("'" if is_plural() else "'s"), _length_text(level)]
+	if amounts.has("burn_attackers"):
+		var length := _length_text(level).strip_edges()
+		return "%s every enemy that attacks %s gets %s Burn" % [sentence(length),
+			noun(circle).replace("all heroes", "a hero"), number(amounts["burn_attackers"])]
+	return ""
 
 
 static func join_words(parts: PackedStringArray) -> String:

@@ -1,42 +1,33 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
-[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
-[ext_resource type="Texture2D" path="res://art/cards/spells/scorch_mark.png" id="a"]
-[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="apply_status_effect"]
-[ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="stat_mod_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e_base"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="x0"]
+[ext_resource type="Script" path="res://scripts/data/effects/shield_effect.gd" id="x1"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="card"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/scorch_mark.png" id="art"]
 
-[ext_resource type="Script" path="res://scripts/data/effects/shield_effect.gd" id="x_you"]
-
-[sub_resource type="Resource" id="Terms_1"]
-script = ExtResource("apply_status_effect")
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("x0")
 status = 0
-stacks = 12
-per_level = 5
+stacks = 5
+per_level = 1
 target = 0
 
-[sub_resource type="Resource" id="Terms_2"]
-script = ExtResource("apply_status_effect")
-status = 10
-turns = 1.0
-turns_per_level = 0.2
-target = 0
-
-[sub_resource type="Resource" id="You_Guard"]
-script = ExtResource("x_you")
-amount = 20.0
-per_level = 7.0
+[sub_resource type="Resource" id="E1"]
+script = ExtResource("x1")
+amount = 21.0
+per_level = 9.0
 target = 11
 
 [resource]
-script = ExtResource("c")
+script = ExtResource("card")
 id = &"scorch_mark"
 display_name = "Scorch Mark"
+flavor_text = "Applies Burn and makes enemies take more damage."
 element = 3
+combo_type = 0
 rarity = 2
 cost = 1
-art = ExtResource("a")
-flavor_text = "Applies Burn and makes enemies take more damage."
+art = ExtResource("art")
 spell_group = 4
-effects = Array[ExtResource("e")]([SubResource("Terms_1"), SubResource("Terms_2"), SubResource("You_Guard")])
-aim_radius = 0.8
+effects = Array[ExtResource("e_base")]([SubResource("E0"), SubResource("E1")])

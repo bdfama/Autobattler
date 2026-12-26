@@ -18,6 +18,23 @@ static func growth(effect: Effect, source: BattleUnit) -> float:
 	return float(source.max_hp) / source.data.max_hp
 
 
+## An effect of a card that resolves now, not of a relic, skill or enemy.
+static func from_card(sim: BattleSim, source: BattleUnit) -> bool:
+	return not sim._spell.is_empty() and source.is_commander and sim._source.get("kind", &"") == &"spell" and not sim._reacting
+
+
+## A card's amount in HP as `unit` gets it: David's HP counts in points (PlayerHp). Effects on You
+## (Target.YOU, SELF with player_text) hold points already.
+static func in_points(effect: Effect, unit: BattleUnit, amount: int) -> int:
+	var points_already := effect.target == Effect.Target.YOU or (effect.player_text and effect.target == Effect.Target.SELF)
+	return PlayerHp.to_points(amount) if unit.is_commander and not points_already else amount
+
+
+## A heal of `amount` by a card: it grows with the world on heroes, never on David.
+static func card_heal(sim: BattleSim, effect: Effect, unit: BattleUnit, amount: float) -> int:
+	return in_points(effect, unit, roundi(amount)) if unit.is_commander else roundi(amount * sim.card_power)
+
+
 ## `heroes` plus You, for a heal that reaches all heroes.
 static func with_you(sim: BattleSim, heroes: Array) -> Array[BattleUnit]:
 	var result: Array[BattleUnit] = []

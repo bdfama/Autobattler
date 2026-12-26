@@ -196,6 +196,8 @@ func _test_heal_rules() -> void:
 	foe.change_status(BattleUnit.Status.POISON, 1)
 	sim.relic_rules.on_died(sim, foe, null)
 	t.check(hero.hp == 25, "Necrotic Compost: %d" % hero.hp)
+	t.check(sim.living(BattleSim.Team.ENEMY).any(func(u: BattleUnit) -> bool:
+		return u != foe and u.get_status(BattleUnit.Status.POISON) == 1), "Necrotic Compost passes the turns on")
 
 	sim = _fight("bio_overclock")
 	hero = sim.units[0]
@@ -250,10 +252,14 @@ func _test_heal_rules() -> void:
 
 	sim = _fight("umbral_mercy")
 	hero = sim.units[0]
-	hero.element = CardData.Element.DARK
+	var target := _foe(sim)
 	hero.hp = 1
-	sim.relic_rules.after_dot(sim, hero, 7)
-	t.check(hero.hp == 3, "Umbral Mercy: dot leech, %d" % hero.hp)
+	sim.relic_rules.after_hit(sim, hero, target, 5, 0, true, CardData.Element.DARK)
+	var plain := hero.hp - 1
+	hero.hp = 1
+	target.change_status(BattleUnit.Status.POISON, 1)
+	sim.relic_rules.after_hit(sim, hero, target, 5, 0, true, CardData.Element.DARK)
+	t.check(plain > 0 and hero.hp - 1 == 2 * plain, "Umbral Mercy: double on a Poisoned enemy, %d and %d" % [plain, hero.hp - 1])
 
 	sim = _fight("leeching_edge")
 	hero = sim.units[0]

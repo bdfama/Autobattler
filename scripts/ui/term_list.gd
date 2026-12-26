@@ -7,6 +7,7 @@ const ICONS := {
 	"Mult": "gem", "Strength": "up", "Crit": "crit", "Block": "block", "Shield": "block", "Regen": "heal",
 	"Thorns": "status/thorns", "Burn": "status/fire", "Poison": "status/poison", "Weak": "status/weak",
 	"Shock": "status/lightning", "Stun": "status/stun", "Silence": "status/silence",
+	"Rage": "status/rage", "Slow": "status/slow", "Blind": "status/blind",
 }
 ## Other forms of a term in a text. Mult only counts written with a capital.
 const PATTERNS := {
@@ -16,7 +17,8 @@ const PATTERNS := {
 const STATUS_OF := {
 	"Strength": BattleUnit.Status.STRENGTH, "Regen": BattleUnit.Status.REGEN, "Thorns": BattleUnit.Status.THORNS,
 	"Silence": BattleUnit.Status.SILENCE, "Burn": BattleUnit.Status.BURN, "Poison": BattleUnit.Status.POISON, "Weak": BattleUnit.Status.WEAK,
-	"Shock": BattleUnit.Status.SHOCK, "Stun": BattleUnit.Status.STUN,
+	"Shock": BattleUnit.Status.SHOCK, "Stun": BattleUnit.Status.STUN, "Rage": BattleUnit.Status.RAGE,
+	"Slow": BattleUnit.Status.SLOW, "Blind": BattleUnit.Status.BLIND,
 }
 
 

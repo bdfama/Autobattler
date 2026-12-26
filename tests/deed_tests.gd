@@ -47,7 +47,7 @@ func _test_goals() -> void:
 		var goal: UnlockGoal = _save.goal_of(card.id)
 		events[goal.event] = true
 		t.check(not card.unlocked_by_default and goal.need > 0 and goal.text != "", "deed: %s starts locked, with a goal and a text" % card.id)
-	t.check(_deeds().size() == 11 and events.size() == 11, "deed: eleven cards, each on its own total")
+	t.check(_deeds().size() == 10 and events.size() == 10, "deed: ten cards, each on its own total")
 
 
 func _packed() -> Array:

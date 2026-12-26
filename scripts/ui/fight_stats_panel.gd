@@ -8,7 +8,6 @@ const NAME_WIDTH := 108.0
 const TYPE_COLORS := {
 	&"physical": Color("aebccd"),
 	&"magic": Color("d465c4"),
-	&"poison": Color("4fc23f"),
 	&"other": Color("7d7d7d"),
 	## Not damage types: the other parts of a source's bar on the victory screen.
 	&"heal": Color("8ff0b0"),
@@ -109,7 +108,7 @@ static func type_color(type: StringName) -> Color:
 	return TYPE_COLORS.get(type, TYPE_COLORS[&"other"])
 
 
-## Sword, wand, element or skull (poison); "heal" and "block" have their own.
+## Sword, wand or element; "heal" and "block" have their own.
 static func type_icon(type: StringName) -> Texture2D:
 	match type:
 		&"physical":

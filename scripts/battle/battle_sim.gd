@@ -37,13 +37,13 @@ const CAST_WALK_MAX_TICKS := 40
 const NEVER := 1 << 30
 ## Statuses a cleanse removes, in this order.
 const DEBUFF_STATUSES: Array[int] = [BattleUnit.Status.STUN, BattleUnit.Status.WEAK, BattleUnit.Status.SHOCK, BattleUnit.Status.SILENCE,
-	BattleUnit.Status.BURN, BattleUnit.Status.POISON]
+	BattleUnit.Status.BURN, BattleUnit.Status.POISON, BattleUnit.Status.SLOW, BattleUnit.Status.BLIND]
 ## The opening: Rush classes and relics work now, Stall ones after it.
 const OPENING_TURNS := 2
 const COOLDOWN_EPSILON := 0.001
 
 ## Damage types of the damage monitor, in the order it draws them.
-const DAMAGE_TYPES: Array[StringName] = [&"physical", &"magic", &"fire", &"water", &"earth", &"dark", &"light", &"lightning", &"poison", &"other"]
+const DAMAGE_TYPES: Array[StringName] = [&"physical", &"magic", &"fire", &"water", &"earth", &"dark", &"light", &"lightning", &"other"]
 const ELEMENT_TYPES := {
 	CardData.Element.WATER: &"water",
 	CardData.Element.EARTH: &"earth",
@@ -53,7 +53,7 @@ const ELEMENT_TYPES := {
 	CardData.Element.LIGHTNING: &"lightning",
 }
 ## HP loss that ignores block, by its cause; everything else is "other".
-const CAUSE_TYPES := {"Burn": &"fire", "Poison": &"poison", "Thorns": &"physical", "Thorn Armor": &"physical", "Ember": &"fire",
+const CAUSE_TYPES := {"Burn": &"fire", "Thorns": &"physical", "Thorn Armor": &"physical", "Ember": &"fire",
 	"Reflect": &"physical"}
 ## HP loss that the Mult never raises: executes and damage by the target's max HP.
 const NO_MULT_CAUSES: Array[String] = ["Frost", "Execute", "Ember", "Giant Slayer"]
@@ -1410,8 +1410,8 @@ func cleanse(unit: BattleUnit, count: int = 0, only: Array[int] = []) -> void:
 	StatusRules.cleanse(self, unit, count, only)
 func corrupt(target: BattleUnit, weak_turns: int) -> void:
 	StatusRules.corrupt(self, target, weak_turns)
-func _mod_leech(source: BattleUnit, target: BattleUnit, removed: int) -> void:
-	StatusRules._mod_leech(self, source, target, removed)
+func _mod_leech(source: BattleUnit, target: BattleUnit, removed: int, shielded: int = 0) -> void:
+	StatusRules._mod_leech(self, source, target, removed, shielded)
 func _tick_regen(unit: BattleUnit) -> void:
 	StatusRules._tick_regen(self, unit)
 func is_silenced(unit: BattleUnit) -> bool:

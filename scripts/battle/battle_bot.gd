@@ -163,20 +163,19 @@ static func pick_card(sim: BattleSim, cards: Array[CardInstance], energy: int = 
 	return best
 
 
-## A mob for a charm, David when he needs the heal most (DavidHeal), or the bomb or the leader of an Epic when this card kills it by
-## itself; null leaves the choice to the card.
+## A mob for a charm, David when he needs the heal most (DavidTarget), the bomb or the leader of an Epic when this card kills it by
+## itself, or the hero a card asks for; null leaves the choice to the card.
 static func pick_focus(sim: BattleSim, card: CardInstance) -> BattleUnit:
 	if WispCards.is_charm(card):
 		return sim.wisp_cards.best_charm(sim)
-	if DavidHeal.takes(card.data.effects) and DavidHeal.bot_wants(sim):
+	if DavidTarget.takes(card.data) and DavidTarget.bot_wants(sim):
 		return sim.commander
-	if sim.trick_rules == null:
-		return null
-	var picks := sim.card_picks(card)
-	for unit in sim.trick_rules.prey():
-		if picks.has(unit) and DamagePreview.card(sim, card, BattleSim.NO_AIM, unit).get(unit.id, {}).get("kills", false):
-			return unit
-	return null
+	if sim.trick_rules != null:
+		var picks := sim.card_picks(card)
+		for unit in sim.trick_rules.prey():
+			if picks.has(unit) and DamagePreview.card(sim, card, BattleSim.NO_AIM, unit).get(unit.id, {}).get("kills", false):
+				return unit
+	return DavidTarget.bot_pick(sim, card.data)
 
 
 ## The card to put in the recipe slot: one that keeps a recipe possible, the best order first,

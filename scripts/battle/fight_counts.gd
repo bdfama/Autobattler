@@ -15,7 +15,8 @@ enum Kind {
 	HEROES, ## Your heroes and totems that stand now.
 	EMPTY, ## Heroes you have fewer than FULL_TEAM.
 	MULT, ## The Mult now, without the extra of a Detonate.
-	POISON, ## Poison on the target now.
+	FIGHTERS, ## Your heroes that stand now, totems not counted.
+	OPEN_PLACES, ## Hero places on the board nobody was put on.
 }
 
 const FULL_TEAM := 4
@@ -33,12 +34,13 @@ const WORDS := {
 	Kind.HEROES: ["hero and totem you have", "heroes and totems you have"],
 	Kind.EMPTY: ["hero you have fewer than 4", "heroes you have fewer than 4"],
 	Kind.MULT: ["point of Mult", "points of Mult"],
-	Kind.POISON: ["Poison on the target", "Poison on the target"],
+	Kind.FIGHTERS: ["hero you have", "heroes you have"],
+	Kind.OPEN_PLACES: ["empty hero place", "empty hero places"],
 }
 
 var deaths: int = 0
 var enemy_deaths: int = 0
-## Enemies that Dark damage or Poison finished off (Soul Rush).
+## Enemies that Dark damage finished off, or that died Poisoned (Soul Rush).
 var dark_kills: int = 0
 ## Unit id -> element of the last damage it took.
 var last_element: Dictionary = {}
@@ -53,7 +55,6 @@ var attacks: int = 0
 var magic_damage: int = 0
 var crits: int = 0
 var burn_damage: int = 0
-var poison_damage: int = 0
 var thorns_damage: int = 0
 var detonate_kills: int = 0
 
@@ -62,7 +63,7 @@ func on_died(unit: BattleUnit, detonating: bool = false) -> void:
 	deaths += 1
 	if unit.team == BattleSim.Team.ENEMY:
 		enemy_deaths += 1
-		if last_element.get(unit.id, -1) == CardData.Element.DARK:
+		if last_element.get(unit.id, -1) == CardData.Element.DARK or StatusRules.is_poisoned(unit):
 			dark_kills += 1
 		if detonating:
 			detonate_kills += 1
@@ -85,8 +86,6 @@ func on_loss(source: BattleUnit, target: BattleUnit, removed: int, cause: String
 	match cause:
 		"Burn":
 			burn_damage += removed
-		"Poison":
-			poison_damage += removed
 		"Thorns", "Thorn Armor":
 			thorns_damage += removed
 
@@ -95,7 +94,7 @@ func on_loss(source: BattleUnit, target: BattleUnit, removed: int, cause: String
 func totals(sim: BattleSim) -> Dictionary:
 	var own: Array = _heroes(sim, false) + [sim.commander]
 	return {"damage": damage, "attacks": attacks, "magic_damage": magic_damage, "crits": crits,
-		"burn_damage": burn_damage, "poison_damage": poison_damage, "thorns_damage": thorns_damage,
+		"burn_damage": burn_damage, "thorns_damage": thorns_damage,
 		"detonate_kills": detonate_kills,
 		"taken": _sum(own, func(u: BattleUnit) -> int: return u.stats["taken"]),
 		"stopped": _sum(own, func(u: BattleUnit) -> int: return u.stats["blocked"]),
@@ -133,8 +132,11 @@ func of(kind: Kind, sim: BattleSim, target: BattleUnit) -> float:
 			return maxi(FULL_TEAM - _heroes(sim, true).size(), 0)
 		Kind.MULT:
 			return sim.mult.value()
-		Kind.POISON:
-			return target.get_status(BattleUnit.Status.POISON) if target != null else 0
+		Kind.FIGHTERS:
+			return _heroes(sim, true).filter(func(u: BattleUnit) -> bool: return not u.is_totem()).size()
+		Kind.OPEN_PLACES:
+			var placed := _heroes(sim, false).filter(func(u: BattleUnit) -> bool: return not u.is_totem()).size()
+			return maxi(sim.rules.slots_after(sim.world - 1) - placed, 0)
 	return 0.0
 
 

@@ -101,7 +101,7 @@ func _test_heal_on_you() -> void:
 	var aim = screen._aim
 	var bar: Control = screen.find_child("You", true, false)
 	var figure: Control = screen._you_figure
-	for id: String in ["mending_light", "moss_wrap"]:
+	for id: String in ["nano_repair", "moss_wrap"]:
 		for part: Control in [figure, bar]:
 			for drag: bool in [true, false]:
 				var label := "%s %s on %s" % [id, "dragged" if drag else "clicked", part.name]
@@ -111,6 +111,7 @@ func _test_heal_on_you() -> void:
 				var held := CardInstance.new(t.card(id))
 				screen.hand.append(held)
 				screen._refresh_hand()
+				var regen := you.get_status(BattleUnit.Status.REGEN)
 				aim.start(held, drag)
 				var at := part.get_global_rect().get_center()
 				aim.handle(t._motion(at))
@@ -119,7 +120,8 @@ func _test_heal_on_you() -> void:
 				if not drag:
 					aim.handle(t._button(at, true))
 				aim.handle(t._button(at, false))
-				t.check(not aim.active() and not screen.hand.has(held) and you.hp > you.max_hp / 2, "%s: heals you" % label)
+				t.check(not aim.active() and not screen.hand.has(held)
+					and (you.hp > you.max_hp / 2 if id == "nano_repair" else you.get_status(BattleUnit.Status.REGEN) > regen), "%s: heals you" % label)
 				t.check(not bar.get("_highlight"), "%s: the light goes out" % label)
 	screen.queue_free()
 	await t.process_frame

@@ -1,25 +1,27 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_eff"]
-[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="2_card"]
-[ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="stat_mod_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e_base"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="x0"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="card"]
 [ext_resource type="Texture2D" path="res://art/cards/spells/adrenaline_surge.png" id="art"]
 
-[sub_resource type="Resource" id="Terms_1"]
-script = ExtResource("stat_mod_effect")
-stats = {"speed": 1.0, "strength": 3.0}
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("x0")
+status = 11
 turns = 1.0
-turns_per_level = 0.0
-growth = 0.5
-target = 4
+turns_per_level = 0.5
+target = 10
 
 [resource]
-script = ExtResource("2_card")
+script = ExtResource("card")
 id = &"berserk"
 display_name = "Berserk"
-element = 3
-art = ExtResource("art")
-effects = Array[ExtResource("1_eff")]([SubResource("Terms_1")])
 for_class = &"warrior"
-spell_group = 3
 flavor_text = "No thinking. Only swinging."
+element = 3
+combo_type = 0
+rarity = 0
+cost = 1
+art = ExtResource("art")
+spell_group = 3
+effects = Array[ExtResource("e_base")]([SubResource("E0")])

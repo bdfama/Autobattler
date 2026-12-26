@@ -21,3 +21,9 @@
   spells you own then hardly level up. Measure spells with `tests/balance/spells.py`.
 - HaloWisp Legendaries (`HaloWispEffect`, rules in `scripts/battle/wisp_cards.gd`): Bridges with `fixed_level` (no level-ups,
   no merges); `once_per_run` cards leave the deck when played. Their pool is every spell of the class (`RunMap.prepare_sim`).
+
+## Card pattern of David (Davy, 26 Dec)
+- One clear thing per card, a named status instead of loose numbers, small round numbers. One target = you click it; otherwise a row, circle, cross or everybody.
+- Rarity follows the text (Hearthstone): the harder the text, the higher the rarity. Energy is separate; most cards cost 1, a Detonate 2. No Uncommon.
+- Shock only on Lightning, Thorns only on Earth. Every element has a plain damage card and a plain heal; heal or damage plus something extra is Epic.
+- `Effect.from_level` gives a card without a growing number something at level 2.
