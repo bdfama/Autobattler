@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://djgrgjvelunxu"
-path="res://.godot/imported/beam_left.png-295870a21b38dbbadfb540a6bbf008f6.ctex"
+uid="uid://cileiwkjsuy4"
+path="res://.godot/imported/big_mage.png-7e800429a15a5529f244cc39498d7d6e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/ui/player_select/beam_left.png"
-dest_files=["res://.godot/imported/beam_left.png-295870a21b38dbbadfb540a6bbf008f6.ctex"]
+source_file="res://art/ui/player_select/big_mage.png"
+dest_files=["res://.godot/imported/big_mage.png-7e800429a15a5529f244cc39498d7d6e.ctex"]
 
 [params]
 
