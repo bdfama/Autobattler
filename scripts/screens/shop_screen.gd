@@ -26,6 +26,8 @@ const WOOD_TRIM := Color("86603a")
 ## The boss corner: top right, between the header and the shelves.
 const BOSS_AT := Vector2(704, 54)
 const BOSS_SIZE := Vector2(560, 78)
+## Eternal: what was switched off for good, at the right under the header (no boss corner then).
+const OFF_AT := Vector2(704, 56)
 
 var _offers: Dictionary = {}
 ## Origin of each offered hero; stays shown after it is sold.
@@ -97,6 +99,7 @@ func _build() -> void:
 	_build_boss()
 	_build_curse()
 	_build_news()
+	_build_off()
 	_build_counter()
 
 
@@ -146,6 +149,7 @@ func _build_section(key: String, title: String, center: float, top: float) -> vo
 			count = _offers["fallen"].size() + _offers["heroes"].size()
 		_:
 			count = _offers[key].size()
+	var gone := _gone_text(key) if count == 0 else ""
 	if key == "gear" and not (_offers[key] as Array).any(func(c: CardData) -> bool: return c.kind == CardData.Kind.ITEM):
 		title = "Items"
 	var width := maxf(count * SPACING - (SPACING - OfferTile.SIDE), OfferTile.SIDE)
@@ -166,6 +170,18 @@ func _build_section(key: String, title: String, center: float, top: float) -> vo
 	section.add_child(board)
 	board.size = board.get_combined_minimum_size()
 	board.position = Vector2(roundf((width - board.size.x) / 2.0), 0)
+	if gone != "":
+		var line := UiKit.label(gone, 17, UiKit.INK)
+		line.name = "Gone"
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		line.add_theme_color_override("font_outline_color", Color.BLACK)
+		line.add_theme_constant_override("outline_size", 5)
+		line.custom_minimum_size.x = 260
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		section.add_child(line)
+		line.position = Vector2(roundf((width - 260.0) / 2.0), SIGN_STEP + 44.0)
+		line.size.x = 260
 	for i in count:
 		var slot := Control.new()
 		slot.position = Vector2(i * SPACING, SIGN_STEP)
@@ -188,6 +204,36 @@ func _build_section(key: String, title: String, center: float, top: float) -> vo
 					_fill_card(slot, key, i - dead)
 			_:
 				_fill_card(slot, key, i)
+
+
+## Why an empty shelf stays empty late in Eternal; "" when it is only sold out.
+func _gone_text(key: String) -> String:
+	var fight := EternalFade.next_fight(RunState)
+	if key == "relics" and fight >= EternalFade.RELICS_AFTER + EternalFade.SPREAD:
+		return "No relics for sale anymore"
+	if key == "gear" and fight >= EternalFade.ITEMS_AFTER + EternalFade.SPREAD:
+		return "No items for sale anymore"
+	return ""
+
+
+## Eternal: what the last win switched off for good.
+func _build_off() -> void:
+	if not RunState.is_eternal() or RunState.last_off.is_empty():
+		return
+	var back := OfferTile.plate(Color(OfferTile.PLATE_FILL, 0.92), UiKit.GOLD, 10)
+	back.name = "OffPlate"
+	back.tooltip_text = "%s: %s" % [RelicBar.OFF_WORDS, ", ".join(RunState.last_off)]
+	back.mouse_filter = Control.MOUSE_FILTER_PASS
+	var line := UiKit.label(back.tooltip_text, 16, UiKit.GOLD)
+	line.name = "Off"
+	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	line.custom_minimum_size.x = 532
+	line.max_lines_visible = 3
+	line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	back.add_child(line)
+	back.position = OFF_AT
+	_root.add_child(back)
 
 
 func _fill_card(slot: Control, key: String, index: int) -> void:

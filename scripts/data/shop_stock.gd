@@ -21,7 +21,8 @@ static func open(run: Node) -> Dictionary:
 				cards.append(card)
 		kept[key] = cards
 	var relic_list: Array[RelicData] = []
-	relic_list.assign(run.shop_kept.get("relics", []).filter(func(r: RelicData) -> bool: return not run.relics.has(r)))
+	relic_list.assign(run.shop_kept.get("relics", []).filter(func(r: RelicData) -> bool: 
+			return not run.relics.has(r) and not EternalFade.blocks_relic(run, r)))
 	var offers := sections(run, [], kept)
 	offers["relics"] = run.shop_relics([] as Array[RelicData], relic_list)
 	var old_pack: Array = [run.shop_kept["pack"]] if run.shop_kept.has("pack") else []

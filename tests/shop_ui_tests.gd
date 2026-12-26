@@ -39,6 +39,7 @@ func run() -> void:
 	await _test_pack_kinds()
 	await _test_deed_news()
 	await _test_eternal_news()
+	await _test_eternal_off()
 	await _test_boss()
 	await _test_curses()
 	bus.screen_requested.disconnect(listen)
@@ -479,6 +480,27 @@ func _test_eternal_news() -> void:
 	await _close(screen)
 	state.world_unlocks.clear()
 	state.pending_next_act = false
+
+
+## Late in Eternal the shop sells no relics, later no items, and it names what went off.
+func _test_eternal_off() -> void:
+	for block: int in [7, 10]:
+		_start()
+		state.act = db.rules.worlds_per_run + block
+		state.floor_offset = (state.act - 1) * db.rules.map_floors
+		state.current_node = 2
+		state.pending_next_act = true
+		state.last_off = PackedStringArray(["Old Thing"])
+		var screen := await _open(SHOP)
+		var relics := screen.find_child("Section_relics", true, false)
+		t.check(relics.find_child("Offer_relics_0", true, false) == null
+				and (relics.find_child("Gone", true, false) as Label).text == "No relics for sale anymore", "shop ui: no relics from fight 20")
+		var gear := screen.find_child("Section_gear", true, false)
+		t.check((gear.find_child("Gone", true, false) != null) == (block == 10), "shop ui: no items from fight 30 (block %d)" % block)
+		t.check((screen.find_child("Off", true, false) as Label).text == "Switched off for good: Old Thing", "shop ui: names what went off")
+		await _close(screen)
+		state.pending_next_act = false
+		state.last_off = PackedStringArray()
 
 
 ## The most on screen at once: a world's last boss of the Mage with 3 curses, and an elite with a fallen hero.

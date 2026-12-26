@@ -72,7 +72,7 @@ func on_died(unit: BattleUnit, killer: BattleUnit) -> void:
 	for data in _classes(killer):
 		if data.kill_gold > 0:
 			amount += data.kill_gold + data.kill_gold_per_level * (killer.level - 1)
-	if unit.is_boss or (_champion != null and unit.data == _champion):
+	if unit.is_boss or unit.is_elite or (_champion != null and unit.data == _champion):
 		amount *= sim.rules.gold_boss_factor
 	_pay(KILL, killer.id, unit.id, amount)
 

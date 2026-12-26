@@ -120,6 +120,7 @@ var nth_attacks: Array[Dictionary] = []
 var stun_ticks: int = 0
 var stun_immune_ticks: int = 0 ## After a stun, so a unit is never locked for good.
 var is_boss: bool = false ## Takes half stun duration.
+var is_elite: bool = false ## An Elite of a composed Eternal fight (EncounterSlot.elite).
 ## Fight totals. damage/taken = HP + block removed (no overkill; damage and kills count
 ## the other team only), blocked = damage that Block stopped, shield = Block points given.
 var stats: Dictionary = {"damage": 0, "taken": 0, "healing": 0, "blocked": 0, "shield": 0, "kills": 0, "by_type": {}}

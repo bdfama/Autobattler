@@ -9,6 +9,7 @@
 - Hunters (`UnitData.hunt`): `hunt_target(unit)` is the one choice, also for `EnemyPlans`; looked up when a turn starts to run (`_aim_hunters`). BACKLINE jumps with the code of the Assassins, PLAYER uses `_advance_on_player` while its skill still hits heroes. Taunts, then any totem, draw them all. A living Elder Spirit (`HeroMoves.DRAWS_ALL`) is a taunt on every enemy, renewed each turn, the newest one wins.
 
 - Called enemies (`CallEffect`, `CallRules`, flag `called` = caller id, event `called`): skill of an enemy only, free enemy cells nearest it, at most `most` alive per caller; beaten like any enemy and stay when it dies, but no gold, never marked, never the leader.
+- Composed Eternal fights (`EncounterSlot.elite`): every such unit is `BattleUnit.is_elite` (gold bounty, no charm, Giant Slayer, never copied); Elites without `with_mobs` get no reinforcements; with a `rule` only the first enemy is `is_boss`.
 
 ## Boss rules
 - `BossRules` (`sim.boss_rules`, null without `EncounterData.rule`): one rule per boss, in the form of the act (`hp_factors`, `attack_factors`, `skill_factors` for the flat skill damage). No rng. Hooks: `on_tick` (bite, strike), `on_card` (from `_count_card`, before the card's effects), `on_cast`, `damage_factor` (his damage; also scales the flat damage of his skill), `incoming` (damage to the boss). `status(sim)` is for the screen, event `boss_rule` {id, step, unit}.
