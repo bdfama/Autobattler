@@ -238,6 +238,7 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/bench_run_tests.gd").new(self).run() # bench_run
 	if _mine(): load("res://tests/bench_battle_tests.gd").new(self).run() # bench_battle
 	if _mine(): load("res://tests/money_passive_tests.gd").new(self).run() # money_passive
+	if _mine(): await load("res://tests/perfect_fx_tests.gd").new(self).run() # perfect
 	if _mine(): await _test_victory_count()
 	if _mine(): await _test_victory_tabs()
 	if _mine(): _test_sound_setting()

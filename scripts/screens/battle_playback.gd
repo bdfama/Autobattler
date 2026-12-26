@@ -269,6 +269,9 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 				return # The rest is applied when the halo lands.
 			"surge":
 				_show_surge(event)
+			"perfect":
+				if with_shots:
+					_show_perfect()
 			"draw_request":
 				var drawn := screen.deck.draw(event["count"])
 				if screen.deck.reshuffled:
@@ -582,6 +585,13 @@ func _show_world_end(event: Dictionary, rest: Array[Dictionary]) -> void:
 		_apply_events(rest), healed)
 	halo.speed = screen.speed
 	screen.add_child(halo)
+
+
+## HaloWisp says PERFECT!; a new one replaces the old one and nothing waits for it.
+func _show_perfect() -> void:
+	for old in screen.find_children("PerfectFx*", "", false, false):
+		old.free()
+	screen.add_child(PerfectFx.new())
 
 
 ## An element broke loose: banner and a picture on every target; nothing waits for it.
