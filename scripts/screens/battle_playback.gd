@@ -592,6 +592,7 @@ func _show_perfect() -> void:
 	for old in screen.find_children("PerfectFx*", "", false, false):
 		old.free()
 	screen.add_child(PerfectFx.new())
+	_sound("recipe_perfect")
 
 
 ## An element broke loose: banner and a picture on every target; nothing waits for it.
