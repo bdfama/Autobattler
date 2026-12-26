@@ -125,7 +125,7 @@ static func play_turn(sim: BattleSim, deck: FightDeck = null) -> void:
 			if card == null:
 				break
 			# The hand stays: when the next draw would not fit any more, a poor card goes too.
-			var crowded := deck.held() + deck.hand_size > sim.rules.max_hand_size
+			var crowded := deck.held() + deck.hand_size > deck.hand_limit
 			if (not crowded and worth(sim, card.data.combo_type, sim.outlook(card)) < -0.35) or not deck.pay(card):
 				break
 			sim.play_spell(card, pick_focus(sim, card))

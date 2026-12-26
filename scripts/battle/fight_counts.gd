@@ -25,7 +25,7 @@ const WORDS := {
 	Kind.HERO_ATTACKS: ["attack of your heroes this fight", "attacks of your heroes this fight"],
 	Kind.CARDS: ["other card played this turn", "other cards played this turn"],
 	Kind.DEATHS: ["unit that died this fight", "units that died this fight"],
-	Kind.YOU_LOST: ["HP You lost this fight", "HP You lost this fight"],
+	Kind.YOU_LOST: ["HP {you} lost this fight", "HP {you} lost this fight"], # {you} is the figure, see PlayerClassData.fill_you()
 	Kind.HEALED: ["HP healed this fight", "HP healed this fight"],
 	Kind.BLOCK: ["Block on your side", "Block on your side"],
 	Kind.THORNS: ["Thorns on your side", "Thorns on your side"],

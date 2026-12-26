@@ -100,5 +100,5 @@ func _when() -> String:
 		Trigger.ENEMY_DIED:
 			return "When an enemy dies" + who
 		Trigger.HALF_HP:
-			return "The first time a hero or You drops below half HP"
+			return "The first time a hero or %s drops below half HP" % PlayerClassData.card_name()
 	return "When you play a card" + who

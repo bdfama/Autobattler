@@ -29,5 +29,5 @@ art = ExtResource("a")
 flavor_text = "Everything has a price."
 effects = Array[ExtResource("e")]([SubResource("E0")])
 ultimate = true
-awakenings = Array[String](["You can't die this turn.", "If it kills, you get the HP back.", "Damage left over after a kill goes on to the next enemy."])
+awakenings = Array[String](["{you} can't die this turn.", "If it kills, {you} gets the HP back.", "Damage left over after a kill goes on to the next enemy."])
 in_reward_pool = false

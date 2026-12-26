@@ -14,4 +14,4 @@ func apply(sim: BattleSim, _source: BattleUnit, _level: int, _focus: BattleUnit 
 
 
 func describe(_level: int) -> String:
-	return "A random hero loses %d%% of its max HP (you, if you have no hero)" % percent
+	return "A random hero loses %d%% of its max HP (%s, if you have no hero)" % [percent, PlayerClassData.card_name()]

@@ -87,6 +87,8 @@ extends Resource
 const FOLDER := "res://data/classes"
 
 static var _all: Array[PlayerClassData] = []
+## The class the deck builder shows (its tab). Card texts name the figure of this class outside a run.
+static var viewed: PlayerClassData = null
 
 
 ## `ultimate_gains` of the class this ultimate belongs to.
@@ -100,6 +102,34 @@ static func gains_for(card: CardData) -> Dictionary:
 		if player.skill_pool.has(card):
 			return player.ultimate_gains
 	return {}
+
+
+## The class whose figure card texts name: the run's, else the deck builder's tab, else the class
+## last chosen, else the Warrior (David). Never empty.
+static func figure_class() -> PlayerClassData:
+	var player := current()
+	if player == null:
+		player = viewed
+	var root := (Engine.get_main_loop() as SceneTree).root
+	var card_db: Node = root.get_node_or_null("CardDB")
+	var save: Node = root.get_node_or_null("SaveManager")
+	if player == null and card_db != null and save != null:
+		player = card_db.call("get_class_data", StringName(save.get("last_class")))
+	if player == null and card_db != null:
+		player = card_db.call("get_class_data", &"warrior")
+	return player
+
+
+## The figure's name in card texts, in capitals: "DAVID", or "GWYN" for Gwyn.
+static func card_name() -> String:
+	var player := figure_class()
+	var who := player.player_name if player != null and player.player_name != "" else "David"
+	return who.to_upper()
+
+
+## Card and relic texts write the figure as {you}; this puts card_name() in its place.
+static func fill_you(text: String) -> String:
+	return text.replace("{you}", card_name()) if text.contains("{you}") else text
 
 
 ## The class of the current run, null without one. (Looked up by path: data classes also

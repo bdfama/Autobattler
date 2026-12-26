@@ -28,6 +28,10 @@ func value(key: String) -> float:
 
 ## `power` is the skill power it is cast with; negative = that of the unit on its own.
 func describe(unit: UnitData, level: int, power: float = -1.0) -> String:
+	return PlayerClassData.fill_you(_describe(unit, level, power))
+
+
+func _describe(unit: UnitData, level: int, power: float) -> String:
 	if power < 0.0:
 		power = unit.skill_power_at(level)
 	var filled := {}

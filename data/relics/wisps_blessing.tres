@@ -10,7 +10,7 @@ script = ExtResource("2")
 rule = &"wisps_blessing"
 values = {}
 mods = Array[Dictionary]([])
-text = "The first WISPHALO hit heals your team, you too, by the amount it would take. Enemies are still hit."
+text = "The first WISPHALO hit heals your team, {you} too, by the amount it would take. Enemies are still hit."
 on_dice = false
 
 [resource]

@@ -4,7 +4,7 @@
 - Relic `needs`: "element:3|cards:3" = a hero of that element or three cards of it.
 
 ## Relics
-- `data/relics/` = 22 older relics (mostly for You), `data/relics/set/` = the 100 of the Nature + Mech set (`RuleRelicEffect`, see
+- `data/relics/` = 23 older relics (mostly for You), `data/relics/set/` = the 100 of the Nature + Mech set (`RuleRelicEffect`, see
   `scripts/battle/CLAUDE.md`). Icons in `art/relics/` and `art/relics/set/` (64x64, only the icon on a transparent background: the game draws the rest).
 - Tune a relic by changing `values` only; the text follows. Numbers are flat (keys in `per_world` count times the world,
   texts show one world). Budgets as the worth of a percentage for a level 2 hero halfway through the world:

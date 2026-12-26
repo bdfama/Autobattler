@@ -109,7 +109,7 @@ func build_description() -> String:
 	if gold_per_win > 0:
 		parts.append("+%d gold after each won fight" % gold_per_win)
 	if draw_bonus > 0:
-		parts.append("Draw %d extra card%s each fight" % [draw_bonus, "" if draw_bonus == 1 else "s"])
+		parts.append("Draw %d extra card%s each fight, hand limit +%d" % [draw_bonus, "" if draw_bonus == 1 else "s", draw_bonus])
 	if energy_bonus > 0:
 		parts.append("+%d energy each fight" % energy_bonus)
 	if spell_levels > 0:

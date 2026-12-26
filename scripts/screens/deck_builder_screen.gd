@@ -35,6 +35,7 @@ func _ready() -> void:
 
 
 func _select_class(p_class: PlayerClassData) -> void:
+	PlayerClassData.viewed = p_class
 	player_class = p_class
 	deck = SaveManager.get_deck(player_class)
 	_list_scroll_value = 0

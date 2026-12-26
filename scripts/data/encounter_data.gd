@@ -57,9 +57,13 @@ func hunters() -> Array[UnitData]:
 	return list
 
 
+## "2x Goblin, Shaman": equal enemies counted together. No levels: the map does not say them.
 func describe() -> String:
-	var names: PackedStringArray = []
+	var counts := {}
 	for slot in enemies:
 		if slot != null and slot.unit != null:
-			names.append("%s%s" % [slot.unit.display_name, " Lv%d" % slot.level if slot.level > 1 else ""])
-	return ", ".join(names)
+			counts[slot.unit.display_name] = counts.get(slot.unit.display_name, 0) + 1
+	var parts: PackedStringArray = []
+	for said: String in counts:
+		parts.append(said if counts[said] == 1 else "%dx %s" % [counts[said], said])
+	return ", ".join(parts)

@@ -17,4 +17,4 @@ func describe(level: int) -> String:
 
 
 func describe_in(_level: int, _circle: bool) -> String:
-	return "Deal %d damage to you" % hp
+	return "Deal %d damage to %s" % [hp, PlayerClassData.card_name()]

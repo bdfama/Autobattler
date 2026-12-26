@@ -223,6 +223,8 @@ func _test_small_hand() -> void:
 	_calm(sim)
 	deck.end_turn()
 	sim.run_turn()
+	deck.discard.append_array(deck.hand) # An empty hand, so the draw is not stopped by the limit.
+	deck.hand.clear()
 	deck.new_hand()
 	t.check(deck.last_drawn.size() == 4, "and four new ones each turn")
 	sim.leader.hp = 0

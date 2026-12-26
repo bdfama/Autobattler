@@ -212,8 +212,7 @@ func _test_heal_on_david() -> void:
 				hp = sim.commander.hp
 				sim.play_spell(card)
 				t.check(sim.commander.hp == hp, "%s: without a choice it picks a hero" % label)
-	var words := PlayerClassData.you_name()
-	t.check(heal.describe_in(0, false).ends_with("your weakest hero or %s" % ("you" if words == "You" else words)), heal.describe_in(0, false))
+	t.check(heal.describe_in(0, false).ends_with("your weakest hero or %s" % PlayerClassData.card_name()), heal.describe_in(0, false))
 	t.check(not heal.describe(0).contains(" or "), "only card texts name David")
 
 

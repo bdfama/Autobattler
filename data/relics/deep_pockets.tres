@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1_relic"]
+[ext_resource type="Script" path="res://scripts/data/relics/hand_limit_relic_effect.gd" id="2_handl"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3_relic"]
+[ext_resource type="Texture2D" path="res://art/relics/spare_belt.png" id="art"]
+
+[sub_resource type="Resource" id="Relic_1"]
+script = ExtResource("2_handl")
+amount = 8
+
+[resource]
+script = ExtResource("3_relic")
+id = &"deep_pockets"
+display_name = "Deep Pockets"
+art = ExtResource("art")
+rarity = 2
+effects = Array[ExtResource("1_relic")]([SubResource("Relic_1")])

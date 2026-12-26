@@ -9,4 +9,5 @@ func draw_bonus() -> int:
 
 
 func describe() -> String:
-	return "Draw %d extra card%s each fight" % [amount, "" if amount == 1 else "s"]
+	var text := "Draw %d extra card%s each fight" % [amount, "" if amount == 1 else "s"]
+	return text + (", hand limit +%d" % amount if amount > 0 else "")

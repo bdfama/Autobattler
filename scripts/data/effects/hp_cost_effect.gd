@@ -18,6 +18,6 @@ func describe(level: int) -> String:
 
 func describe_in(_level: int, circle: bool) -> String:
 	if target == Target.YOU:
-		return "You lose %d HP" % shown(amount)
+		return PlayerClassData.card_name() + " loses %d HP" % shown(amount)
 	var one := not is_plural()
 	return "%s %s %d HP" % [sentence(noun(circle)), "loses" if one else "lose", amount]

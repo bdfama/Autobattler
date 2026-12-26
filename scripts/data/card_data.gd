@@ -234,7 +234,12 @@ func is_combat_card() -> bool:
 	return is_castable() or kind == Kind.CURSE
 
 
+## The card text for `level`; {you} in data texts is the figure's name (PlayerClassData.card_name()).
 func build_description(level: int = 1) -> String:
+	return PlayerClassData.fill_you(_build_description(level))
+
+
+func _build_description(level: int) -> String:
 	if description != "":
 		return _with_gold(description, level)
 	match kind:
@@ -246,7 +251,7 @@ func build_description(level: int = 1) -> String:
 			return _item_description(level)
 		_:
 			if is_passive():
-				var own := "" if not on_you_text or gear_rule != &"" or your_strength(level) == 0 else " On you: +%d Strength per world." % your_strength(level)
+				var own := "" if not on_you_text or gear_rule != &"" or your_strength(level) == 0 else " On %s: +%d Strength per world." % [PlayerClassData.card_name(), your_strength(level)]
 				return _item_description(level) + ("." if own != "" and gear_text == "" and granted_card == null else "") + own
 			if not choices.is_empty():
 				return "Choose. " + " ".join(PackedStringArray(choices.map(func(c: CardData) -> String:
@@ -272,7 +277,7 @@ func build_description(level: int = 1) -> String:
 				var cast := GameRules.after_text(skill_turns()) + ": " + text
 				if gear_skill == &"":
 					return cast
-				return "%s On you: %s" % [_item_description(level), cast] if on_you_text else _item_description(level)
+				return "%s On %s: %s" % [_item_description(level), PlayerClassData.card_name(), cast] if on_you_text else _item_description(level)
 			if linger_turns > 0:
 				text += " " + linger_text(level)
 			if is_merged_spell():
@@ -450,7 +455,7 @@ func team_thorns_text(level: int, extra: int = 0) -> String:
 			damage = (effect as DamageEffect).get_amount(level - 1)
 		elif effect is ApplyStatusEffect and effect.target == Effect.Target.ALL_ALLIES:
 			thorns += (effect as ApplyStatusEffect).get_stacks(level - 1)
-	return "Deal %d damage to the chosen enemy. Your whole team gets %d Thorns, you too." % [damage, thorns]
+	return "Deal %d damage to the chosen enemy. Your whole team gets %d Thorns, %s too." % [damage, thorns, PlayerClassData.card_name()]
 
 
 ## The copy of a granted card a wearer with this much DEF gives.
@@ -510,8 +515,8 @@ func awakening_text(stage: int) -> String:
 		return ""
 	for effect in effects:
 		if effect is PlayerSkillEffect:
-			return awakenings[stage - 1].format((effect as PlayerSkillEffect).filled(stage))
-	return awakenings[stage - 1]
+			return PlayerClassData.fill_you(awakenings[stage - 1]).format((effect as PlayerSkillEffect).filled(stage))
+	return PlayerClassData.fill_you(awakenings[stage - 1])
 
 
 static func combo_type_name(value: ComboType) -> String:

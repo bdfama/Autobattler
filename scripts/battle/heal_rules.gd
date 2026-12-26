@@ -32,7 +32,6 @@ static func skill_reaches_you(hero_class: HeroClassData) -> bool:
 	return hero_class.support_reach == HeroClassData.Reach.ALL_ALLIES
 
 
-## " and David", for texts.
+## " and DAVID", for texts.
 static func and_you() -> String:
-	var who := PlayerClassData.you_name()
-	return " and " + ("you" if who == "You" else who)
+	return " and " + PlayerClassData.card_name()

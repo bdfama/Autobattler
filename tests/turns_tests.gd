@@ -471,7 +471,7 @@ func _test_hand_and_slot() -> void:
 	t.check(sim.recipes.slot.size() == 1, "and it stays in the slot")
 	deck.end_turn()
 	deck.new_hand()
-	t.check(deck.hand.size() == 8 and deck.energy == 3, "the hand stays and 5 more are drawn, up to the maximum")
+	t.check(deck.hand.size() == t.lib.rules.max_hand_size and deck.energy == 3, "the hand stays and 5 more are drawn, up to the maximum")
 
 
 func _test_replay() -> void:

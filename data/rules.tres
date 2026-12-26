@@ -25,5 +25,5 @@ eternal_hp_growth = 1.075
 eternal_attack_growth = 1.075
 ultimate_turn_cap = 18.0
 ultimate_recipe_charge = 25.0
-max_hand_size = 8
+max_hand_size = 5
 min_steps_per_turn = 2.0

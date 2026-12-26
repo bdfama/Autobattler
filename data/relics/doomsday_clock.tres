@@ -10,7 +10,7 @@ script = ExtResource("2")
 rule = &"doomsday"
 values = {"early": 3.0, "spared": 2.0}
 mods = Array[Dictionary]([])
-text = "WISPHALO starts {early} turns earlier. Its first {spared} hits spare You and your heroes."
+text = "WISPHALO starts {early} turns earlier. Its first {spared} hits spare {you} and your heroes."
 on_dice = false
 
 [resource]
