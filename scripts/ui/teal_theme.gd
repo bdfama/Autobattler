@@ -3,6 +3,8 @@ extends RefCounted
 ## The shared "Teal Grove" theme. install() merges it into the engine's default theme, so
 ## it also reaches popups, tooltips, CanvasLayers and scenes opened without main.gd.
 
+const DISABLED_TINT := Color(0.62, 0.58, 0.58)
+
 static var _theme: Theme
 
 
@@ -76,11 +78,13 @@ static func bar_fill(color: Color) -> StyleBoxFlat:
 
 
 static func _buttons(theme: Theme, type: String, fill: Color) -> void:
+	var main := type == "PrimaryButton"
 	var states := {
-		"normal": PixelFrame.create(fill, UiKit.TRIM),
-		"hover": PixelFrame.create(fill.lightened(0.12), UiKit.GOLD),
-		"pressed": PixelFrame.create(fill.darkened(0.3), UiKit.GOLD),
-		"disabled": PixelFrame.create(UiKit.DISABLED_FILL, UiKit.DISABLED_TRIM),
+		"normal": PixelFrame.create(fill, UiKit.TRIM).picture("primary" if main else "button"),
+		"hover": PixelFrame.create(fill.lightened(0.12), UiKit.GOLD).picture(
+			"primary" if main else "button_on", Color(1.15, 1.15, 1.1) if main else Color.WHITE),
+		"pressed": PixelFrame.create(fill.darkened(0.3), UiKit.GOLD).picture("primary_down" if main else "button_on"),
+		"disabled": PixelFrame.create(UiKit.DISABLED_FILL, UiKit.DISABLED_TRIM).picture("button", DISABLED_TINT),
 	}
 	for state: String in states:
 		var style: PixelFrame = states[state]

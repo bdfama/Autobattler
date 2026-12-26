@@ -13,7 +13,7 @@ extends Resource
 @export var element: CardData.Element = CardData.Element.NEUTRAL
 ## Portrait or 48x48 sprite. Empty = colored placeholder.
 @export var art: Texture2D
-## The figure next to the board: a folder picture like hero art (see PlayerFigure).
+## The figure next to the board: a folder picture like hero art (see MenuScene).
 ## Null = the default figure.
 @export var figure: Texture2D
 ## Full-size figure and backdrop of the Player setup screen.

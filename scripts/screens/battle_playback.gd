@@ -84,7 +84,7 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 			_show_ultimate(event, events.slice(index + 1))
 			return # The rest is applied hit by hit.
 		if event["type"] == "spell" and not screen._ultimate.active():
-			screen._you_figure.cast(screen.pace())
+			screen._portrait.cast(screen.pace())
 		if event["type"] == "spell" and not screen._ultimate.active() and screen._stage._spell_fx(event, events.slice(index + 1)):
 			screen._after_events()
 			return # The rest is applied when the spell lands.
@@ -131,7 +131,7 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 					screen._write(line)
 			"attack":
 				if event["unit"] == "player":
-					screen._you_figure.attack(screen.pace())
+					screen._portrait.attack(screen.pace())
 				screen._fusion.handle(event)
 				var sound := _attack_sound(event["unit"])
 				if sound != "":
@@ -182,9 +182,12 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 					screen._tokens[event["unit"]].pop_note(BoardLayout.spot_name(spot), BoardCell.PAD_COLORS[spot])
 			"boss_rule":
 				if screen._tokens.has(event["unit"]):
-					screen._tokens[event["unit"]].pop_note(BossRulePanel.note_of(event), UiKit.GOLD)
+					screen._tokens[event["unit"]].pop_note(BossRulePanel.note_of(event),
+						TippingPreview.HELPS if event["step"] == &"grow" else UiKit.GOLD)
 					if with_shots:
 						screen._boss_fx.rule(event)
+			"tipping_point":
+				TippingPreview.play(screen, event)
 			"ultimate":
 				screen._write("[color=#ffd36b]You unleash [b]%s[/b]![/color]" % event["name"])
 			"undying":
@@ -205,7 +208,7 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 					_banner("COME AT ME!", OwnSkillMarks.RED)
 					screen._fx.shake(6.0, 0.25)
 			"form":
-				screen._you_figure.pop_note((CardDB.library.player_skills[event["id"]] as CardData).display_name, UiKit.GOLD)
+				screen._portrait.pop_note((CardDB.library.player_skills[event["id"]] as CardData).display_name, UiKit.GOLD)
 				_sound("recipe_perfect", -4.0)
 			"ban":
 				screen._threat._on_ban(event)
@@ -262,8 +265,8 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 			"ability":
 				var cinematic := with_shots and BossFx.is_boss(screen._unit_by_id(event["unit"])) and screen._tokens.has(event["unit"])
 				if event["unit"] == "player":
-					screen._you_figure.cast(screen.pace())
-					screen._you_figure.pop(event["name"], UiKit.SKILL_COLOR.lightened(0.3))
+					screen._portrait.cast(screen.pace())
+					screen._portrait.pop(event["name"], UiKit.SKILL_COLOR.lightened(0.3))
 				var token: UnitToken = screen._tokens.get(event["unit"])
 				if token != null:
 					token.play_cast(Vector2i(-1, -1), screen.pace())
@@ -610,9 +613,9 @@ func _on_hp_change(unit_id: String, hp: int, delta: int, color: Color, font_size
 			_sound("low_health", -4.0)
 		if delta != 0:
 			var shown := signi(delta) * PlayerHp.to_hp(absi(delta))
-			screen._you_figure.pop("%s%s%s" % ["+" if delta > 0 else "", UiKit.number(shown), suffix], color, font_size)
+			screen._portrait.pop("%s%s%s" % ["+" if delta > 0 else "", UiKit.number(shown), suffix], color, font_size)
 		if delta < 0:
-			screen._you_figure.hurt(screen.pace())
+			screen._portrait.hurt(screen.pace())
 		return
 	var token: UnitToken = screen._tokens.get(unit_id)
 	var unit := screen.sim.find_unit(unit_id)
@@ -637,7 +640,7 @@ func _show_blocked(unit_id: String, blocked: int, word: String = "Blocked") -> v
 	if blocked <= 0:
 		return
 	if unit_id == "player":
-		screen._you_figure.pop_blocked("%s %s" % [word, UiKit.number(PlayerHp.to_hp(blocked))])
+		screen._portrait.pop_blocked("%s %s" % [word, UiKit.number(PlayerHp.to_hp(blocked))])
 		screen._refresh_from_commander()
 	elif screen._tokens.has(unit_id):
 		screen._tokens[unit_id].pop_blocked("%s %s" % [word, UiKit.number(blocked)])

@@ -4,7 +4,7 @@ extends Control
 ## the ones on the field. It lies where the hand lies in the fight.
 
 ## Cards stay between the You bar and the right edge of the hand.
-const LEFT := 340.0
+const LEFT := 356.0
 const RIGHT := 1120.0
 const TOP := 590.0
 const GAP := 8.0

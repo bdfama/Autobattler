@@ -188,6 +188,30 @@ func _test_button() -> void:
 	t.check(str(_save.saved_decks) == decks and _save.last_played == "warrior", "tutorial_ui: the saved deck is untouched")
 
 
+## A card for David in the hand: the step lights his portrait and has Next; without it, no step.
+func _test_david_step(screen: Node) -> void:
+	var card := CardInstance.new(t.root.get_node("CardDB").get_card(&"dewdrop_mend"))
+	var energy: int = screen.energy
+	screen.energy = 0
+	screen.hand.append(card)
+	screen.call("_refresh_hand")
+	_guide.update()
+	if not (load("res://scripts/battle/david_target.gd").takes(card.data) and screen.get("deck").cost_of(card) > 0):
+		t.check(false, "tutorial_ui: the card for David costs energy")
+	t.check(_guide.current_id() != &"f_david", "tutorial_ui: no David step without the energy")
+	screen.energy = 10
+	if await _see(&"f_david"):
+		screen.get("_look")._sync_david_light()
+		t.check(screen.get("_portrait").light() == 1.0 and _guide.has_next(), "tutorial_ui: David is lit and Next is there")
+		_guide.next()
+		screen.get("_look")._sync_david_light()
+		t.check(screen.get("_portrait").light() == 0.0, "tutorial_ui: the light goes out with the step")
+	screen.hand.erase(card)
+	screen.call("_refresh_hand")
+	screen.energy = energy
+	_guide.update()
+
+
 ## Shows what fits now, notes the step and checks its box.
 func _see(expected: StringName) -> bool:
 	await _frames(2)
@@ -322,6 +346,7 @@ func _test_steps() -> void:
 				break
 		await _wait_for_planning(screen))
 	await _read(&"f_plans")
+	await _test_david_step(screen)
 	await _do(&"f_recipe", func() -> void:
 		var wanted: CardInstance = _run.tutorial.recipe_card(screen.sim, screen.hand)
 		t.check(wanted != null and _texts[-1].contains(wanted.data.display_name), "tutorial_ui: f_recipe names the card")

@@ -54,7 +54,7 @@ func _place(index: int, hero: CardInstance) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.name = "Place%d" % index
 	var style := UiKit.panel_style(Color(UiKit.PANEL, 0.94), UiKit.TRIM if hero != null else UiKit.TRIM_DARK, 2)
-	style.set_content_margin_all(6)
+	style.set_content_margin_all(10)
 	panel.add_theme_stylebox_override("panel", style)
 	panel.custom_minimum_size = Vector2(_width, 0)
 	panel.tooltip_text = TIP
@@ -62,7 +62,7 @@ func _place(index: int, hero: CardInstance) -> PanelContainer:
 	row.add_theme_constant_override("separation", 6)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(row)
-	var text_width := _width - 14.0
+	var text_width := _width - 22.0
 	if _pictures and hero != null:
 		var picture := PieceIcon.make_picture(hero.data, PICTURE, UnitSprite.merged_look(hero), hero.level)
 		picture.size_flags_vertical = Control.SIZE_SHRINK_CENTER

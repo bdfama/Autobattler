@@ -100,7 +100,7 @@ func _test_heal_on_you() -> void:
 	var you := sim.commander
 	var aim = screen._aim
 	var bar: Control = screen.find_child("You", true, false)
-	var figure: Control = screen._you_figure
+	var figure: Control = screen._portrait
 	for id: String in ["nano_repair", "moss_wrap"]:
 		for part: Control in [figure, bar]:
 			for drag: bool in [true, false]:
@@ -116,13 +116,13 @@ func _test_heal_on_you() -> void:
 				var at := part.get_global_rect().get_center()
 				aim.handle(t._motion(at))
 				t.check(aim.focus() == you and screen._look.hover_target(part).get("you", false), "%s: you are the target" % label)
-				t.check(bar.get("_highlight"), "%s: plate and figure light up" % label)
+				t.check(figure.light() > 0.0, "%s: the portrait lights up" % label)
 				if not drag:
 					aim.handle(t._button(at, true))
 				aim.handle(t._button(at, false))
 				t.check(not aim.active() and not screen.hand.has(held)
 					and (you.hp > you.max_hp / 2 if id == "nano_repair" else you.get_status(BattleUnit.Status.REGEN) > regen), "%s: heals you" % label)
-				t.check(not bar.get("_highlight"), "%s: the light goes out" % label)
+				t.check(figure.light() == 0.0, "%s: the light goes out" % label)
 	screen.queue_free()
 	await t.process_frame
 

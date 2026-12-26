@@ -1,36 +1,62 @@
 class_name PlateArt
 extends Control
-## The carved tray of your plate bottom left in a fight and while placing, and the brass shapes
-## its parts are drawn with (YouBar, PlayerSkillTiles, EnergyMeter). Drawn in code.
+## Your plate bottom left in a fight and while placing (plate.png), with the cards in your hand
+## in its right box. Also the shapes its parts are drawn with (PlayerPortrait, PlayerSkillTiles).
 
-## Screen places of the parts.
-const AT := Vector2(4, 596)
-const SIZE := Vector2(338, 122)
-const YOU_AT := Vector2(8, 560)
-const SKILLS_AT := Vector2(122, 596)
-const ENERGY_AT := Vector2(10, 693)
+const AT := Vector2(2, 528)
+const ART := preload("res://art/ui/frames/plate.png")
+## The two round sockets of your own skills and the groove of the energy, on the screen.
+const SOCKETS: Array[Vector2] = [Vector2(177, 644), Vector2(248, 644)]
+const ENERGY_AT := Vector2(141, 680)
+const HAND_BOX := Rect2(289, 616, 45, 58)
 const BRASS := Color("c99a4b")
 const BRASS_LIGHT := Color("f3d58e")
 const BRASS_DARK := Color("6e4d22")
-const WOOD := Color("17323a")
 const WOOD_DARK := Color("0d1e24")
+
+var _hand: Label
 
 
 func _init() -> void:
 	name = "Plate"
 	position = AT
-	size = SIZE
+	size = ART.get_size()
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hand = UiKit.heading("", 20, UiKit.INK)
+	_hand.name = "HandCount"
+	_hand.position = HAND_BOX.position - AT + Vector2(0, 32)
+	_hand.size = Vector2(HAND_BOX.size.x, 24)
+	_hand.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hand.add_theme_color_override("font_outline_color", UiKit.OUTLINE)
+	_hand.add_theme_constant_override("outline_size", 4)
+	_hand.mouse_filter = Control.MOUSE_FILTER_PASS
+	_hand.tooltip_text = "Cards in your hand"
+	add_child(_hand)
+	var icon := UiKit.icon("hand", 32)
+	icon.position = Vector2((HAND_BOX.size.x - 32) / 2.0, -32)
+	icon.size = Vector2(32, 32)
+	_hand.add_child(icon)
+	_hand.visible = false
+
+
+## Orange when the hand is full.
+func show_hand(held: int, limit: int) -> void:
+	_hand.text = "%d/%d" % [held, limit]
+	_hand.add_theme_color_override("font_color", Color("ff8a5c") if held >= limit else UiKit.INK)
+	_hand.visible = true
+
+
+func hide_hand() -> void:
+	_hand.visible = false
+
+
+func hand_text() -> String:
+	return _hand.text
 
 
 func _draw() -> void:
-	var back := rounded(Rect2(Vector2.ZERO, SIZE), 14.0)
-	draw_colored_polygon(back, WOOD)
-	draw_rect(Rect2(8, SIZE.y - 30, SIZE.x - 16, 24), WOOD_DARK) # The groove of the energy.
-	rim(self, back, BRASS)
-	for x: float in [110.0, SIZE.x - 14.0]:
-		draw_circle(Vector2(x, 12.0), 3.5, BRASS_DARK)
-		draw_circle(Vector2(x, 12.0), 2.0, BRASS_LIGHT)
+	draw_texture(ART, Vector2.ZERO)
 
 
 ## A closed brass edge with a dark outside and a light line inside.
@@ -42,17 +68,6 @@ static func rim(on: CanvasItem, shape: PackedVector2Array, color: Color, width: 
 	on.draw_polyline(line, color.darkened(0.35), width)
 	on.draw_polyline(line, color, width - 2.0)
 	on.draw_polyline(line, color.lightened(0.45), 1.0)
-
-
-static func rounded(area: Rect2, radius: float) -> PackedVector2Array:
-	var points: PackedVector2Array = []
-	var corners: Array[Vector2] = [area.position + Vector2(radius, radius),
-		Vector2(area.end.x - radius, area.position.y + radius), area.end - Vector2(radius, radius),
-		Vector2(area.position.x + radius, area.end.y - radius)]
-	for corner in 4:
-		for step in 5:
-			points.append(corners[corner] + Vector2.from_angle(PI + corner * PI / 2.0 + step * PI / 8.0) * radius)
-	return points
 
 
 ## A window with a round arch on top.

@@ -90,7 +90,7 @@ static func _pair() -> HBoxContainer:
 static func _picture(texture: Texture2D, side: int) -> TextureRect:
 	var rect := TextureRect.new()
 	rect.texture = texture
-	rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	rect.texture_filter = UiKit.picture_filter(texture, side)
 	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	rect.custom_minimum_size = Vector2(side, side)

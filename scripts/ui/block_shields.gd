@@ -29,6 +29,8 @@ const SHAPE: Array[String] = [
 static var block_is_hits: bool = BLOCK_IS_HITS
 
 var count: int = 0
+## Above this many, one shield and "x7".
+var limit: int = MAX_SHOWN
 ## Screen pixels per art pixel.
 var pixel: int = 2
 var _breaking: Array[Vector2] = [] ## (place in the row, seconds gone)
@@ -69,17 +71,21 @@ static func tip(block: int) -> String:
 	return "Block: stops the next %s" % ("skill" if block == 1 else "%d skills" % block)
 
 
+func _shown(block: int) -> int:
+	return block if block <= limit else 1
+
+
 func set_count(block: int) -> void:
 	block = maxi(block, 0)
 	if block == count:
 		return
-	var before := shields_for(count)
-	var after := shields_for(block)
+	var before := _shown(count)
+	var after := _shown(block)
 	if block < count: # One "x7" that becomes five breaks too.
 		for i in range(mini(after, before - 1), before):
 			_breaking.append(Vector2(i, 0.0))
 	for i in range(after):
-		if block > count and (i >= before or count > MAX_SHOWN or block > MAX_SHOWN):
+		if block > count and (i >= before or count > limit or block > limit):
 			_popping[i] = 0.0
 	count = block
 	tooltip_text = tip(count) if count > 0 else ""
@@ -90,8 +96,8 @@ func set_count(block: int) -> void:
 
 func row_size() -> Vector2:
 	var one := _shield_size()
-	var shown := shields_for(count)
-	if count > MAX_SHOWN:
+	var shown := _shown(count)
+	if count > limit:
 		return Vector2(one.x + _font_size() * 1.4, one.y)
 	return Vector2(maxf(shown * one.x + maxi(shown - 1, 0) * _gap(), 0.0), one.y)
 
@@ -138,11 +144,11 @@ func _font_size() -> int:
 
 func _draw() -> void:
 	var one := _shield_size()
-	for i in shields_for(count):
+	for i in _shown(count):
 		var grown: float = _popping.get(i, POP_SECONDS) / POP_SECONDS
 		var factor := 1.0 + 0.6 * sin(grown * PI) if grown < 1.0 else 1.0
 		_draw_shield(Vector2(i * (one.x + _gap()), 0) + one / 2.0, factor, Color.WHITE)
-	if count > MAX_SHOWN:
+	if count > limit:
 		var font := UiKit.heading_font()
 		var at := Vector2(one.x + pixel, one.y / 2.0 + _font_size() * 0.36)
 		draw_string_outline(font, at, "x%d" % count, HORIZONTAL_ALIGNMENT_LEFT, -1, _font_size(), 5, EDGE)

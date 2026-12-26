@@ -17,8 +17,8 @@ signal card_input(event: InputEvent, view: HandCard)
 ## The hovered card changed (null = none).
 signal hover_changed(view: HandCard)
 
-const LEFT := 340.0
-const WIDTH := 780.0 # End turn stands right of it.
+const LEFT := 356.0
+const WIDTH := 764.0 # End turn stands right of it.
 const TOP := 590.0
 const HOVER_TOP := 442.0
 const SELECTED_TOP := 552.0

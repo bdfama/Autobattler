@@ -4,13 +4,13 @@ extends Control
 ## another, new ones fill one by one, the ones a card or skill would use blink, and the row
 ## shakes red when it costs more than you have. Looks only, on its own clock (advance).
 
-const SIZE := Vector2(324, 24)
+const SIZE := Vector2(190, 24)
 const MAX_CRYSTALS := 10
 const HEIGHT := 23.0
-## The crystals fill the row from here: few are wide, ten are narrow.
-const LEFT := 50.0
-const GAP := 4.0
-const WIDEST := 62.0
+## The crystals stand from here, ICON wide.
+const LEFT := 40.0
+const ICON := 32.0
+const WIDEST := 36.0
 const BLUE := Color("2f9dff")
 ## Energy above what a hand brings.
 const EXTRA := Color("35d6b0")
@@ -27,6 +27,9 @@ var _since: PackedFloat32Array = [] ## Per crystal: seconds since it changed, be
 var _shake: float = 0.0
 var _clock: float = 0.0
 var _shown: bool = false
+## Kept in members: a picture loaded while drawing turns white.
+var _full: Texture2D = UiKit.icon_texture("mana", 32)
+var _empty: Texture2D = UiKit.icon_texture("mana_empty", 32)
 
 
 func _init() -> void:
@@ -111,26 +114,24 @@ func _sync() -> void:
 func _draw() -> void:
 	var shake := sin(_clock * 70.0) * 5.0 * (_shake / SHAKE_SECONDS)
 	draw_set_transform(Vector2(shake, 0))
-	var capsule := PlateArt.rounded(Rect2(0, 1, 46, SIZE.y - 2), 10.0)
-	draw_colored_polygon(capsule, SHORT.darkened(0.5) if denying() else Color("1c5a8f"))
-	PlateArt.rim(self, capsule, SHORT if denying() else PlateArt.BRASS, 3.0)
 	var font := UiKit.heading_font()
 	var text := "%d/%d" % [energy, full]
-	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
-	draw_string_outline(font, Vector2(23 - width / 2.0, 18), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 5, UiKit.OUTLINE)
-	draw_string(font, Vector2(23 - width / 2.0, 18), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, UiKit.INK)
+	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
+	var at := Vector2(18 - width / 2.0, 19)
+	draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 5, UiKit.OUTLINE)
+	draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, SHORT if denying() else UiKit.INK)
 	var marked := blinking()
 	for i in slots():
 		_draw_crystal(i, marked.has(i))
 
 
-func _crystal_width() -> float:
-	return minf(floorf((SIZE.x - LEFT) / maxi(slots(), 1)) - GAP, WIDEST)
+## From crystal to crystal: few stand apart, ten overlap a little.
+func _step() -> float:
+	return minf(WIDEST, floorf((SIZE.x - LEFT - ICON) / maxi(slots() - 1, 1)))
 
 
 func _draw_crystal(index: int, marked: bool) -> void:
-	var area := Vector2(_crystal_width(), HEIGHT)
-	var center := Vector2(LEFT + index * (area.x + GAP) + area.x / 2.0, SIZE.y / 2.0)
+	var center := Vector2(LEFT + index * _step() + ICON / 2.0, SIZE.y / 2.0)
 	var lit := index < energy
 	var part := clampf(_since[index] / CHANGE_SECONDS, 0.0, 1.0)
 	var waiting := _since[index] < 0.0
@@ -139,14 +140,18 @@ func _draw_crystal(index: int, marked: bool) -> void:
 		fill = 1.0 - fill
 	elif part < 1.0:
 		fill = part if lit else 1.0 - part
-	var color := SHORT if denying() else (EXTRA if index >= full else BLUE)
+	var area := Rect2(center - Vector2.ONE * ICON / 2.0, Vector2.ONE * ICON)
+	var tint := SHORT if denying() else (EXTRA if index >= full else Color.WHITE)
 	if marked:
 		var beat := 0.5 + 0.5 * sin(_clock * 9.0)
-		color = color.lerp(Color.WHITE, beat)
-		draw_rect(Rect2(center - area / 2.0, area).grow(2.0), Color(1, 1, 1, 0.3 * beat))
-	PlateArt.crystal(self, center, area, fill, color)
+		tint = tint.lerp(Color(2.0, 2.0, 2.0), beat)
+		draw_circle(center, ICON * 0.4, Color(1, 1, 1, 0.3 * beat))
+	draw_texture_rect(_empty, area, false, SHORT if denying() else Color.WHITE)
+	if fill > 0.02: # Filled from below.
+		draw_texture_rect_region(_full, Rect2(area.position + Vector2(0, ICON * (1.0 - fill)), Vector2(ICON, ICON * fill)),
+			Rect2(0, _full.get_height() * (1.0 - fill), _full.get_width(), _full.get_height() * fill), tint)
 	if part < 1.0 and not waiting: # The flash and, when spent, the shards.
-		draw_circle(center, HEIGHT * (0.3 + part * 0.6), Color(0.8, 0.95, 1.0, 0.85 * (1.0 - part)))
+		draw_circle(center, HEIGHT * (0.3 + part * 0.5), Color(0.8, 0.95, 1.0, 0.85 * (1.0 - part)))
 		if not lit:
 			for way: Vector2 in [Vector2(-1, -0.6), Vector2(1, -0.4), Vector2(-0.6, 1), Vector2(0.8, 0.9)]:
 				draw_rect(Rect2(center + way * (5.0 + part * 12.0), Vector2(3, 3)), Color(0.75, 0.9, 1.0, 1.0 - part))

@@ -3,7 +3,8 @@ extends RefCounted
 ## The one rule of a boss in a fight (BossRuleData, in the form of this act); null without one.
 ## No rng. BattleSim calls the hooks; the Mult side (chain limit, what a break keeps) lives in
 ## TeamMult. Event `boss_rule` {id, step, unit, ...}: bite {healed, eaten}, choke,
-## hand_open / hand_close {element}, strike, dizzy.
+## hand_open / hand_close {element}, strike, dizzy,
+## grow {gains} (BossGrowth).
 
 var data: BossRuleData
 ## The unit the rule belongs to.
@@ -65,6 +66,11 @@ func on_tick(sim: BattleSim) -> void:
 		sim.cast_all(boss)
 
 
+## A turn starts to be planned.
+func on_turn(sim: BattleSim) -> void:
+	BossGrowth.on_turn(self, sim)
+
+
 ## You played a card; the Mult already counted it, its effects still have to come.
 func on_card(sim: BattleSim, element: int, type: int) -> void:
 	if not boss.is_alive():
@@ -82,6 +88,8 @@ func on_card(sim: BattleSim, element: int, type: int) -> void:
 
 ## A unit used its ability.
 func on_cast(sim: BattleSim, unit: BattleUnit) -> void:
+	if unit == boss:
+		BossGrowth.on_cast(self, sim)
 	if unit != boss or value("closes") <= 0.0 or _open.is_empty():
 		return
 	var element: int = _open.pop_front()
@@ -146,6 +154,8 @@ func status(sim: BattleSim) -> Dictionary:
 		&"dizzying_dust":
 			row["count"] = sim.mult.streak
 			row["cards"] = int(value("cards"))
+			row["next"] = BossGrowth.gains(self)
+			row["burn"] = BossGrowth.burn(self)
 	return row
 
 

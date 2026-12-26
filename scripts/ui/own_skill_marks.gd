@@ -23,7 +23,7 @@ var undying: Array[String] = []
 ## HP of the Player the aimed or hovered Abyssal Oath costs.
 var pay: int = 0
 var _board: BoardView
-var _figure: PlayerFigure
+var _figure: PlayerPortrait
 var _tokens: Dictionary
 var _floor := Node2D.new() ## Under the units.
 var _back := Node2D.new() ## Behind your figure.
@@ -34,7 +34,7 @@ var _beams: Array[Dictionary] = [] ## {"to", "t"}
 var _since: Dictionary = {} ## What began when, for the entrance: name -> time.
 
 
-func setup(board: BoardView, figure: PlayerFigure, tokens: Dictionary) -> OwnSkillMarks:
+func setup(board: BoardView, figure: PlayerPortrait, tokens: Dictionary) -> OwnSkillMarks:
 	name = "OwnSkillMarks"
 	_board = board
 	_figure = figure

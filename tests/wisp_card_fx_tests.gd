@@ -187,7 +187,7 @@ func _test_sexy_on_screen() -> void:
 	t.check(token.is_charmed() and token._hp_bar.color == Color("7fd69c") and token.tooltip_text.contains("fights for you"), "heart, your bar, your side")
 	t.check(not run.deck.has(card), "once per run: it left the deck")
 	screen._look.show_enemy(mob.id)
-	t.check(screen._info != null and screen._info.find_child("Yours", true, false) != null, "its panel says it is yours")
+	t.check(screen._team.details.enemy_info() != null and screen._team.details.enemy_info().find_child("Yours", true, false) != null, "its panel says it is yours")
 	screen._look.close_enemy()
 	_close(screen)
 

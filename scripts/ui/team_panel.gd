@@ -1,11 +1,11 @@
 class_name TeamPanel
 extends Control
-## The bench with heroes, the bag with items and skills, and the HeroPanel of the selected
+## The bench with heroes, the bag with items and skills, and the DetailsPanel of the selected
 ## hero (or you). Gear moves for free until a fight locks it: click it and click where it
 ## should go, or drag it. A skill on a skill fuses them, a hero on a hero merges them
 ## (MergePopup).
 ## The battle screen uses it `docked`: the EquipScreen (first step, `show_equip`), the HeroRow
-## below the field (second step), a HeroSummary top left (the HeroPanel is its popup) and a drop
+## below the field (second step), the DetailsPanel right of the field and a drop
 ## zone over the row while something from the field is carried.
 ## On the map the Heroes tab of TeamScreen is a `HeroesTab`, which only draws it differently.
 
@@ -17,8 +17,6 @@ signal held_changed(piece: CardInstance)
 signal bench_requested(hero: CardInstance)
 ## Why something did not work, for the screen's hint line.
 signal notice(text: String)
-## The HeroPanel on the battle screen, under the summary and above the front cells near you.
-const DETAILS_AT := Vector2(12, 232)
 const BENCH_AREA := Vector2(640, 220)
 const BAG_AREA := Vector2(548, 220)
 const SCREEN := Vector2(1280, 720)
@@ -32,7 +30,6 @@ const LIST_COLUMNS := 5
 var placing: bool = true
 ## Battle layout, see above. Set before adding to the tree.
 var docked: bool = false
-var summary: HeroSummary
 var held: CardInstance
 var selected: CardInstance
 ## Energy it costs to place a hero (shown on the bench): func(hero) -> int.
@@ -47,14 +44,14 @@ var equip_screen: EquipScreen
 var row: HeroRow
 var stash: PieceArea
 var _stash_label: Label
-var hero_panel: HeroPanel
+## Also shows the enemies (BattlePreviews).
+var details: DetailsPanel
 ## Full screen Control the merge popup is added to.
 var popup_host: Control
 var _bench: PieceArea
 var _bag: PieceArea
 var _ghost: Control
 var _read_only: bool = false
-var _close_details: Button
 
 
 func _ready() -> void:
@@ -89,9 +86,9 @@ func _open_skills(hero: CardInstance) -> void:
 
 
 func _build_docked() -> void:
-	hero_panel = HeroPanel.new()
-	add_child(hero_panel)
-	hero_panel.skills_requested.connect(_open_skills)
+	details = DetailsPanel.new()
+	details.skills_requested.connect(_open_skills)
+	details.close_requested.connect(close_details)
 	stash = PieceArea.new().setup(1, STASH.size, UiKit.GOLD)
 	stash.name = "Stash"
 	stash.position = STASH.position
@@ -118,21 +115,10 @@ func _build_docked() -> void:
 	equip_screen.visible = false
 	equip_screen.z_index = 3 # Above the field and what lies beside it.
 	add_child(equip_screen)
-	summary = HeroSummary.new()
-	summary.position = Vector2(12, 56)
-	summary.details_requested.connect(func() -> void: show_details(not hero_panel.visible))
-	add_child(summary)
-	hero_panel.position = DETAILS_AT
-	hero_panel.z_index = 4 # Above the bars of the units and the equip screen.
-	summary.z_index = 3
+	details.z_index = 4 # Above the bars of the units and the equip screen.
 	stash.z_index = 2
 	row.z_index = 2
-	move_child(hero_panel, -1)
-	_close_details = UiKit.button("Close", close_details, 80)
-	_close_details.custom_minimum_size.y = 30
-	_close_details.z_index = 4
-	add_child(_close_details)
-	show_details(false)
+	add_child(details)
 
 
 ## True while the equip screen is up.
@@ -148,12 +134,12 @@ func show_equip(on: bool) -> void:
 	refresh()
 
 
-## Closes Details. On the equip screen there is no summary, so nothing stays selected.
+## Closes the DetailsPanel. On the equip screen nothing stays selected.
 func close_details() -> void:
-	if equipping():
+	var enemy := details.shown() == &"enemy"
+	details.close()
+	if not enemy:
 		select(null)
-	else:
-		show_details(false)
 
 
 ## The heroes of the row: the bench first, then the ones on the field.
@@ -178,31 +164,30 @@ func has_partner(piece: CardInstance) -> bool:
 		func(other: CardInstance) -> bool: return other != piece and RunState.can_fuse_skills(other, piece))
 
 
-## Never open while a piece is held or dragged: it lies over the board.
+## Opens the panel of the selected hero or closes it; never while a piece is held or dragged.
 func show_details(on: bool) -> void:
 	on = on and held == null and selected != null
 	if on:
-		hero_panel.position = _details_position()
-		_close_details.position = hero_panel.position + Vector2(hero_panel.custom_minimum_size.x + 4, 0)
-	hero_panel.visible = on
-	_close_details.visible = on
+		details.position = _details_position()
+		details.visible = true
+	else:
+		details.close()
 	if equip_screen != null:
-		equip_screen.set_shade(on)
+		equip_screen.set_shade(on and equipping())
 
 
-## Top left, or in the middle of the equip screen.
+## Right of the field, or in the middle of the equip screen.
 func _details_position() -> Vector2:
 	if not equipping():
-		return DETAILS_AT
-	var width := hero_panel.custom_minimum_size.x
-	return Vector2(maxf(roundf((SCREEN.x - width - 84.0) / 2.0), 8.0), 190.0)
+		return DetailsPanel.AT
+	return ((SCREEN - DetailsPanel.SIZE) / 2.0).round()
 
 
 ## True if a screen position is on one of the docked panels, not on the board behind it.
 func covers(global_point: Vector2) -> bool:
 	if not docked:
 		return false
-	var panels: Array[Control] = [summary, hero_panel, _close_details, equip_screen, stash]
+	var panels: Array[Control] = [details, equip_screen, stash]
 	return row.covers(global_point) or panels.any(func(c: Control) -> bool:
 		return c.is_visible_in_tree() and c.get_global_rect().has_point(global_point))
 
@@ -225,9 +210,8 @@ func select(hero: CardInstance, unit: BattleUnit = null) -> void:
 	selected = hero
 	if hero == null:
 		if docked:
-			hero_panel.show_empty()
-			summary.visible = false
-			show_details(false)
+			if details.shown() != &"enemy":
+				show_details(false)
 		else:
 			_show_hero(null, null)
 		return
@@ -235,16 +219,16 @@ func select(hero: CardInstance, unit: BattleUnit = null) -> void:
 	if not docked:
 		_show_hero(hero, shown)
 		return
-	# Before show_hero, which fits the panel to it.
-	hero_panel.custom_minimum_size = HeroPanel.size_for(hero)
-	hero_panel.size = hero_panel.custom_minimum_size
-	if hero_panel.visible:
-		show_details(true)
-	hero_panel.show_hero(hero, shown)
-	_wire_slots(hero_panel.slots)
-	summary.visible = not equipping()
-	summary.show_hero(hero, shown)
-	_wire_slots(summary.slots)
+	if details.shown() != &"enemy":
+		details.show_hero(hero, shown)
+		_wire_slots(details.slots)
+
+
+## Selects a hero or you and opens the DetailsPanel on it.
+func open(hero: CardInstance, unit: BattleUnit = null) -> void:
+	details.close()
+	select(hero, unit)
+	show_details(true)
 
 
 func _wire_slots(slots: Array[PieceIcon]) -> void:
@@ -399,8 +383,7 @@ func click_equip_portrait(card: EquipCard) -> void:
 
 func _show_on_equip(hero: CardInstance) -> void:
 	put_down()
-	select(hero)
-	show_details(true)
+	open(hero)
 
 
 ## A slot of the equip screen.
@@ -504,7 +487,7 @@ func put_down() -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_DRAG_BEGIN and docked and hero_panel != null:
+	if what == NOTIFICATION_DRAG_BEGIN and docked and details != null:
 		var data: Variant = get_viewport().gui_get_drag_data()
 		if data is Dictionary and (data.has("card") or data.has("hero_cell")):
 			# Deferred: the drag may start on a slot of the panel itself.

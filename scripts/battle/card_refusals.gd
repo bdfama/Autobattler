@@ -11,6 +11,8 @@ static func card_refusal(sim: BattleSim, card: CardInstance) -> String:
 	var sealed := sim.mult.sealed_element
 	if sealed != CardData.Element.NEUTRAL and _is_of(card.data, sealed) and not is_own_skill(sim, card):
 		return "%s is sealed" % CardData.element_name(sealed as CardData.Element)
+	if TippingPoint.is_card(card.data) and TippingPoint.find(sim).is_empty():
+		return "No number to double yet"
 	var wisp := sim.wisp_cards.refusal(sim, card)
 	if wisp != "":
 		return wisp

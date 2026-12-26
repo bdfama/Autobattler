@@ -35,6 +35,8 @@ var can_play: Callable
 var covered: Callable
 ## Its tiles count as the hero itself while aiming.
 var rail: ChargeRail
+## The enemy list: its tiles count as the enemy while aiming.
+var foes: EnemyList
 ## Your own skills lie over your plate: a press on them is theirs.
 var tiles: PlayerSkillTiles
 var _board: BoardView
@@ -234,7 +236,7 @@ func handle(event: InputEvent) -> void:
 func _click(pressed: bool) -> void:
 	if pressed and tiles != null and tiles.covers(_point):
 		return
-	var tile := rail.unit_at(_point) if rail != null else null
+	var tile := _listed(_point)
 	# A tile that is no target takes the click; the aimed skill's own tile casts it (play_skill).
 	if pressed and tile != null and tile != skill and not tile_valid(tile) and not can_play_skill.call(tile):
 		get_viewport().set_input_as_handled()
@@ -330,11 +332,11 @@ func hint() -> String:
 		if under == null and _charms():
 			return "%s a mob to charm it: no Elite, no boss (right click: cancel)." % ("Release on" if _dragging else "Click")
 		if under != null:
-			return "%s to cast %s on %s." % [verb, title, "You" if under.is_commander else under.display_name]
+			return "%s to cast %s on %s." % [verb, title, PlayerClassData.you_name() if under.is_commander else under.display_name]
 		return "%s %s to cast %s (%sright click: cancel)." % ["Release on" if _dragging else "Click", _pick_words(), title,
 			"again: it picks one, " if _picks_itself() and not _dragging else ""]
 	if _on_david(_point):
-		return "%s to cast on You." % verb
+		return "%s to cast on %s." % [verb, PlayerClassData.you_name()]
 	if not _on_field(_point) and not _plain_on_you(_point):
 		if _dragging:
 			return "Drag %s onto the field. Release here to cancel." % title
@@ -353,7 +355,7 @@ func hint() -> String:
 	if _inside.is_empty():
 		return "Nobody %s." % _area_words()
 	if _inside[0].is_commander:
-		return "%s to cast on You." % verb
+		return "%s to cast on %s." % [verb, PlayerClassData.you_name()]
 	var foes := skill != null or card.data.aims_at_enemies()
 	var many := "enemies" if foes else "heroes"
 	var one := "enemy" if foes else "hero"
@@ -368,7 +370,7 @@ func _pick_words() -> String:
 	if picks.any(func(u: BattleUnit) -> bool: return u.team == BattleSim.Team.PLAYER and not u.is_commander):
 		words.append("a hero")
 	if picks.has(sim.commander):
-		words.append("You")
+		words.append(PlayerClassData.you_name())
 	return " or ".join(words)
 
 
@@ -548,18 +550,28 @@ func _picks() -> Array[BattleUnit]:
 
 ## Whether the card or skill being aimed can be cast through the rail tile of `unit`.
 func tile_valid(unit: BattleUnit) -> bool:
-	if not active() or unit == null or not sim.living(BattleSim.Team.PLAYER).has(unit):
+	if not active() or unit == null or not unit.is_alive():
 		return false
 	if _wants_target():
 		return _picks().has(unit)
+	if unit.team == BattleSim.Team.ENEMY: # A tile of the enemy list: the area lands on it.
+		return _aimed() and _targets(Vector2(unit.cell), unit).has(unit)
+	if not sim.living(BattleSim.Team.PLAYER).has(unit):
+		return false
 	if not _aimed() or skill != null or card.data.aims_at_enemies():
 		return false
 	return not _targets(Vector2(unit.cell), unit).is_empty()
 
 
-## The hero whose tile at `point` is a target, or null.
-func _tile_target(point: Vector2) -> BattleUnit:
+## The unit of the rail or enemy tile at `point`, or null.
+func _listed(point: Vector2) -> BattleUnit:
 	var unit := rail.unit_at(point) if rail != null else null
+	return unit if unit != null or foes == null else foes.unit_at(point)
+
+
+## The unit whose tile at `point` is a target, or null.
+func _tile_target(point: Vector2) -> BattleUnit:
+	var unit := _listed(point)
 	return unit if unit != null and tile_valid(unit) else null
 
 
@@ -648,7 +660,7 @@ func _focus_at(point: Vector2) -> BattleUnit:
 	var picks := _picks()
 	if _you_bar.covers(point):
 		return sim.commander if picks.has(sim.commander) else null
-	var tile := rail.unit_at(point) if rail != null else null
+	var tile := _listed(point)
 	if tile != null:
 		return tile if picks.has(tile) else null
 	if covered.call(point):

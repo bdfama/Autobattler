@@ -9,6 +9,7 @@ const SOON_TURNS := 1
 var _text: RichTextLabel
 var _state: HBoxContainer
 var _shown: String = "" ## What _state shows now, so it is only rebuilt when that changes.
+var _gain: Label ## What a growing boss gains at the start of the next turn.
 var _next: Label ## The extra skill of this turn's fighting.
 
 
@@ -63,6 +64,11 @@ func _build(encounter: EncounterData, act: int, width: float) -> void:
 	_state.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_state.visible = false
 	column.add_child(_state)
+	_gain = UiKit.label("", 15, UiKit.INK)
+	_gain.name = "Gain"
+	_gain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_gain.visible = false
+	column.add_child(_gain)
 	_next = UiKit.label("", 16, DANGER)
 	_next.name = "Next"
 	_next.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -93,10 +99,13 @@ func show_status(status: Dictionary) -> void:
 		custom_minimum_size.x = 0
 		reset_size()
 	var line := _line_of(status)
-	var key := str(line) + str(status.get("elements", []))
+	var gain := gain_line(status.get("next", {}))
+	var key := str(line) + str(status.get("elements", [])) + gain
 	if key == _shown:
 		return
 	_shown = key
+	_gain.text = gain
+	_gain.visible = gain != ""
 	for child in _state.get_children():
 		_state.remove_child(child)
 		child.queue_free()
@@ -110,6 +119,14 @@ func show_status(status: Dictionary) -> void:
 ## Where the panel ends on screen, with the text it has now.
 func bottom() -> float:
 	return position.y + get_combined_minimum_size().y
+
+
+## "" for a boss that does not grow; `gains` as BossGrowth.gains().
+static func gain_line(gains: Dictionary) -> String:
+	var words := PackedStringArray()
+	for key: String in gains:
+		words.append("+%d %s" % [gains[key], key.capitalize()])
+	return "" if words.is_empty() else "Next turn: %s" % ", ".join(words)
 
 
 ## [text, whether it is a warning]
@@ -147,4 +164,6 @@ static func note_of(event: Dictionary) -> String:
 			return "Strikes back!"
 		&"dizzy":
 			return "Dizzy!"
+		&"grow":
+			return "Grows!"
 	return ""

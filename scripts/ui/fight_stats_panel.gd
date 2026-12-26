@@ -136,7 +136,7 @@ static func legend_entry(type: StringName) -> HBoxContainer:
 	entry.mouse_filter = Control.MOUSE_FILTER_PASS
 	var picture := TextureRect.new()
 	picture.texture = type_icon(type)
-	picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	picture.texture_filter = UiKit.picture_filter(picture.texture, 22)
 	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	picture.custom_minimum_size = Vector2(22, 22)
