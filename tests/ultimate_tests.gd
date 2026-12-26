@@ -21,6 +21,7 @@ func run() -> void:
 	_test_data()
 	_test_meter()
 	_test_meter_keeps()
+	_test_quantum_restore()
 	_test_dragonfall()
 	_test_legion()
 	_test_undying()
@@ -730,3 +731,15 @@ func _test_same_seed() -> void:
 			results.append([sim.winner, sim.tick, sim.commander.hp, sim.ultimate_charge, str(log).hash(), sim.command_log.map(func(c: Dictionary) -> String: return c.get("card", ""))])
 		t.check(results[0] == results[1], "same seed, same fight with %s" % [ids])
 		t.check(results[0][5].has(ids[0]) or results[0][5].has(ids[1]) or ids[1] == "eclipse_form", "the bot uses %s: %s" % [ids, results[0][5]])
+
+
+## Davy, 26 Dec: heals all heroes and the Player, and fills the ultimate by 20.
+func _test_quantum_restore() -> void:
+	var sim := _fight(["commanders_strike"], ["cryo_frame", "briarwyn"])
+	sim.ultimate_charge = 30.0
+	sim.commander.hp = 100
+	for hero in _heroes(sim):
+		hero.hp = 1
+	sim.play_spell(CardInstance.new(t.lib.cards[&"quantum_restore"]))
+	t.check(sim.commander.hp > 100 and _heroes(sim).all(func(u: BattleUnit) -> bool: return u.hp > 1), "Quantum Restore heals every hero and the Player")
+	t.check(is_equal_approx(sim.ultimate_charge, 50.0), "and fills the ultimate by 20 (%.1f)" % sim.ultimate_charge)

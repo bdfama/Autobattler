@@ -33,5 +33,5 @@
 - `RecipeData.matches(elements)` per card: 2 right place, 1 in the recipe, 0 not. `RecipeBook.note_brew(elements)` hints only when the first three are right and the last is wrong (`near`, `new_hint`).
 - A recipe hits through `deal_damage` with the pre-Mult amount and `_mult_override` (Mult + `recipe_mult`), element = most common of its order, `_no_marks`; then `mult.end_brew(next_mult)`, then help for your side, `charge_heroes` last.
 - Right elements in the wrong order: `recipe_wrong_order` of the damage (`plan["order"]`), effects stay. Everything else is a miss (`recipe_miss_share`, event id "").
-- No levels or upgrade pages: every recipe has one fixed strength, its `power` times `RecipeRules.STRENGTH` (1.25).
+- No levels or upgrade pages: every recipe has one fixed strength, its `power` times `RecipeRules.STRENGTH` (2.0); every recipe heals You `YOU_HEAL` of your max HP.
 - A miss hits the enemy with most HP and keeps Mult and combo. Events `recipe`; source kind `recipe`. The bot brews in `BattleBot.play_skills` only from `DETONATE_FROM` Mult on or when a boss wants a Detonate; `pick_slot` chooses one card per turn, which goes to the discard after the brew.

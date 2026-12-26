@@ -3,7 +3,7 @@
 
 python3 tests/balance/builds.py [N] [seed] [SET]
 N runs per style and bot (default 48) from seed+1, SET as in runs.gd. STYLES="fire spells" plays only those,
-CLS=mage another Player. The row "plain" is the bot without BUILD (starting deck).
+CLS=mage another Player, PAYOFF_LEVEL=4 (style burn) its payoff at that level in the final boss fight. The row "plain" is the bot without BUILD (starting deck).
 """
 import os
 import subprocess
@@ -14,7 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-STYLES = "plain water earth fire dark light lightning duo mixed heroes spells gold merge".split()
+STYLES = "plain water earth fire burn dark light lightning duo mixed heroes spells gold merge".split()
 BOTS = {"good": {}, "weak": {"MERGE": "0", "ORDER": "0.6"}}
 N = int(sys.argv[1]) if len(sys.argv) > 1 else 48
 SEED = int(sys.argv[2]) if len(sys.argv) > 2 else 0
@@ -63,6 +63,17 @@ for style in styles:
         before.append(median([int(r[5]) for r in rows if int(r[5]) >= 0]))
         after.append(median([int(r[6]) for r in rows if r[3] == "1"]))
     print("%-10s %6d %6d | %-20s | %-20s" % (style, share[0], share[1], " / ".join(before), " / ".join(after)))
+
+print("\nfinal boss fight, g/w: reached, won, median turns, median biggest share of the boss's bar taken by one card; Burn payoff level (runs)")
+print("%-10s %9s %9s %9s %11s   %s" % ("style", "reached", "won", "turns", "share %", "level:runs good | weak (0 = none)"))
+for style in styles:
+    fights = {bot: [l.split() for l in results[(style, bot)].splitlines() if l.startswith("FB ")] for bot in BOTS}
+    if not any(fights.values()):
+        continue
+    both = lambda f: " / ".join(str(f(fights[bot])) for bot in BOTS)
+    levels = " | ".join(" ".join("%s:%d" % (n, [r[2] for r in fights[bot]].count(n)) for n in sorted({r[2] for r in fights[bot]})) for bot in BOTS)
+    print("%-10s %9s %9s %9s %11s   %s" % (style, both(len), both(lambda rows: sum(int(r[4]) for r in rows)),
+          both(lambda rows: median([int(r[3]) for r in rows])), both(lambda rows: median([round(100 * float(r[7])) for r in rows])), levels))
 
 print("\nwhat the good bot ends with (means per run)")
 print("%-10s %7s %6s %7s %9s %11s %7s %6s" % ("style", "in elem", "spells", "heroes", "hero lvls", "gold earned", "unspent", "relics"))

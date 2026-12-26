@@ -5,6 +5,10 @@ extends RefCounted
 
 const ELEMENT_STYLES := {"water": 1, "earth": 2, "fire": 3, "dark": 4, "light": 5, "lightning": 6}
 const OTHER_STYLES: Array[String] = ["duo", "mixed", "heroes", "spells", "gold", "merge"]
+const PAYOFF := 100.0 ## burn: the card that hits by the Burn on the target goes before everything.
+const BURNS := 8.0 ## burn: added to a card that lays or grows Burn.
+const BURN_HIGH := 14 ## burn: this much on a target is worth the payoff without a kill (two points of Fan the Flames).
+const WASTE := 0.25 ## burn: an enemy under this share of its HP is not worth the payoff, unless that ends the fight.
 const HITS := 4 ## Damage cards among the picked starter cards, while the elements have them.
 const BUY := 5.0 ## A shop offer scoring this much fits the style.
 const SPARE := 3.0 ## With gold left over, the next best general offer from this score.
@@ -31,7 +35,7 @@ func setup(p_run: Node, p_db: Node, p_save: Node, p_style: String) -> bool:
 	db = p_db
 	save = p_save
 	style = p_style
-	return ELEMENT_STYLES.has(style) or style in OTHER_STYLES
+	return ELEMENT_STYLES.has(style) or style == "burn" or style in OTHER_STYLES
 
 
 # ---------------------------------------------------------------- deck
@@ -44,10 +48,12 @@ func deck(player: PlayerClassData, run_seed: int) -> Array[CardData]:
 	lost = "-"
 	var dice := RandomNumberGenerator.new()
 	dice.seed = hash("deck %d" % run_seed)
-	strict = ELEMENT_STYLES.has(style) or style == "duo"
+	strict = ELEMENT_STYLES.has(style) or style in ["duo", "burn"]
 	elements.clear()
 	var all := [1, 2, 3, 4, 5, 6]
-	if ELEMENT_STYLES.has(style):
+	if style == "burn":
+		elements.append(CardData.Element.FIRE)
+	elif ELEMENT_STYLES.has(style):
 		elements.append(ELEMENT_STYLES[style])
 	elif style != "mixed":
 		for i in (2 if style == "duo" else 1):
@@ -56,11 +62,17 @@ func deck(player: PlayerClassData, run_seed: int) -> Array[CardData]:
 	var made: Array[CardData] = []
 	made.assign(player.own_cards)
 	var heroes: Array = DeckHelper.heroes(player)
-	var hero: CardData = _any(heroes.filter(func(c): return elements.is_empty() or _element(c) in elements), heroes, dice)
+	var liked: Array = heroes.filter(func(c): return elements.is_empty() or _element(c) in elements)
+	if style == "burn" and liked.any(burns):
+		liked = liked.filter(burns)
+	var hero: CardData = _any(liked, heroes, dice)
 	var suited: Array = DeckHelper.items(player, hero, true)
 	if suited.is_empty():
 		suited = DeckHelper.items(player, hero, false)
-	var item: CardData = _any(suited.filter(func(c): return elements.is_empty() or c.element in elements), suited, dice)
+	liked = suited.filter(func(c): return elements.is_empty() or c.element in elements)
+	if style == "burn" and liked.any(burns):
+		liked = liked.filter(burns)
+	var item: CardData = _any(liked, suited, dice)
 
 	var wanted: Array[CardData.Element] = []
 	for e: int in (elements if not elements.is_empty() else all):
@@ -72,7 +84,12 @@ func deck(player: PlayerClassData, run_seed: int) -> Array[CardData]:
 	var picked: Array[CardData] = []
 	var rare: Array = pool.filter(func(c: CardData) -> bool:
 		return c.rarity == CardData.Rarity.RARE and c.combo_type == CardData.ComboType.DETONATE)
-	if not rare.is_empty():
+	if style == "burn": # Its payoff and then every Burn card up to Rare, as many copies as a deck may hold.
+		var open: Array = _shuffled(pool.filter(func(c: CardData) -> bool: return c.rarity in low + [CardData.Rarity.RARE]), dice)
+		_take(picked, open.filter(is_payoff), 1, player)
+		var appliers: Array = open.filter(burns)
+		_take(picked, appliers + appliers, slots - picked.size(), player)
+	elif not rare.is_empty():
 		picked.append(rare[dice.randi_range(0, rare.size() - 1)])
 	var twice := _shuffled(cheap + cheap, dice)
 	if style == "gold": # The cards that pay, first.
@@ -123,6 +140,99 @@ func _golden(c: CardData) -> bool:
 
 func _element(c: CardData) -> int:
 	return c.unit.element if c.kind == CardData.Kind.HERO and c.unit != null else c.element
+
+
+# ---------------------------------------------------------------- burn
+
+## The payoff: damage that counts the Burn on the target.
+func is_payoff(c: CardData) -> bool:
+	return c.effects.any(func(e: Effect) -> bool: return e is CountDamageEffect and e.count == FightCounts.Kind.BURN)
+
+
+## Lays Burn on enemies or grows it: a card, its gear, or a hero by its hits and skill.
+func burns(c: CardData) -> bool:
+	var all: Array = c.effects + c.linger_effects + c.item_on_hit_effects
+	if c.kind == CardData.Kind.HERO and c.unit != null:
+		all += c.unit.on_hit_effects + c.unit.ability_effects
+	return all.any(_burn_effect)
+
+
+func _burn_effect(e: Effect) -> bool:
+	return (e is ApplyStatusEffect or e is MultiplyStatusEffect) and e.status == BattleUnit.Status.BURN \
+			and e.targets_enemies()
+
+
+## The highest level of a payoff in the deck, 0 without one.
+func payoff_level() -> int:
+	return run.deck.filter(func(c): return is_payoff(c.data)).reduce(func(top, c): return maxi(top, c.level), 0)
+
+
+## PAYOFF_LEVEL=<n>: the payoff is at least this level for the final boss, with the perks of those levels.
+func boost() -> void:
+	var want := mini(int(OS.get_environment("PAYOFF_LEVEL")), run.rules.max_level)
+	if style != "burn":
+		return
+	for c: CardInstance in run.deck.duplicate():
+		while is_payoff(c.data) and c.level < want:
+			var before: int = c.level
+			run.upgrade_spell(c.data)
+			level_ups()
+			if c.level == before:
+				break
+
+
+## The cards of `hand` without the payoff: it is kept until burn_card() calls it.
+func without_payoff(hand: Array) -> Array[CardInstance]:
+	var rest: Array[CardInstance] = []
+	rest.assign(hand if style != "burn" else hand.filter(func(c): return not is_payoff(c.data)))
+	return rest
+
+
+## What the burn style plays now: the payoff when it is worth it, else a card that lays Burn; null = neither.
+func burn_card(sim: BattleSim, deck: FightDeck) -> CardInstance:
+	if style != "burn":
+		return null
+	var playable: Array = deck.hand.filter(func(c): return c.data.is_castable() and deck.cost_of(c) <= deck.energy and deck.refusal(c) == "")
+	var applier: CardInstance = null
+	var best := []
+	for c: CardInstance in playable:
+		if is_payoff(c.data) or not burns(c.data):
+			continue
+		# One that lays Burn before one that only grows it, then by what the order gives.
+		var rank := [int(c.data.effects.any(func(e): return e is ApplyStatusEffect)), BattleBot.worth(sim, c.data.combo_type, sim.outlook(c))]
+		if applier == null or rank > best:
+			applier = c
+			best = rank
+	for c: CardInstance in playable:
+		if not is_payoff(c.data):
+			continue
+		var why := _ready(sim, c)
+		# A kill or the last chance goes at once; high Burn waits while the next Burn card leaves energy for it.
+		if why == 2 or (why == 1 and (applier == null or deck.cost_of(applier) + deck.cost_of(c) > deck.energy)):
+			return c
+	return applier
+
+
+## 0 = keep it, 1 = the Burn is high, 2 = it kills, or there is no later.
+func _ready(sim: BattleSim, card: CardInstance) -> int:
+	var seen := DamagePreview.card(sim, card)
+	var foes := sim.living(BattleSim.Team.ENEMY)
+	if seen.is_empty() or foes.is_empty():
+		return 0
+	if foes.all(func(u): return seen.get(u.id, {}).get("kills", false)):
+		return 2
+	if sim.turn >= run.rules.world_end_turn or EnemyPlans.on_you(EnemyPlans.all(sim), sim)["deadly"]:
+		return 2
+	var high := false
+	var toughest: int = foes.reduce(func(top, u): return maxi(top, u.max_hp), 0)
+	var boss: bool = run.current_encounter().kind == EncounterData.Kind.BOSS
+	for u: BattleUnit in foes:
+		if not seen.has(u.id) or u.hp < u.max_hp * WASTE or (boss and u.max_hp < toughest): # A boss fight saves it for the boss.
+			continue
+		if seen[u.id]["kills"]:
+			return 2
+		high = high or u.get_status(BattleUnit.Status.BURN) >= BURN_HIGH
+	return 1 if high else 0
 
 
 # ---------------------------------------------------------------- scores
@@ -183,6 +293,11 @@ func score(c: CardData) -> float:
 			value -= maxf(run.deck.filter(func(k): return k.data.is_castable()).size() - SMALL_DECK + 1.0, 0.0) * 2.0
 	if style == "gold" and _golden(c):
 		value += 20.0
+	if style == "burn":
+		if is_payoff(c):
+			return value + PAYOFF
+		if burns(c):
+			value += BURNS
 	return value
 
 
@@ -220,6 +335,8 @@ func relic_score(relic: RelicData) -> float:
 			value += 5.0 if strict else 2.0
 		elif not elements.is_empty():
 			value -= 4.0 if strict else 1.0
+	if style == "burn" and relic.effects.any(func(e): return "status" in e and e.status == BattleUnit.Status.BURN):
+		value += 4.0
 	var needs := ""
 	for effect in relic.effects:
 		if effect is RuleRelicEffect:
@@ -267,6 +384,8 @@ func perk_score(perk: PerkData, hero: CardInstance) -> float:
 		value += 0.5
 	if perk.gold_per_win > 0:
 		value += 20.0 if style == "gold" else 0.0
+	if style == "burn" and perk.card != &"" and db.get_card(perk.card) != null and burns(db.get_card(perk.card)):
+		value += 4.0
 	return value
 
 
@@ -415,6 +534,10 @@ func raise() -> void:
 		return
 	var list: Array = run.raisable()
 	var worth := func(c: CardInstance) -> float:
+		if style == "burn" and is_payoff(c.data):
+			return 1000.0
+		if style == "burn" and c.data.kind != CardData.Kind.HERO and burns(c.data):
+			return 500.0 + run.copies_of(c.data).size()
 		if c.data.kind == CardData.Kind.HERO:
 			return (0.0 if style == "spells" else 100.0) + c.level
 		return 10.0 * _fit(c.data.element) + run.copies_of(c.data).size() * 3.0 + (2.0 if _hits(c.data) else 0.0)

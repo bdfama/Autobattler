@@ -38,6 +38,7 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 		saves.checkpoint("battle")
 		saves.file_path = UNUSED_SAVE
 		return "snap"
+	if plan != null and swap == null and run.is_final_boss() and OS.has_environment("PAYOFF_LEVEL"): plan.boost()
 	var energy: int = run.energy_per_hand()
 	var used := {}
 	var solo := OS.get_environment("SOLO") == "1"
@@ -119,6 +120,7 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	var biggest := 0
 	bites = []
 	var planned := 0 # the last turn whose cards were played
+	var boss_share := 0.0 # the biggest part of the boss's bar that one card took
 	while not sim.finished:
 		for e in ev:
 			if e["type"] in ["energy_request", "energy_regen"]: deck.add_energy(e["amount"])
@@ -141,11 +143,15 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 			if order >= 1.0 and not sim.finished: BattleBot.play_skills(sim, deck)
 			while not sim.finished:
 				var next: CardInstance = guard_card(sim, deck, deck.energy)
-				if next == null: next = BattleBot.pick_card(sim, kit_order(hand), deck.energy)
+				var forced := false # BUILD=burn chose it, whatever it does to the combo.
+				if next == null and plan != null:
+					next = plan.burn_card(sim, deck)
+					forced = next != null
+				if next == null: next = BattleBot.pick_card(sim, kit_order(hand) if plan == null else plan.without_payoff(kit_order(hand)), deck.energy)
 				var smart := next == null or order >= 1.0 or dice.randf() < order
 				# A good player leaves a card that breaks the combo badly, unless the next draw would not fit.
 				var crowded: bool = deck.held() + deck.hand_size > run.rules.max_hand_size
-				if smart and not crowded and next != null and guard_card(sim, deck, deck.energy) != next and BattleBot.worth(sim, next.data.combo_type, sim.outlook(next)) < -0.35: next = null
+				if smart and not forced and not crowded and next != null and guard_card(sim, deck, deck.energy) != next and BattleBot.worth(sim, next.data.combo_type, sim.outlook(next)) < -0.35: next = null
 				if not smart and guard_card(sim, deck, deck.energy) != next:
 					next = null
 					for c in hand:
@@ -158,6 +164,10 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 				sim.play_spell(next); played += 1
 				var bite := 0.0 # the biggest part of an enemy's bar that this card took
 				for u in before: bite = maxf(bite, float(before[u] - maxi(u.hp, 0)) / u.max_hp)
+				var boss: BattleUnit = null # The enemy with the longest bar.
+				for u in before:
+					if boss == null or u.max_hp > boss.max_hp: boss = u
+				if boss != null: boss_share = maxf(boss_share, float(before[boss] - maxi(boss.hp, 0)) / boss.max_hp)
 				if bite > 0.0: bites.append(snappedf(bite, 0.001))
 				deck.put_away(next)
 				if order >= 1.0 and not sim.finished: BattleBot.play_skills(sim, deck)
@@ -190,6 +200,7 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	brewed += set_off
 	mults.append([run.act, sim.mult.best])
 	if final: plan.final_left = PlayerHp.to_hp(sim.commander.hp) if sim.winner == "player" else 0
+	if final: print("FB %d %d %d %d %d %d %.3f" % [run_seed, plan.payoff_level(), sim.turn, int(sim.winner == "player"), plan.final_hp, plan.final_left, boss_share])
 	if plan != null and sim.winner != "player": plan.lost = "w%dk%dt%d" % [run.act, enc.kind, sim.turn]
 	if swap != null: run.map[run.current_node].encounter = kept
 	if swap != null: return "%d %.1f" % [int(sim.winner == "player"), sim.tick / 10.0]
@@ -301,7 +312,7 @@ func freeze(sim, deck: FightDeck) -> void:
 ## One card per turn goes from the hand in the recipe slot while it keeps a recipe possible (RECIPES=0: never); the
 ## bot brews when a Detonate is worth it. This player knows the whole book, so a new one is weaker.
 func slot_leftovers(sim, deck: FightDeck, curses: Array) -> void:
-	var card := BattleBot.pick_slot(sim, typed_hand(deck.hand))
+	var card := BattleBot.pick_slot(sim, typed_hand(deck.hand) if plan == null else plan.without_payoff(deck.hand))
 	if card != null and sim.slot_refusal(card) == "":
 		var elements: Array[int] = sim.recipes.elements()
 		elements.append(int(card.data.element))
