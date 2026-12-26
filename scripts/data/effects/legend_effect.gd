@@ -42,7 +42,8 @@ func has_target() -> bool:
 
 
 func describe(_level: int) -> String:
-	return TEXTS[kind] % PlayerClassData.card_name() if kind == Kind.SHARED_FATE else TEXTS[kind]
+	var text: String = TEXTS[kind] % PlayerClassData.card_name() if kind == Kind.SHARED_FATE else TEXTS[kind]
+	return text.trim_suffix(".") # The card puts the last one.
 
 
 func describe_in(level: int, _circle: bool) -> String:
