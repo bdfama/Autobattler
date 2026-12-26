@@ -26,6 +26,8 @@ var queued: bool = false
 ## HP this turn takes; `falls` when that is all of it.
 var loss: int = 0
 var falls: bool = false
+## "Falls", with the name of the one blow that does it (HeroLoss.fall_text).
+var fall_words: String = "Falls"
 ## Who felled it, "" while it stands.
 var fallen: String = ""
 ## No SKILL readout while something is aimed.
@@ -69,7 +71,7 @@ func show_state(p_hp: int, p_max_hp: int, p_statuses: Dictionary, row: Dictionar
 	info = p_info
 	var now := [p_hp, p_max_hp, p_statuses, row.get("ready", false), row.get("queued", false), row.get("turns", 0),
 		row.get("walking", false), row.get("combo_type", -1), blocked, entry.get("total", 0), entry.get("falls", false),
-		p_selected, p_aim, p_over, fallen, row.is_empty()]
+		HeroLoss.fall_text(entry.get("sources", [])), p_selected, p_aim, p_over, fallen, row.is_empty()]
 	if now == _state:
 		return
 	_state = now.duplicate(true)
@@ -83,6 +85,7 @@ func show_state(p_hp: int, p_max_hp: int, p_statuses: Dictionary, row: Dictionar
 	modulate = DIMMED if p_aim < 0 else Color.WHITE
 	loss = entry.get("total", 0)
 	falls = entry.get("falls", false)
+	fall_words = HeroLoss.fall_text(entry.get("sources", []))
 	queued = row.get("queued", false)
 	in_hand = row.get("ready", false)
 	_blocked = blocked != ""
@@ -133,9 +136,10 @@ static func _turns_text(row: Dictionary, blocked: String) -> String:
 	return "%d turn%s" % [turns, "" if turns == 1 else "s"] if turns > 0 else "Ready"
 
 
-func _loss_text() -> String:
+## `room` is what a named fall may take: too little and it is just "Falls".
+func _loss_text(room: float) -> String:
 	if falls:
-		return "Falls"
+		return fall_words if _width(fall_words, 16) + 8.0 <= room else "Falls"
 	return "-%s" % UiKit.number(loss) if loss > 0 else ""
 
 
@@ -186,7 +190,7 @@ func _draw() -> void:
 		_draw_bar(Rect2(left, roundf(tall * 0.40), right - left, clampf(roundf(tall * 0.15), 5.0, 10.0)), HP, HP_LIGHT, loss, blink)
 		var row := roundf(tall * 0.75)
 		var after := _draw_hp(left, row)
-		_draw_statuses(after, _draw_loss(right, row), row)
+		_draw_statuses(after, _draw_loss(right, row, after), row)
 	elif not is_slim():
 		var name_at := roundf(tall * 0.30)
 		var turns_left := _draw_turns(right, name_at, _turns)
@@ -195,14 +199,16 @@ func _draw() -> void:
 		_draw_statuses(left + used + 23.0, turns_left - 4.0, name_at)
 		var row := roundf(tall * 0.70)
 		var after := maxf(_draw_hp(left, row), left + 62.0)
-		var end := _draw_loss(size.x - 8.0, row)
-		_draw_bar(Rect2(after, row - 3.0, end - after - (4.0 if loss > 0 else 0.0), 6.0), HP, HP_LIGHT, loss, blink)
+		var end := _draw_loss(size.x - 8.0, row, after)
+		var bar := end - after - (4.0 if loss > 0 else 0.0)
+		if bar >= 12.0: # A named blow can take its place.
+			_draw_bar(Rect2(after, row - 3.0, bar, 6.0), HP, HP_LIGHT, loss, blink)
 	else:
 		var at := slim_at()
 		var turns_left := _draw_turns(right, at, "Queued" if queued else _turns)
 		var used := _draw_name(unit.display_name, left, at, 70.0, _slim_font())
 		var after := _draw_hp(left + minf(maxf(used, 58.0), 70.0) + 5.0, at)
-		_draw_statuses(after, _draw_loss(turns_left - 3.0, at), at)
+		_draw_statuses(after, _draw_loss(turns_left - 3.0, at, after), at)
 		_draw_bar(_slim_bar(), HP, HP_LIGHT, loss, blink)
 
 
@@ -244,8 +250,8 @@ func _draw_turns(right: float, at: float, words: String) -> float:
 
 
 ## "-24" or a red "Falls", ending at `right`; returns where it starts.
-func _draw_loss(right: float, at: float) -> float:
-	var words := _loss_text()
+func _draw_loss(right: float, at: float, from: float) -> float:
+	var words := _loss_text(right - from)
 	if words == "":
 		return right
 	var wide := _width(words, 16)
