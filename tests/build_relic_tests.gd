@@ -7,7 +7,7 @@ const WATER := CardData.Element.WATER
 const DARK := CardData.Element.DARK
 const LIGHT := CardData.Element.LIGHT
 const NEW: Array[String] = ["smoke_screen", "static_cloak", "cooling_valve", "overflowing_cup", "deep_roots", "cold_iron",
-	"thin_ice", "rain_gauge", "grave_dust", "red_ledger", "third_eye", "spirit_bell", "empty_chair", "blank_page"]
+	"thin_ice", "rain_gauge", "grave_dust", "red_ledger", "third_eye", "spirit_bell", "empty_chair", "blank_page", "restless_soil", "last_whisper"]
 
 var t ## The test run: check(), card() and lib.
 
@@ -29,6 +29,9 @@ func run() -> void:
 	_test_ledger()
 	_test_eye()
 	_test_bell()
+	_test_soil()
+	_test_whisper()
+	_test_spirit_chain()
 	_test_chair()
 	_test_blank_page()
 	await test_slot_on_screen()
@@ -98,9 +101,9 @@ func _test_cloak() -> void:
 	var sim := _fight(["static_cloak"])
 	var before := sim.commander.block
 	for i in 4:
-		sim.play_spell(_spell([]))
+		sim.play_spell(_spell([], CardData.Element.NEUTRAL))
 	t.check(sim.commander.block == before, "Static Cloak: nothing before the 5th card")
-	sim.play_spell(_spell([]))
+	sim.play_spell(_spell([], CardData.Element.NEUTRAL))
 	t.check(sim.commander.block == before + 1, "Static Cloak: 1 Block on the 5th card")
 
 
@@ -207,7 +210,7 @@ func _test_ledger() -> void:
 	var strength := hero.strength
 	var cost := HpCostEffect.new()
 	cost.target = Effect.Target.YOU
-	sim.play_spell(_spell([]))
+	sim.play_spell(_spell([], CardData.Element.NEUTRAL))
 	t.check(hero.strength == strength, "Red Ledger: nothing without a cost")
 	sim.play_spell(_spell([cost]))
 	sim.play_spell(_spell([cost]))
@@ -245,14 +248,99 @@ func _spirits(sim: BattleSim) -> Array:
 
 func _test_bell() -> void:
 	var sim := _fight(["spirit_bell"])
-	t.check(_spirits(sim).size() == 1, "Spirit Bell: a Spirit at the start")
+	t.check(_spirits(sim).size() == 2, "Spirit Bell: two Spirits at the start")
 	sim.run_turn()
 	sim.run_turn()
-	t.check(_spirits(sim).size() == 1, "Spirit Bell: it stays 1 turn longer")
+	t.check(_spirits(sim).size() == 2, "Spirit Bell: they stay 1 turn longer")
 	sim.run_turn()
 	t.check(_spirits(sim).is_empty(), "Spirit Bell: then it fades")
 	t.check(_spirits(_fight(["spirit_bell"], 0)).is_empty(), "Spirit Bell: no hero, no Spirit")
 	t.check(_spirits(_fight([])).is_empty(), "no relic, no Spirit")
+
+
+## Kills `foe` with a card, so that the blow ends and what waits for the death happens.
+func _kill(sim: BattleSim, foe: BattleUnit) -> void:
+	foe.hp = 1
+	var damage := DamageEffect.new()
+	damage.amount = 50
+	damage.target = Effect.Target.ENEMY
+	sim.play_spell(_spell([damage], CardData.Element.NEUTRAL), foe)
+
+
+func _foe_hp(sim: BattleSim) -> int:
+	return sim.living(BattleSim.Team.ENEMY).reduce(func(sum: int, u: BattleUnit) -> int: return sum + u.hp, 0)
+
+
+func _test_soil() -> void:
+	for heroes in [0, 1]:
+		var sim := _fight(["restless_soil"], heroes)
+		_kill(sim, _foe(sim))
+		t.check(_spirits(sim).size() == 1, "Restless Soil: a Spirit rises (%d heroes)" % heroes)
+		sim.run_turn()
+		sim.run_turn()
+		t.check(_spirits(sim).is_empty(), "Restless Soil: it stays 2 turns")
+	var plain := _fight([])
+	_kill(plain, _foe(plain))
+	t.check(_spirits(plain).is_empty(), "no Restless Soil, no Spirit")
+	var called := _fight(["restless_soil"])
+	_foe(called).flags[CallRules.CALLED] = "enemy_0"
+	_kill(called, _foe(called))
+	t.check(_spirits(called).is_empty(), "Restless Soil: not for a called enemy")
+	var full := _fight(["restless_soil"])
+	for i in 4:
+		full.play_spell(CardInstance.new(t.card("ghost_light")))
+	var oldest: BattleUnit = _spirits(full)[0]
+	_kill(full, _foe(full))
+	t.check(_spirits(full).size() == HeroMoves.MAX_SPIRITS and not oldest.is_alive(), "Restless Soil: at most 8 Spirits")
+
+
+func _test_whisper() -> void:
+	for world in [1, 2]:
+		var sim := _fight(["last_whisper"], 1, world)
+		sim.play_spell(CardInstance.new(t.card("ghost_light")))
+		var before := _foe_hp(sim)
+		var spirit: BattleUnit = _spirits(sim)[0]
+		sim.lose_hp(spirit, spirit.hp, "Test")
+		sim.lose_hp(spirit, 1, "Test")
+		sim.play_spell(_spell([], CardData.Element.NEUTRAL))
+		var lost := before - _foe_hp(sim)
+		t.check(lost >= 10 * world and lost < 20 * world, "Last Whisper world %d: one hit of 10 per world, once: %d" % [world, lost])
+	var plain := _fight([])
+	plain.play_spell(CardInstance.new(t.card("ghost_light")))
+	var hp := _foe_hp(plain)
+	var gone: BattleUnit = _spirits(plain)[0]
+	plain.lose_hp(gone, gone.hp, "Test")
+	plain.play_spell(_spell([], CardData.Element.NEUTRAL))
+	t.check(_foe_hp(plain) == hp, "no Last Whisper, no hit")
+	# Faded after its turns: the same fight with and without the relic.
+	var losses: Array[int] = []
+	for ids: Array in [[], ["last_whisper"]]:
+		var sim := _fight(ids)
+		sim.play_spell(CardInstance.new(t.card("ghost_light")))
+		var before := _foe_hp(sim)
+		sim.run_turn()
+		sim.run_turn()
+		losses.append(before - _foe_hp(sim))
+	t.check(losses[1] >= losses[0] + 20, "Last Whisper: both Spirits speak when they fade: %s" % [losses])
+	var over := _fight(["last_whisper"])
+	over.play_spell(CardInstance.new(t.card("ghost_light")))
+	var last: BattleUnit = _spirits(over)[0]
+	over.finished = true
+	over.lose_hp(last, last.hp, "Test")
+	t.check((over.relic_rules.build_state.get("whispers", []) as Array).is_empty(), "Last Whisper: nothing when the fight is over")
+
+
+## Whispers kill, the dead raise Spirits and a full side lets old ones fade: it ends.
+func _test_spirit_chain() -> void:
+	var sim := _fight(["restless_soil", "last_whisper"])
+	for i in 4:
+		sim.play_spell(CardInstance.new(t.card("ghost_light")))
+	var foes := sim.living(BattleSim.Team.ENEMY)
+	for foe in foes.slice(1):
+		foe.hp = 1
+	_kill(sim, foes[0])
+	t.check(sim.living(BattleSim.Team.ENEMY).is_empty(), "the chain clears the field: %d left" % sim.living(BattleSim.Team.ENEMY).size())
+	t.check(_spirits(sim).size() <= HeroMoves.MAX_SPIRITS and not sim.relic_rules.build_state.has("sliding"), "the chain ends")
 
 
 func _test_chair() -> void:

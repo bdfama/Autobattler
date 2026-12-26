@@ -74,6 +74,7 @@ static func _on_died(sim: BattleSim, unit: BattleUnit, killer: BattleUnit = null
 	sim._emit("died", died)
 	if unit.summoned:
 		unit.target = null
+		BuildRelics.on_spirit_gone(sim, unit)
 		return
 	sim.counts.on_died(unit, sim.mult.is_detonating())
 	if unit.team == BattleSim.Team.ENEMY:

@@ -57,6 +57,10 @@ var last_element: Dictionary = {}
 ## In points, like all HP in a fight.
 var you_lost: int = 0
 var cards_this_turn: int = 0
+## Haunted Grove: the turn it works in, with the level and the fight stats source of its card.
+var grove_turn: int = -1
+var grove_level: int = 0
+var grove_source: Dictionary = {}
 var skills_this_turn: int = 0
 var crits_last_turn: int = 0
 ## `crits` when the running turn started.

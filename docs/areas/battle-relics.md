@@ -36,3 +36,4 @@
 - Also in `BuildRelics`: Encore (points in `RelicPoints.hit`), Avalanche (noted at a death, `flush()` later), Frozen Assets and Sticky Fingers
   (gold through `GoldRules.pay_relic`, own cap; a stolen item is only counted, `RunSteal` gives it after a won fight), Wellspring.
 - Cards that make a Spirit use `SpiritEffect` (`WispCards.ensure_summons`); per-turn counts of cards are in `FightCounts.on_turn_start()`.
+- Spirits: at most `HeroMoves.MAX_SPIRITS` (8), the oldest ordinary one makes room. Restless Soil and Last Whisper wait in `BuildRelics.flush()`; a Spirit reports once that it left (`on_spirit_gone`). Haunted Grove lives in `FightCounts.grove_turn`.

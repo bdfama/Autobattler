@@ -18,6 +18,8 @@ static func played(sim: BattleSim, unit: BattleUnit) -> void:
 	sim.counts.skills_this_turn += 1
 	sim.counts.skill_turn[unit.id] = sim.turn
 	BuildRelics.on_card(sim)
+	var move := sim._hero_entry(unit, unit.next_skill).get("fusion") as HeroMoveData
+	HauntedGroveEffect.on_card(sim, sim.element_override if sim.element_override >= 0 else move.element_for(unit.element))
 
 
 ## The first cast of a SKILL (repeats never come here).

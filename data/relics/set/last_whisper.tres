@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
+[ext_resource type="Texture2D" path="res://art/relics/soul_lantern.png" id="art"]
+
+[sub_resource type="Resource" id="rule"]
+script = ExtResource("2")
+rule = &"last_whisper"
+values = {"damage": 10.0}
+per_world = Array[String](["damage"])
+mods = Array[Dictionary]([])
+text = "When a Spirit dies or fades, it deals {damage} damage per world to the nearest enemy."
+growth = 0
+max_stacks = 0
+needs = ""
+on_dice = true
+
+[resource]
+script = ExtResource("3")
+id = &"last_whisper"
+display_name = "Last Whisper"
+art = ExtResource("art")
+rarity = 2
+needs_heroes = false
+element = 0
+effects = Array[ExtResource("1")]([SubResource("rule")])

@@ -6,7 +6,7 @@
 - Element lock: `ban_rules.damage_factor` in `deal_damage` and `DamagePreview` (not basic attacks, relics, recipes, totems, DoT), `mult.muted_element` for the Mult. One Bang: `next_cast()` hands out the changed `combo_type`. Hostage: `flags["wake"]`; `_stands_alone()` = You are the target and your own ally.
 - Tricks work in `on_turn` (after `turn_start`), the thief and the blast in `on_turn_end`. A bomb is an enemy with `flags["bomb"]`: `_enemies_left()` does not count it, it pays no gold. Its curses (`add_curse` with `fight_only`) go in the draw pile, not in the run's deck.
 - Purse: `use_purse(gold)`, `gold_lost()`, `spend_purse(n)`; the sim never touches the run's gold.
-- Hunters (`UnitData.hunt`): `hunt_target(unit)` is the one choice, also for `EnemyPlans`; looked up when a turn starts to run (`_aim_hunters`). BACKLINE jumps with the code of the Assassins, PLAYER uses `_advance_on_player` while its skill still hits heroes. Taunts, then any totem, draw them all.
+- Hunters (`UnitData.hunt`): `hunt_target(unit)` is the one choice, also for `EnemyPlans`; looked up when a turn starts to run (`_aim_hunters`). BACKLINE jumps with the code of the Assassins, PLAYER uses `_advance_on_player` while its skill still hits heroes. Taunts, then any totem, draw them all. A living Elder Spirit (`HeroMoves.DRAWS_ALL`) is a taunt on every enemy, renewed each turn, the newest one wins.
 
 - Called enemies (`CallEffect`, `CallRules`, flag `called` = caller id, event `called`): skill of an enemy only, free enemy cells nearest it, at most `most` alive per caller; beaten like any enemy and stay when it dies, but no gold, never marked, never the leader.
 
