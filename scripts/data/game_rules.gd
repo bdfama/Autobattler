@@ -95,6 +95,10 @@ const LATE_CONTENT_FLOOR := 2
 @export var act_names: Array[String] = []
 ## Gems for clearing all acts (on top of the per-floor gems).
 @export var victory_gems: int = 25
+## The most of its max HP one card, SKILL or recipe takes of a boss / an Elite, up to the last world of
+## the run (BlowLimit); 1 or more = off. Never shown to the player.
+@export var blow_limit_boss: float = 0.75
+@export var blow_limit_elite: float = 0.9
 
 @export_group("Bans and tricks")
 ## Bans per world (1st entry = world 1; the last one also counts for Eternal).
