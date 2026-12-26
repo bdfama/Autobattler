@@ -246,6 +246,7 @@ func _initialize() -> void:
 	if _mine(): await preload("res://tests/boss_fx_tests.gd").new(self).run() # boss fx
 	if _mine(): await load("res://tests/run_end_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/run_log_tests.gd").new(self).run()
+	if _mine(): preload("res://tests/fight_log_tests.gd").new(self).run() # fight_log
 	if _mine(): preload("res://tests/chest_tests.gd").new(self).run() # chest
 	if _mine(): preload("res://tests/card_find_tests.gd").new(self).run() # card find
 	if _mine(): load("res://tests/deck_helper_tests.gd").new(self).run() # deck_helper

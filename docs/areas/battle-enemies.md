@@ -38,6 +38,7 @@
 - Its harmful skill goes to You (all heroes: heroes and You); a walker's only if it is within `REACH` when the skill goes off. Of several random hits (`hits` > 1 or `target_count` > 1) only the 1st, 4th, 7th... go to You, the rest stay on the drawn heroes; with no hero left all go to You. Extra boss skills do not change.
 - Its attacks and own skill on You x `rules.mark_damage[world - 1]`, in `deal_damage` and `EnemyPlans.hit`.
 - `EnemyPlans` for a runner: target You, `hits` = attacks left after the run (0 is fine; `hits_after_run`); a closed-in one shows the hero it hits.
+- Plan and fight agree: a hero holds already when it will pick that enemy (`MoveRules.next_target`), an enemy without a target takes the announced one before heroes move (`_aim_hunters`), and a skill set off while planning gets its targets at once (`BossRules.strikes_now`, `EnemyPlans.draw_targets_of`).
 - Random skill targets are stored unredirected (`marks.drawing`), so a totem placed while planning keeps plan and hit alike.
 - `EnemyPlans.on_you(plans, sim)`: what comes for You (`attackers`, `attacks`, `skills`, `shield`, `loss`, `deadly`, `running` = runners that do not hit this turn).
 - David as target (`DavidTarget`, rules in `battle-combat.md`): a card for one hero can be played with `focus` = commander; `DavidTarget.can(sim, card)` tells the screen; `aim_targets(card, aim, sim.commander)` lights him. Without a choice it picks as before. `BattleBot` heals and protects him below half HP when his share is the lowest.
