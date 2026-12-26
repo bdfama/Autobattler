@@ -24,10 +24,7 @@ From Davy's F1 notes of 26 Dec. David only; Gwyn's tests keep passing. No tuning
   Played without a choice it picks as now. `AimRules.card_picks` / `aim_targets` and `card_refusal` allow him; also with no
   wounded hero, or no hero at all. `BattleBot` heals David when his HP share is under 50% and lower than every hero's.
   The card's text gets "or David" ("Heal 30 to the weakest hero or David"), by `you_name()`.
-## 4. Healer and cleanser enemies (`content`, existing art, existing effects)
-- Slime: its skill also removes Burn from all monsters. Bog Witch: also removes Poison from all monsters.
-  Marble Sentinel: also removes Burn and Poison from all monsters. Seraph Archer: also heals the weakest monster.
-  The heal is about a quarter of a normal monster's HP at that level. Their skill text says it by itself.
+## 4. Healer enemies: dropped here, the thread "Nieuwe vijanden met dummy-art maken" builds new ones.
 ## 5. Screen (`ui`)
 - Badge "David" and arrow also for one that is running (`is_running`); it says "Runs to David" in `EnemyInfo`, and the line
   over the plate counts it: "1 enemy runs to David". A flyer visibly flies there (arc), a runner walks quicker.
