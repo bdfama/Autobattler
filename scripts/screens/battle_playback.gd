@@ -48,6 +48,8 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 			continue
 		if event["type"] in ["attack", "spell", "skill", "ability", "boss_skill"]:
 			shot = {}
+		if with_shots:
+			DetonateSayFx.hear(screen, events, index)
 		if event["type"] == "ultimate" and with_shots:
 			_show_ultimate(event, events.slice(index + 1))
 			return # The rest is applied hit by hit.

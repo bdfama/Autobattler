@@ -176,6 +176,7 @@
 "move/wither": {"name":"Wither","status":"dummy","look":"ugly","made":"code","priority":3,"cost":6,"need":"short effect: Deal some times the Poison on an enemy as damage. The Poison stays."},
 "other/cheer": {"name":"Cheer","status":"dummy","look":"plain","made":"code","priority":2,"cost":4,"need":"HaloWisp flies by after a multi kill and calls out a kind line in pixel letters that fade"},
 "other/dark_storm": {"name":"Eclipse Battery storm","status":"dummy","look":"ugly","made":"code","priority":2,"cost":8,"need":"dark storm cloud that strikes all enemies when a turn ends, bigger as it grows"},
+"other/detonate_say": {"name":"Detonate line","status":"dummy","look":"ugly","made":"code","priority":2,"cost":6,"need":"HaloWisp flies by after a Detonate and tells in pixel letters what it did"},
 "other/jump_puff": {"name":"Landing of an Assassin","status":"dummy","look":"ugly","made":"code","priority":3,"cost":2,"need":"puff of dust"},
 "other/merge": {"name":"Merge animation","status":"dummy","look":"plain","made":"code","priority":2,"cost":14,"need":"energy shell, clash and burst around the two heroes"},
 "other/perfect": {"name":"PERFECT","status":"dummy","look":"plain","made":"code","priority":2,"cost":8,"need":"HaloWisp comes into view and says PERFECT! in big pixel letters that fade, a sassy line under it; seven entrances"},
