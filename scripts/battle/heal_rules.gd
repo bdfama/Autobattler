@@ -11,6 +11,13 @@ static func reaches_you(effect: Effect) -> bool:
 	return effect is HealEffect or effect is ApplyStatusEffect and (effect as ApplyStatusEffect).status == BattleUnit.Status.REGEN
 
 
+## How much larger `effect` lands from `source`: an enemy's growing heal or Shield keeps up with its HP.
+static func growth(effect: Effect, source: BattleUnit) -> float:
+	if not effect.get("grows") or source.team != BattleSim.Team.ENEMY or source.data == null or source.data.max_hp <= 0:
+		return 1.0
+	return float(source.max_hp) / source.data.max_hp
+
+
 ## `heroes` plus You, for a heal that reaches all heroes.
 static func with_you(sim: BattleSim, heroes: Array) -> Array[BattleUnit]:
 	var result: Array[BattleUnit] = []
