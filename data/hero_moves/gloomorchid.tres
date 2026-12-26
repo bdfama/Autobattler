@@ -13,4 +13,4 @@ pick = 1
 combo_type = 2
 cost = 2
 description = "Kiss one enemy for {damage} damage {damage_sum}. At the end of the turn it takes all damage of this turn again."
-values = {"damage_power": 5.0}
+values = {"damage_power": 3.0}
