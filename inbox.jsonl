@@ -59,3 +59,4 @@
 {"context":{"game_version":"","run":{"active":false},"screen":"deck_builder"},"message":"Beserk give rage for 1 turn","screenshot":"screenshots/2026-12-26_10-22-26.png","status":"new","time":"2026-12-26 10:22:26"}
 {"context":{"game_version":"","run":{"active":false},"screen":"deck_builder"},"message":"Blinding Flash -> Blind status (50% miss) and weak in a row","screenshot":"screenshots/2026-12-26_10-23-00.png","status":"new","time":"2026-12-26 10:23:00"}
 {"context":{"game_version":"","run":{"active":false},"screen":"deck_builder"},"message":"Bleom Sanctuary Heal all in a circle for 5 for 2 turns or give <YOU> 3 regen for 2 turns","screenshot":"screenshots/2026-12-26_10-24-26.png","status":"new","time":"2026-12-26 10:24:26"}
+{"context":{"game_version":"","run":{"active":false},"screen":"deck_builder"},"message":"Bramble Lash deal 25 damage single target","screenshot":"screenshots/2026-12-26_10-25-04.png","status":"new","time":"2026-12-26 10:25:04"}
