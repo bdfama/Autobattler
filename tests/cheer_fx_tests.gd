@@ -1,6 +1,6 @@
 extends RefCounted
 ## Cheer (scripts/ui/fx/cheer_fx.gd): ends by itself, takes no clicks, no line twice in a row, every
-## line on screen, David's lines only for the warrior, never beside PERFECT, none in a skipped fight.
+## line on screen, David's lines only for the warrior, once per fight, none in a skipped fight.
 ## UI scripts need the autoloads, so they are loaded, not named by class.
 
 var t ## The test run.
@@ -74,19 +74,18 @@ func _test_event(class_id: StringName, lines: GDScript) -> void:
 	play._apply_events(big, false)
 	t.check(_of(screen, "CheerFx").is_empty(), "none in a skipped fight")
 	var finish: RefCounted = load("res://scripts/screens/battle_finish.gd").new(screen)
+	var stage: Node = screen.find_child("WispStage", false, false)
+	stage.set_process(false)
 	t.check(not finish.wisp_speaks(), "nothing holds the Victory screen")
-	var davids := 0
-	for i in 60:
-		play._apply_events(big)
-		var shown := _of(screen, "CheerFx")
-		t.check(shown.size() == 1, "one at a time")
-		davids += int(shown[0].line in lines.DAVID)
-	t.check((davids > 0) == (class_id == &"warrior"), "David's lines only for the warrior (%s)" % class_id)
-	t.check(finish.wisp_speaks(), "the Victory screen waits for his line")
-	play.show_perfect("none")
-	t.check(_of(screen, "CheerFx").is_empty(), "PERFECT sends the cheer away")
 	play._apply_events(big)
-	t.check(_of(screen, "CheerFx").is_empty(), "and no cheer beside it")
+	t.check(finish.wisp_speaks(), "the Victory screen waits, also for a line still to come")
+	stage.advance(0.05)
+	var shown := _of(screen, "CheerFx")
+	t.check(shown.size() == 1 and shown[0].line in load("res://scripts/ui/fx/cheer_fx.gd").lines_for(class_id == &"warrior"),
+		"one cheer with a line for this player (%s)" % class_id)
+	play._apply_events(big)
+	stage.advance(0.05)
+	t.check(_of(screen, "CheerFx").size() == 1, "and no second one")
 	screen.free()
 	run.deck.clear()
 

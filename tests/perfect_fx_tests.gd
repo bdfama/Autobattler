@@ -80,9 +80,14 @@ func _test_event() -> void:
 	var events: Array[Dictionary] = [{"type": "perfect", "target": "none"}]
 	screen._play._apply_events(events, false)
 	t.check(screen.find_children("PerfectFx*", "", false, false).is_empty(), "none in a skipped fight")
+	var stage: Node = screen.find_child("WispStage", false, false)
+	stage.set_process(false)
 	screen._play._apply_events(events)
 	screen._play._apply_events(events)
-	t.check(screen.find_children("PerfectFx*", "", false, false).size() == 1, "a new one replaces the old one")
+	stage.advance(0.05)
+	screen._play._apply_events(events)
+	stage.advance(0.05)
+	t.check(screen.find_children("PerfectFx*", "", false, false).size() == 1, "one in a fight")
 	screen.free()
 	run.deck.clear()
 
@@ -104,9 +109,11 @@ func _test_dead_target(script: GDScript) -> void:
 	var play: RefCounted = load("res://scripts/screens/battle_playback.gd").new(screen)
 	var foe: BattleUnit = screen.sim.living(BattleSim.Team.ENEMY)[0]
 	foe.hp = 0
-	for i in 60:
-		play.show_perfect(foe.id)
-		var shown: Control = screen.find_children("PerfectFx*", "", false, false)[0]
-		t.check(shown.line not in lines.STILL_STANDING, "the dead target of the event counts")
+	var stage: Node = screen.find_child("WispStage", false, false)
+	stage.set_process(false)
+	play.show_perfect(foe.id)
+	stage.advance(0.05)
+	var shown := screen.find_children("PerfectFx*", "", false, false)
+	t.check(shown.size() == 1 and shown[0].line not in lines.STILL_STANDING, "the dead target of the event counts")
 	screen.free()
 	t._fresh_run().deck.clear()
