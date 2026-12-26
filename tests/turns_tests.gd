@@ -24,7 +24,6 @@ func run() -> void:
 	_test_world_end_always_ends()
 	_test_doomsday_clock()
 	_test_wisphalo_bosses()
-	_test_halo_shard()
 	_test_falling_halo()
 	_test_wisps_blessing()
 
@@ -183,13 +182,6 @@ func _test_wisphalo_bosses() -> void:
 		var events := _quiet_turn(sim)
 		t.check(_of(events, "lose_hp").any(func(e: Dictionary) -> bool:
 			return e["cause"] == "WISPHALO" and e["target"] == boss.id and e["amount"] == half), "a boss takes half of step %d" % i)
-
-
-func _test_halo_shard() -> void:
-	var sim := _endless("slimes", _relics([&"halo_shard"]))
-	t.check(sim.world_end_start() == sim.rules.world_end_turn - 2, "the Halo Shard: 2 turns earlier")
-	var both := _endless("slimes", _relics([&"halo_shard", &"doomsday_clock"]))
-	t.check(both.world_end_start() == both.rules.world_end_turn - 5, "early relics add up")
 
 
 ## Plays a Detonate card through the hand, as a player would.

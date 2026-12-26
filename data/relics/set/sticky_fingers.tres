@@ -3,15 +3,15 @@
 [ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
 [ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
-[ext_resource type="Texture2D" path="res://art/relics/set/reaction_amplifier.png" id="art"]
+[ext_resource type="Texture2D" path="res://art/relics/set/elemental_thief.png" id="art"]
 
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
-rule = &""
-values = {"react": 16.0, "cost_attacks": 1.0}
-per_world = Array[String](["react"])
-mods = Array[Dictionary]([{"who": "all", "when": "always", "stat": "reaction_hit", "value": "react"}, {"who": "heroes", "when": "always", "stat": "speed", "value": "-cost_attacks"}])
-text = "Reactions deal +{react} damage per world. Heroes get {-cost_attacks}."
+rule = &"sticky_fingers"
+values = {"gold": 1.0, "max": 15.0, "chance": 1.0}
+per_world = Array[String]([])
+mods = Array[Dictionary]([])
+text = "Each hit on a Blinded enemy steals {gold} gold, up to {max} per fight. Each steal has a {chance}% chance to also steal a random item."
 growth = 0
 max_stacks = 0
 needs = ""
@@ -19,8 +19,10 @@ on_dice = true
 
 [resource]
 script = ExtResource("3")
-id = &"reaction_amplifier"
-display_name = "Reaction Amplifier"
+id = &"sticky_fingers"
+display_name = "Sticky Fingers"
 art = ExtResource("art")
-rarity = 4
+rarity = 2
+needs_heroes = false
+element = 0
 effects = Array[ExtResource("1")]([SubResource("rule")])

@@ -3,23 +3,25 @@
 [ext_resource type="Script" path="res://scripts/data/relics/relic_effect.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/data/relics/rule_relic_effect.gd" id="2"]
 [ext_resource type="Script" path="res://scripts/data/relic_data.gd" id="3"]
-[ext_resource type="Texture2D" path="res://art/relics/set/nomads_compass.png" id="art"]
+[ext_resource type="Texture2D" path="res://art/relics/set/longwatch_lens.png" id="art"]
 
 [sub_resource type="Resource" id="rule"]
 script = ExtResource("2")
 rule = &""
-values = {"stats": 4.0, "hp": 8.0}
-mods = Array[Dictionary]([{"who": "all", "when": "grow", "stat": "hp", "value": "hp"}, {"who": "all", "when": "grow", "stat": "str", "value": "stats"}])
-text = "Fight with other heroes or skills than last time and win: +{hp} HP and +{stats} Strength. The same team gives nothing."
-growth = 6
-max_stacks = 5
+values = {"crit": 10.0}
+per_world = Array[String]([])
+mods = Array[Dictionary]([{"who": "heroes", "when": "always", "stat": "crit", "value": "crit"}])
+text = "Your heroes have +{crit}% Crit."
+growth = 0
+max_stacks = 0
 needs = ""
-on_dice = false
+on_dice = true
 
 [resource]
 script = ExtResource("3")
-id = &"nomads_compass"
-display_name = "Nomad's Compass"
+id = &"keen_eye"
+display_name = "Keen Eye"
 art = ExtResource("art")
-rarity = 2
+rarity = 0
+element = 0
 effects = Array[ExtResource("1")]([SubResource("rule")])

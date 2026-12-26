@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e_base"]
+[ext_resource type="Script" path="res://scripts/data/effects/count_damage_effect.gd" id="x0"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="card"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/eclipse_cloak.png" id="art"]
+
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("x0")
+amount = 20.0
+hits = 1
+per_level = 9
+count = 13
+per_count = 20.0
+per_count_level = 9.0
+step = 1
+target = 2
+
+[resource]
+script = ExtResource("card")
+id = &"ghost_parade"
+display_name = "Ghost Parade"
+flavor_text = "The dead keep step better than the living."
+for_class = &"warrior"
+element = 2
+combo_type = 2
+rarity = 2
+cost = 2
+art = ExtResource("art")
+spell_group = 1
+effects = Array[ExtResource("e_base")]([SubResource("E0")])
+aim_shape = 0
+aim_radius = 1.5

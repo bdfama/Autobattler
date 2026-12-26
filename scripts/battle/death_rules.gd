@@ -76,6 +76,7 @@ static func _on_died(sim: BattleSim, unit: BattleUnit, killer: BattleUnit = null
 	if sim.trick_rules != null:
 		sim.trick_rules.on_died(sim, unit)
 	sim.gold_rules.on_died(unit, killer) # Before _check_end(): the last kill pays.
+	BuildRelics.on_died(sim, unit)
 	if sim.fusion_rules != null:
 		sim.fusion_rules.on_died(sim, unit)
 	if sim.perk_rules != null:

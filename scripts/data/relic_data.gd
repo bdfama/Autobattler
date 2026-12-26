@@ -20,7 +20,7 @@ func only_adds_you_slots() -> bool:
 	return not effects.is_empty() and effects.all(func(effect: RelicEffect) -> bool:
 		var you := effect as YouRelicEffect
 		return you != null and you.slots > 0 and you.strength_per_world == 0 and you.hp_per_world == 0 \
-				and you.solo_strength_per_world == 0 and you.leech_per_world == 0)
+				and you.leech_per_world == 0)
 
 
 ## Data texts write the figure as {you} (PlayerClassData.card_name()).

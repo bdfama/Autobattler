@@ -73,6 +73,7 @@ static func heal(sim: BattleSim, target: BattleUnit, amount: int, source: Battle
 	if source.team == BattleSim.Team.PLAYER:
 		sim._booked(source)["healing"] += target.hp - before
 	sim._emit("heal", {"target": target.id, "amount": target.hp - before, "hp": target.hp})
+	BuildRelics.on_healed(sim, target, target.hp - before)
 	var over := maxi(amount - (target.hp - before), 0)
 	if sim.hero_rules != null and not sim.finished:
 		sim.hero_rules.on_heal(sim, target, over, sim._ticking)

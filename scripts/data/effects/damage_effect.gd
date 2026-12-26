@@ -25,12 +25,12 @@ extends Effect
 ## After the targets it jumps this many times, to the enemy nearest to the one before.
 @export var jumps: int = 0
 
-enum DoubleIf { NONE, BURNING, BELOW_HALF, POISONED }
+enum DoubleIf { NONE, BURNING, BELOW_HALF, POISONED, SLOWED }
 
 const DOUBLE_TEXTS := {DoubleIf.BURNING: "on a Burning enemy", DoubleIf.BELOW_HALF: "below half HP",
-	DoubleIf.POISONED: "on a Poisoned enemy"}
+	DoubleIf.POISONED: "on a Poisoned enemy", DoubleIf.SLOWED: "on a Slowed enemy"}
 const AREA_DOUBLE_TEXTS := {DoubleIf.BURNING: "on Burning enemies", DoubleIf.BELOW_HALF: "below half HP",
-	DoubleIf.POISONED: "on Poisoned enemies"}
+	DoubleIf.POISONED: "on Poisoned enemies", DoubleIf.SLOWED: "on Slowed enemies"}
 
 
 ## Whole number, for texts.
@@ -58,6 +58,8 @@ func doubles(target: BattleUnit) -> bool:
 			return target.hp * 2 < target.max_hp
 		DoubleIf.POISONED:
 			return target.get_status(BattleUnit.Status.POISON) > 0
+		DoubleIf.SLOWED:
+			return target.get_status(BattleUnit.Status.SLOW) > 0
 	return false
 
 

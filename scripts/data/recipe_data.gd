@@ -32,6 +32,8 @@ const ANY := -1
 @export var burn: int = 0
 @export var poison: int = 0
 @export var stun_turns: float = 0.0
+@export var silence_turns: int = 0
+@export var blind_turns: int = 0
 ## Washes the enemies to their back row / drags them together in the middle. Bosses stay.
 @export var push_back: bool = false
 @export var pull_together: bool = false
@@ -39,6 +41,10 @@ const ANY := -1
 @export_group("Your side")
 ## Healing for the team and You, as a share of max HP.
 @export var heal: float = 0.0
+## HP each hero and You heal, like a card heal (grows with the world on heroes, never on You).
+@export var heal_flat: int = 0
+## Regen for each hero and You.
+@export var regen: int = 0
 ## The heroes attack faster for this long.
 @export var haste_turns: float = 0.0
 ## Fills the mana of every hero / the charge of your own skills.
