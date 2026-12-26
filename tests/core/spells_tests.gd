@@ -33,8 +33,8 @@ func test_spell_screens() -> void:
 		return c.is_castable() and c.element == CardData.Element.FIRE and ui.spell_group_of(c) == CardData.SpellGroup.DAMAGE
 	t.check(not shown.is_empty() and shown.all(fits), "spell sub-filters")
 	builder.free()
-	var token: GDScript = load("res://scripts/ui/unit_token.gd")
-	t.check(token.short_note("+12 Strength, +10% damage taken, +15% Crit") == "+12 Strength\n+10% taken +1", "short buff notes")
+	var numbers: GDScript = load("res://scripts/ui/token_numbers.gd")
+	t.check(numbers.short_note("+12 Strength, +10% damage taken, +15% Crit") == "+12 Strength\n+10% taken +1", "short buff notes")
 
 
 func test_spells_and_relics() -> void:

@@ -228,7 +228,7 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 			"buff":
 				screen._stage._show_statuses(event["target"])
 				var bad := screen._stage.is_bad_note(event["text"])
-				screen._stage._float_note(event["target"], UnitToken.short_note(event["text"]), Color("d9a6ff") if bad else Color("ffe38a"))
+				screen._stage._float_note(event["target"], TokenNumbers.short_note(event["text"]), Color("d9a6ff") if bad else Color("ffe38a"))
 			"status":
 				if screen._tokens.has(event["target"]):
 					screen._stage._show_statuses(event["target"])
@@ -632,12 +632,12 @@ func _on_hp_change(unit_id: String, hp: int, delta: int, color: Color, font_size
 			token.take_hit(-delta, unit.max_hp, screen.pace())
 		if delta != 0:
 			# Long while you play your cards, shorter in a fast turn.
-			var seconds := UnitToken.NUMBER_TIME if screen.sim.planning else maxf(UnitToken.NUMBER_TIME / screen.pace(), 0.6)
+			var seconds := TokenNumbers.NUMBER_TIME if screen.sim.planning else maxf(TokenNumbers.NUMBER_TIME / screen.pace(), 0.6)
 			screen._number_left = maxf(screen._number_left, seconds)
 			var text := "%s%s%s" % ["+" if delta > 0 else "", UiKit.number(delta), suffix]
 			if mega:
-				screen._number_left = maxf(screen._number_left, seconds + UnitToken.MEGA_EXTRA)
-				token.pop_mega(text, seconds + UnitToken.MEGA_EXTRA, burn)
+				screen._number_left = maxf(screen._number_left, seconds + TokenNumbers.MEGA_EXTRA)
+				TokenNumbers.pop_mega(token, text, seconds + TokenNumbers.MEGA_EXTRA, burn)
 			else:
 				token.pop_number(text, color, font_size, seconds, screen._ultimate.number_shift(), burn)
 

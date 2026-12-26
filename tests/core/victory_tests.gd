@@ -138,29 +138,29 @@ func _plain_rows(rows: Array[Dictionary]) -> Array:
 
 ## What the victory screen lists as working and not working.
 func test_victory_judging() -> void:
-	var panel: GDScript = load("res://scripts/ui/victory_panel.gd")
+	var judge: GDScript = load("res://scripts/ui/victory_judge.gd")
 	var damage_spell := t.card("fireball")
 	var buff_spell: CardData
 	for data: CardData in t.lib.cards.values():
-		if data.kind == CardData.Kind.SPELL and not data.effects.is_empty() and not panel.intends_numbers(data.effects):
+		if data.kind == CardData.Kind.SPELL and not data.effects.is_empty() and not judge.intends_numbers(data.effects):
 			buff_spell = data
 			break
-	t.check(buff_spell != null and panel.intends_numbers(damage_spell.effects), "a damage spell and a buff spell exist")
+	t.check(buff_spell != null and judge.intends_numbers(damage_spell.effects), "a damage spell and a buff spell exist")
 	var row := func(kind: StringName, id: StringName, damage: int, weak: int = 0) -> Dictionary:
 		return {"kind": kind, "id": id, "name": String(id), "unit": null, "damage": damage, "healing": 0, "shield": 0,
 			"uses": 1, "strong": 0, "weak": weak, "by_type": {&"fire": damage}}
 	var rows: Array[Dictionary] = [row.call(&"attack", &"", 100), row.call(&"spell", damage_spell.id, 0),
 		row.call(&"spell", buff_spell.id, 0), row.call(&"other", &"", 0), row.call(&"reaction", &"x", 40, 30)]
-	var bad: Array = panel.failed(rows, t.lib).map(func(e: Dictionary) -> Array: return [e["row"]["id"], e["resisted"]])
+	var bad: Array = judge.failed(rows, t.lib).map(func(e: Dictionary) -> Array: return [e["row"]["id"], e["resisted"]])
 	t.check(bad == [[damage_spell.id, false], [&"x", true]], "only the empty damage spell and the resisted source are bad: %s" % [bad])
-	var good: Array = panel.worked(rows, t.lib).map(func(r: Dictionary) -> StringName: return r["kind"])
+	var good: Array = judge.worked(rows, t.lib).map(func(r: Dictionary) -> StringName: return r["kind"])
 	t.check(good == [&"attack"], "zeros and resisted rows are not listed as working: %s" % [good])
-	t.check(panel.failed([row.call(&"attack", &"", 20), row.call(&"reaction", &"x", 90, 80)] as Array[Dictionary], t.lib).is_empty(),
+	t.check(judge.failed([row.call(&"attack", &"", 20), row.call(&"reaction", &"x", 90, 80)] as Array[Dictionary], t.lib).is_empty(),
 		"a resisted source above the average still worked")
-	var pool: Array = panel.pooled([row.call(&"attack", &"", 20), rows[4], row.call(&"attack", &"", 5), rows[4]] as Array[Dictionary])
+	var pool: Array = judge.pooled([row.call(&"attack", &"", 20), rows[4], row.call(&"attack", &"", 5), rows[4]] as Array[Dictionary])
 	t.check(pool.size() == 2 and pool[0]["damage"] == 25 and pool[0]["by_type"][&"fire"] == 25 and pool[1]["damage"] == 80,
 		"basic attacks share one row, and so does each reaction")
-	t.check(panel.resisting(rows[4], [CardData.Element.FIRE], t.lib.rules) == CardData.Element.FIRE, "fire resists fire")
+	t.check(judge.resisting(rows[4], [CardData.Element.FIRE], t.lib.rules) == CardData.Element.FIRE, "fire resists fire")
 
 
 ## The screen opens after every fight; OK pays the gold once and goes on.

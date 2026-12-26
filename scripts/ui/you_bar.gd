@@ -183,7 +183,7 @@ func _show_badges(room: float) -> void:
 	var chips: Array[Control] = []
 	var total := 0.0
 	for badge: Array in _badges:
-		var chip := UnitToken._status_chip(badge[0], badge[1])
+		var chip := TokenChips.status_chip(badge[0], badge[1])
 		chip.tooltip_text = badge_tip(badge[0], badge[1])
 		chip.mouse_filter = Control.MOUSE_FILTER_PASS
 		chips.append(chip)
