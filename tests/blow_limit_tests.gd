@@ -1,0 +1,136 @@
+extends RefCounted
+## A boss or Elite never dies in one blow (BlowLimit, Davy, 2026-12-26). Part of tests/run_tests.gd.
+
+var t ## The test run: check(), lib.
+
+
+func _init(tests) -> void:
+	t = tests
+
+
+func run() -> void:
+	print("Blow limit")
+	_test_boss()
+	_test_elite()
+	_test_eternal_and_normal()
+	_test_preview()
+	_test_single_hits()
+	_test_perfect()
+
+
+## Two enemies with 1000 HP: the first is the toughest type, the second a mob beside it.
+func _fight(kind: EncounterData.Kind, act: int = 2) -> BattleSim:
+	var base: EncounterData = t.lib.encounters[&"slimes"]
+	var encounter := EncounterData.new()
+	encounter.id = &"blow_test"
+	encounter.kind = kind
+	for i in 2:
+		var unit: UnitData = base.enemies[0].unit.duplicate()
+		unit.max_hp = 1000 - i * 500
+		var slot := EncounterSlot.new()
+		slot.unit = unit
+		slot.cell = Vector2i(2 + i * 2, 1)
+		encounter.enemies.append(slot)
+	var sim := BattleSim.new(t.lib.rules, 100000, 100000, [], encounter, 1, [] as Array[RelicData], 3, act)
+	# Only the two of the encounter, without the extras of later worlds.
+	sim.units.resize(2)
+	for unit in sim.units:
+		unit.max_hp = 1000
+		unit.hp = 1000
+		unit.element = CardData.Element.NEUTRAL
+		unit.stun_ticks = 100000
+	sim.start()
+	for unit in sim.units:
+		unit.block = 0
+	sim.take_events()
+	return sim
+
+
+## A card that hits every enemy `hits` times for far more than they have.
+func _card(hits: int) -> CardInstance:
+	var effect := DamageEffect.new()
+	effect.amount = 100000
+	effect.hits = hits
+	effect.target = Effect.Target.ALL_ENEMIES
+	var data := CardData.new()
+	data.id = &"blow_card"
+	data.kind = CardData.Kind.SPELL
+	data.effects = [effect] as Array[Effect]
+	return CardInstance.new(data)
+
+
+func _test_boss() -> void:
+	var sim := _fight(EncounterData.Kind.BOSS)
+	var boss := sim.units[0]
+	var mob := sim.units[1]
+	t.check(sim.play_spell(_card(3)), "the card plays")
+	t.check(boss.hp == 250, "three huge hits in one card take 75%% of a boss (%d left)" % boss.hp)
+	t.check(not mob.is_alive(), "the mob beside the boss has no limit")
+	var full := sim.take_events().filter(func(e: Dictionary) -> bool: return e["type"] == "damage" and e["target"] == boss.id)
+	t.check(full.size() == 3 and full.all(func(e: Dictionary) -> bool: return e["amount"] >= 100000), "the damage numbers stay whole")
+	sim.play_spell(_card(1))
+	t.check(not boss.is_alive() and sim.finished, "a second card finishes the boss")
+
+
+func _test_elite() -> void:
+	var sim := _fight(EncounterData.Kind.ELITE)
+	sim.play_spell(_card(3))
+	t.check(sim.units[0].hp == 100, "one card takes 90%% of an Elite (%d left)" % sim.units[0].hp)
+	t.check(not sim.units[1].is_alive(), "the mob beside the Elite has no limit")
+	t.check(not sim.units[0].is_boss, "an Elite is no boss")
+
+
+func _test_eternal_and_normal() -> void:
+	var last := _fight(EncounterData.Kind.BOSS, t.lib.rules.worlds_per_run)
+	last.play_spell(_card(1))
+	t.check(last.units[0].hp == 250, "the limit holds in the last world")
+	var eternal := _fight(EncounterData.Kind.BOSS, t.lib.rules.worlds_per_run + 1)
+	eternal.play_spell(_card(1))
+	t.check(not eternal.units[0].is_alive(), "Eternal has no limit")
+	var normal := _fight(EncounterData.Kind.NORMAL)
+	normal.play_spell(_card(1))
+	t.check(not normal.units[0].is_alive(), "a normal fight has no limit")
+
+
+func _test_preview() -> void:
+	var sim := _fight(EncounterData.Kind.BOSS)
+	var boss := sim.units[0]
+	var card := _card(3)
+	var shown: Dictionary = DamagePreview.card(sim, card)[boss.id]
+	t.check(shown["lost"] == 750 and not shown["kills"] and shown["damage"] >= 300000, "the preview shows the real loss and the whole number")
+	t.check(boss.hp == 1000, "the preview changes nothing")
+	sim.play_spell(card)
+	t.check(1000 - boss.hp == shown["lost"], "and the card does what it showed")
+	t.check(DamagePreview.card(sim, card)[boss.id]["kills"], "the next card shows the kill")
+
+
+func _test_single_hits() -> void:
+	var sim := _fight(EncounterData.Kind.BOSS)
+	var boss := sim.units[0]
+	sim.lose_hp(boss, 100000, "Burn")
+	t.check(boss.hp == 250, "a Burn tick is its own blow")
+	var events := sim.take_events().filter(func(e: Dictionary) -> bool: return e["type"] == "lose_hp")
+	t.check(events.size() == 1 and events[0]["amount"] >= 100000, "its number stays whole")
+	sim.lose_hp(boss, 100000, "Burn")
+	t.check(not boss.is_alive(), "the next tick finishes")
+
+
+func _perfects(sim: BattleSim) -> Array:
+	return sim.take_events().filter(func(e: Dictionary) -> bool: return e["type"] == "perfect").map(
+			func(e: Dictionary) -> String: return e["target"])
+
+
+func _test_perfect() -> void:
+	var sim := _fight(EncounterData.Kind.BOSS)
+	var small := _card(1)
+	(small.data.effects[0] as DamageEffect).amount = 10
+	sim.play_spell(small)
+	t.check(_perfects(sim).is_empty(), "a small hit is not PERFECT")
+	sim.play_spell(_card(3))
+	t.check(_perfects(sim) == [sim.units[0].id], "a card that reaches the limit is PERFECT once, for the boss only")
+	var normal := _fight(EncounterData.Kind.NORMAL)
+	normal.play_spell(_card(1))
+	t.check(_perfects(normal).is_empty(), "no PERFECT in a normal fight")
+	var tick := _fight(EncounterData.Kind.ELITE)
+	tick.lose_hp(tick.units[0], 5000, "Burn")
+	t.check(_perfects(tick).is_empty(), "a hit outside of a card is not PERFECT")

@@ -254,7 +254,9 @@ static func _save(sim: BattleSim) -> Array:
 	var fields := _SAVED.map(func(name: String) -> Variant: return sim.get(name))
 	var foes := sim.living(BattleSim.Team.ENEMY).map(func(u: BattleUnit) -> Array:
 		return [u, u.hp, u.block, u.statuses.duplicate()])
-	return [fields, foes]
+	var blow := sim.blows.save()
+	sim.blows.open() # The dry run is one blow (BlowLimit).
+	return [fields, foes, blow]
 
 
 static func _restore(sim: BattleSim, saved: Array) -> void:
@@ -265,3 +267,4 @@ static func _restore(sim: BattleSim, saved: Array) -> void:
 		unit.hp = kept[1]
 		unit.block = kept[2]
 		unit.statuses = kept[3]
+	sim.blows.restore(saved[2])
