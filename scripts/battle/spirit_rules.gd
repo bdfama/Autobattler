@@ -10,7 +10,7 @@ const PER_RELIC := 2
 const RELICS: Array[StringName] = [&"spirit_bell", &"restless_soil", &"last_whisper"]
 ## Spirits and returned enemies together.
 const MOST := 8
-## Unit flag: an enemy that came back through Spirit Kin; it does not count for limit().
+## Unit flag: a unit that came back (Spirit Kin, Army of the Fallen); it does not count for limit().
 const RETURNED := "returned"
 
 

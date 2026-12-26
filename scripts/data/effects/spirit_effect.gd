@@ -13,6 +13,8 @@ const SPIRIT_CALL := "res://data/hero_moves/spirit_call.tres"
 @export var count: int = 1
 ## Elder Spirit: every enemy attacks it.
 @export var elder: bool = false
+## Army of the Fallen: a unit that died comes back, so only the highest cap counts (SpiritRules).
+var returned: bool = false
 
 
 func _init() -> void:
@@ -28,7 +30,7 @@ func apply(sim: BattleSim, _source: BattleUnit, level: int, _focus: BattleUnit =
 func summon(sim: BattleSim, level: int, source: Dictionary, element: CardData.Element) -> BattleUnit:
 	var core := sim.wisp_cards.ensure_summons(sim)
 	var made := {"unit": sim.commander, "data": load(SPIRIT_CALL), "turns": turns, "magic": false,
-		"source": source, "element": element, "body": element, "elder": elder}
+		"source": source, "element": element, "body": element, "elder": elder, "returned": returned}
 	var front := Vector2((BattleSim.BOARD_WIDTH - 1) / 2.0, BattleSim.PLAYER_FIRST_ROW)
 	return core.moves.summon_spirit(core, sim, made, front, roundi((hp + hp_per_level * level) * sim.card_power),
 		roundi((attack + attack_per_level * level) * sim.card_power))
