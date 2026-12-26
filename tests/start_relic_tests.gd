@@ -256,7 +256,7 @@ func _test_heroes() -> void:
 	var fused := events.filter(func(e: Dictionary) -> bool: return e["type"] == "fusion").size()
 	var paid := events.filter(func(e: Dictionary) -> bool: return e["type"] == "lose_hp" and e["cause"] == "Blood").size()
 	t.check(hero_unit.max_mana > 0 and hero_unit.max_hp == max_hp and paid >= 1 and fused == paid * 2, "Inverter: every SKILL twice (%d, paid %d)" % [fused, paid])
-	for relic: String in ["echoing_hourglass", "reaction_amplifier", "reactive_nanobloom", "war_drummer"]:
+	for relic: String in ["echoing_hourglass", "reactive_nanobloom", "war_drummer"]:
 		var plain: BattleSim = make.call("lonely_wolf_chip")
 		sim = make.call(relic)
 		for i in 3:

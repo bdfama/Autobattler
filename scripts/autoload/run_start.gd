@@ -51,7 +51,6 @@ static func start_run(run: Node, p_class: PlayerClassData, p_seed: int = 0, p_de
 	run.found_cards.clear()
 	run.world_unlocks.clear()
 	run.spare_finds.clear()
-	run._team_fingerprint = ""
 	run.afflictions.clear()
 	run.blessings.clear()
 	run.last_curse_text = ""

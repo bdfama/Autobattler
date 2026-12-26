@@ -196,8 +196,6 @@ var _full_reaction: bool = false
 ## A hero skill sets off one reaction per cast, however many enemies it hits.
 var _skill_reacted: bool = false
 var _in_hero_skill: bool = false
-## Name of the reaction that is resolving.
-var _reaction_name: String = ""
 var _reaction_element: int = -1 ## Element of the hit that set the reaction off; its damage is booked as that type.
 ## Damage dealt by relics leaves no marks.
 var _no_marks: bool = false
@@ -950,10 +948,6 @@ static func element_factor(p_rules: GameRules, attack_element: int, target_eleme
 
 func is_reacting() -> bool:
 	return _reacting
-
-
-func reaction_name() -> String:
-	return _reaction_name if _reacting else ""
 
 
 func is_magic() -> bool:

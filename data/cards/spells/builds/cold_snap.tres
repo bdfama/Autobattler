@@ -8,7 +8,7 @@
 [sub_resource type="Resource" id="E0"]
 script = ExtResource("x")
 amount = 30.0
-per_level = 30.0
+per_level = 14.0
 target = 2
 double_if = 4
 

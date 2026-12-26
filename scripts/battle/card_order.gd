@@ -123,8 +123,6 @@ static func _cast_pair(sim: BattleSim, pair: SkillComboData, kind: StringName, l
 		if effect != null:
 			effect.apply(sim, sim.commander, level - 1, target if effect.targets_enemies() else null)
 	sim.end_skill(outer_skill)
-	if sim.relic_rules != null and not sim.finished:
-		sim.relic_rules.on_pair(sim, pair)
 	sim._current_element = previous[0]
 	sim._magic = previous[1]
 	sim._caster = previous[2]

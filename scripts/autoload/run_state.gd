@@ -63,8 +63,6 @@ var spare_finds: Dictionary = {}
 var final_boss_id: StringName = &""
 ## Encounter ids of the bosses of the worlds before the last one, in order.
 var boss_ids: Array[StringName] = []
-## Heroes and skills of the previous fight ("" = no fight yet), see RunRewards.fingerprint().
-var _team_fingerprint: String = ""
 ## Negative lasting effects from elites. Removed at the shop (gold).
 var afflictions: Array[RelicData] = []
 ## Temporary buffs: [{"relic": RelicData, "fights": int}], counted down per fight.

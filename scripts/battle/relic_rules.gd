@@ -774,8 +774,6 @@ func damage_factor(sim: BattleSim, source: BattleUnit) -> float:
 	if source.team == BattleSim.Team.PLAYER and has(&"pacifist") and not source.is_commander \
 			and source.data.unit_class == UnitData.UnitClass.CLERIC:
 		return 0.0
-	if sim.is_reacting() and has(&"steam_engine") and sim.reaction_name() == "Steam Blast":
-		return maxf(1.0 - val(&"steam_engine", "cost_steam") / 100.0, 0.0)
 	return 1.0
 
 
@@ -1166,34 +1164,6 @@ func on_cast(sim: BattleSim, unit: BattleUnit, skill: Dictionary, foes: Array[Ba
 func _echo(sim: BattleSim, unit: BattleUnit, skill: Dictionary, strength: float, rule: StringName) -> void:
 	_echoes.append({"tick": sim.tick + sim.ticks(0.4), "unit": unit, "skill": skill, "strength": strength, "rule": rule,
 		"blow": sim.blows.snapshot()})
-
-
-## A skill of two elements went off: a reaction, or from cards you played (BattleSim._cast_pair).
-func on_pair(sim: BattleSim, pair: SkillComboData) -> void:
-	if has(&"steam_engine") and pair.id == &"steam_blast":
-		for hero in _heroes(sim):
-			add_timed(sim, hero, "mregen", val(&"steam_engine", "mana"), val(&"steam_engine", "turns"))
-			add_timed(sim, hero, "hurt", -val(&"steam_engine", "taken"), val(&"steam_engine", "turns"))
-		_flash(sim, &"steam_engine")
-
-
-func on_reaction(sim: BattleSim, source: BattleUnit, target: BattleUnit, combo: SkillComboData, old_mark: int) -> void:
-	if sim.finished:
-		return
-	if has(&"chain") and target.is_alive():
-		sim.set_mark(target, old_mark)
-		var next := _nearest(sim, target, BattleSim.Team.ENEMY)
-		if next != null and next.mark == CardData.Element.NEUTRAL and sim.cells_apart(next.cell, target.cell) <= 2:
-			sim.set_mark(next, old_mark)
-		_flash(sim, &"chain")
-	on_pair(sim, combo)
-	if has(&"overgrowth_static") and combo.id == &"dawn_bloom" and target.is_alive():
-		var as_overgrowth_static := _as(sim, &"overgrowth_static")
-		sim.relic_damage(source, target, roundi(val(&"overgrowth_static", "damage") + 10 * source.level), CardData.Element.LIGHT)
-		if target.is_alive() and not sim.finished:
-			sim.add_status(target, BattleUnit.Status.STUN, GameRules.stun_units(val(&"overgrowth_static", "stun")))
-		sim.restore_source(as_overgrowth_static)
-		_flash(sim, &"overgrowth_static")
 
 
 # ---------------------------------------------------------------- movement and targets
