@@ -56,16 +56,7 @@ func show_hero(hero: CardInstance, unit: BattleUnit) -> void:
 	details.name = "Details"
 	details.custom_minimum_size.y = 28
 	details.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	if hero.bond > 0 and RunState.rules.hearts_enabled:
-		var side := VBoxContainer.new()
-		side.add_theme_constant_override("separation", 8)
-		side.add_child(details)
-		var hearts := BondHearts.create(hero.bond, 2)
-		hearts.name = "Hearts"
-		side.add_child(hearts)
-		top.add_child(side)
-	else:
-		top.add_child(details)
+	top.add_child(details)
 
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(0, PieceIcon.SIZE.y + 4)

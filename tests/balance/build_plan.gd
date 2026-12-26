@@ -24,7 +24,6 @@ var final_left := -1
 var earned := 0
 var lost := "-" ## World, kind of fight and turns of the lost fight.
 var services := 0
-var _charm_pack: Callable
 
 
 func setup(p_run: Node, p_db: Node, p_save: Node, p_style: String) -> bool:
@@ -424,23 +423,6 @@ func raise() -> void:
 	level_ups()
 
 
-## Campfire: a hero while a place is empty, then healing, else a better spell.
-func rest(hurt: float) -> void:
-	var options: Array = run.rest_options()
-	var room: bool = run.heroes().size() < run.roster_limit() if style == "gold" else run.heroes().size() <= run.board_limit()
-	var recruit: bool = style != "spells" and &"recruit" in options and room
-	if hurt <= 0.2 and recruit:
-		run.rest_recruit()
-		return
-	var spells: Array = run.upgradable_spells()
-	if hurt > 0.2 or spells.is_empty() or not &"study" in options:
-		run.rest_heal()
-		return
-	spells.sort_custom(func(a, b): return score(a.data) > score(b.data))
-	run.upgrade_spell(spells[0].data)
-	level_ups()
-
-
 ## How many heroes it puts on the board.
 func hero_cap() -> int:
 	return 1 if style == "spells" else 99
@@ -475,10 +457,9 @@ func before_placing() -> void:
 
 ## One visit, after runs.gd healed: buys what fits, the service, packs, rerolls while `keep` gold stays,
 ## then the next best. Returns [unsold, rerolls, packs] for runs.gd to lock and leave.
-func shop(offers: Dictionary, keep: int, reroll: bool, pack_on: bool, charm_pack: Callable) -> Array:
+func shop(offers: Dictionary, keep: int, reroll: bool, pack_on: bool) -> Array:
 	var rerolls := 0
 	var packs := 0
-	_charm_pack = charm_pack
 	var relics: Array[RelicData] = offers["relics"]
 	var for_sale: Array[StringName] = []
 	if pack_on:
@@ -583,13 +564,11 @@ func _wants_pack(pack: StringName) -> bool:
 		&"cards", &"combo": return style != "heroes"
 		&"element": return style != "heroes" and (not strict or int(run.pack_state.element) in elements)
 		&"gear": return style != "spells" and run.heroes().any(func(h): return h.has_free_item_slot())
-		&"charms", &"legendary": return true
+		&"legendary": return true
 	return false
 
 
 func _open(pack: StringName) -> bool:
-	if pack == &"charms":
-		return _charm_pack.call() # runs.gd picks charms the same way for every build.
 	var picks: Array = run.open_pack(pack)
 	if picks.is_empty():
 		return false

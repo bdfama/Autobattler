@@ -16,10 +16,9 @@ enum Phase { EQUIP, PLACE, FIGHT, DONE }
 enum Lies { AUTO, HEROES, HAND }
 
 const SPEEDS: Array[float] = [1.0, 2.0, 4.0]
-## Mult and charms, left of the field.
+## The Mult, left of the field.
 const MULT_AT := Vector2(16, 108)
 const BIG_HIT_FONT := 36
-const CHARMS_AT := Vector2(16, 56)
 const SLOT_AT := Vector2(934, 414)
 const TURN_AT := Vector2(1128, 600)
 const TAUNT_AT := Vector2(16, 250)
@@ -150,10 +149,7 @@ var _shots: Array[Dictionary] = [] ## Projectiles in the air: {"unit", "target",
 var _fx: BattleFx
 var _boss_fx: BossFx ## The attacks of the final bosses.
 var _fusion: FusionFx ## Fusion skills, their zones and rule perks.
-var _bond := BondFight.new() ## The card you share with your love.
-var _bond_fx: BondFx
 var _mult_view: MultView
-var _charm_bar: CharmBar
 ## The recipe slot (null while preparing or without recipes) and the deck cards in it.
 var _slot: RecipeSlot
 var _slotted: Array[CardInstance] = []
@@ -240,17 +236,11 @@ func _build_ui() -> void:
 	add_child(_board)
 	_fusion = FusionFx.new().setup(_board, _tokens)
 	add_child(_fusion)
-	_bond_fx = BondFx.new().setup(_board, _tokens)
-	add_child(_bond_fx)
 
 	_mult_view = MultView.new()
 	_mult_view.position = MULT_AT
 	_mult_view.z_index = 2
 	add_child(_mult_view)
-	_charm_bar = CharmBar.new().roomy().setup(true)
-	_charm_bar.position = CHARMS_AT
-	_charm_bar.z_index = 2
-	add_child(_charm_bar)
 	_you_figure = PlayerFigure.new() # Set up with the bar; here it stays behind the panels.
 	add_child(_you_figure)
 
@@ -569,13 +559,12 @@ func _sync_range() -> void:
 	_tag.position = (_aim.point() - Vector2(_tag.get_combined_minimum_size().x / 2.0, 76)).round()
 
 
-## Mult and charms make way for the hero summary and Details.
+## The Mult makes way for the hero summary and Details.
 func _sync_left() -> void:
 	if _slot != null:
 		_slot.visible = phase == Phase.FIGHT
 	var free := phase != Phase.DONE and _info == null and not _team.summary.visible and not _team.hero_panel.visible
 	_mult_view.visible = free
-	_charm_bar.visible = free and RunState.rules.charms_enabled
 
 
 func _outlined_label(font_size: int, color: Color) -> Label:
@@ -1152,7 +1141,6 @@ func _show_cards() -> void:
 		_player_tiles.refresh(_waiting_skill_rows())
 	_hand_view.sim = sim if fighting else null
 	_hand_view.set_items(items)
-	_bond.dress(_hand_view.cards())
 	_show_turn()
 	_heat_hand()
 
@@ -1405,15 +1393,14 @@ func _add_outlook(item: Dictionary, outlook: Dictionary) -> void:
 
 # ---------------------------------------------------------------- Mult and skill cards
 
-## Before the fight: the Mult it would start at with this board.
+## Before the fight: the Mult every fight starts at.
 func _show_start_mult() -> void:
 	if not preparing():
 		return
-	_charm_bar.refresh()
-	_mult_view.set_value(RunState.start_mult()["value"])
+	_mult_view.set_value(1.0)
 
 
-## After something happened in the fight: the order, the skill cards, the charms and the hand.
+## After something happened in the fight: the order, the skill cards and the hand.
 func _next_taunt() -> void:
 	if sim != null and sim.relic_rules != null and sim.relic_rules.elements.choose_next(sim, sim.relic_rules):
 		_after_events()
@@ -1431,7 +1418,6 @@ func _after_events() -> void:
 	if sim == null or phase != Phase.FIGHT or _ultimate.active():
 		return
 	_mult_view.refresh(sim.mult)
-	_charm_bar.update_fight()
 	_show_taunt()
 	_show_cards()
 	_show_intents()
@@ -1777,14 +1763,14 @@ func _skips_show(event: InputEvent) -> bool:
 
 ## True on a panel or button that lies over the board.
 func _ui_covers(point: Vector2) -> bool:
-	var panels: Array[Control] = [_info, _boss_rule, _threats, _stats, _log, _start_button, _equip_button, _heroes_button, _hand_button, _merge_button, _plate, _meter, _you_bar, _you_figure, _charm_bar, _mult_view, _slot, _turn, _bench_places]
+	var panels: Array[Control] = [_info, _boss_rule, _threats, _stats, _log, _start_button, _equip_button, _heroes_button, _hand_button, _merge_button, _plate, _meter, _you_bar, _you_figure, _mult_view, _slot, _turn, _bench_places]
 	return _team.covers(point) or _hand_view.covers(point) or _rail.covers(point) or _sort.covers(point) \
 		or _player_tiles.covers(point) or TutorialGuide.covers(point) or panels.any(func(c: Control) -> bool:
 		return c != null and c.is_visible_in_tree() and c.get_global_rect().has_point(point))
 
 
 func _is_playable_now(card: CardInstance) -> bool:
-	return phase == Phase.FIGHT and sim.planning and card.data.is_castable() and _bond.allows(card) \
+	return phase == Phase.FIGHT and sim.planning and card.data.is_castable() \
 		and _refusal(card) == ""
 
 
@@ -1833,10 +1819,7 @@ func cast(card: CardInstance, focus: BattleUnit = null, aim: Vector2 = BattleSim
 	sim.play_spell(card, focus, aim)
 	Sfx.play("card")
 	_apply_events(sim.take_events())
-	if BondFight.is_bond(card):
-		pass # Gone for this fight: never discarded.
-	else:
-		deck.put_away(card)
+	deck.put_away(card)
 	_refresh_hand()
 	return true
 
@@ -1878,7 +1861,7 @@ func _refuse_drag(card: CardInstance, at: Vector2) -> void:
 
 ## Gold a toll takes when this card is played now.
 func _toll_of(card: CardInstance) -> int:
-	if phase != Phase.FIGHT or sim == null or not card.data.is_castable() or BondFight.is_bond(card):
+	if phase != Phase.FIGHT or sim == null or not card.data.is_castable():
 		return 0
 	if sim.ban_rules == null or not sim.ban_rules.status().any(func(b: Dictionary) -> bool: return b["id"] == &"toll" and not b["off"]):
 		return 0
@@ -2277,7 +2260,6 @@ func _start_fight() -> void:
 	if RunState.player_class != null:
 		sim.card_power = RunState.player_class.card_power(RunState.act)
 		sim.damage_taken = RunState.player_class.damage_taken
-	sim.use_charms(RunState.charms, RunState.charm_context())
 	sim.hold_skills = true
 	sim.use_player_skills(RunState.player_skills, RunState.ultimate_charge)
 	sim.use_companions(RunState.companions())
@@ -2289,7 +2271,6 @@ func _start_fight() -> void:
 	_place_side_panels()
 	_marks.sim = sim
 	_own_marks.sim = sim
-	_charm_bar.set_fight(sim.charm_rules)
 	_board.clear_tokens()
 	_tokens.clear()
 	_glides.clear()
@@ -2320,11 +2301,6 @@ func _start_fight() -> void:
 	_write("[color=#d9a531]— Fight! —[/color]")
 	_stats.show_rows(sim.team_stats())
 	_mult_view.refresh(sim.mult)
-	_bond.start(sim, hand)
-	if _bond.card != null:
-		deck.kept.append(_bond.card)
-	_bond_fx.you_bar = _you_bar
-	_bond_fx.you_figure = _you_figure
 	_apply_events(sim.start())
 	_freeze_hand()
 	_apply_events(sim.take_events())
@@ -2405,7 +2381,6 @@ func _process(delta: float) -> void:
 	_fx_left = maxf(_fx_left - delta, 0.0)
 	if not sim.planning or _fx_left > 0.0:
 		_fusion.advance(scaled)
-		_bond_fx.advance(scaled)
 	if _aim.active() or _info != null:
 		return
 	if _nothing_left():
@@ -2425,8 +2400,6 @@ func _process(delta: float) -> void:
 			_apply_events(sim.skip_to_end(), false)
 		else:
 			_apply_events(sim.step())
-	if phase == Phase.FIGHT:
-		_charm_bar.advance(0.0 if sim.planning else _accumulator * BattleSim.TICKS_PER_SECOND)
 
 
 ## Real time, not scaled by the speed setting; the pause menu stops it.
@@ -2442,7 +2415,7 @@ func _time_play(delta: float) -> void:
 
 
 func _nothing_left() -> bool:
-	return _slotted.is_empty() and sim.nothing_left_to_do(_bond.castable(deck.all_cards()))
+	return _slotted.is_empty() and sim.nothing_left_to_do(deck.all_cards())
 
 
 ## With `with_shots` ranged attacks fire a projectile and what they do shows when it lands.
@@ -2475,7 +2448,6 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 				_refresh_hand.call_deferred()
 			"mult": # After the return above, so it rises when the spell lands.
 				_mult_view.on_event(event, sim.mult)
-				_charm_bar.on_event(event)
 				if _is_detonate(event):
 					if with_shots:
 						_sound("detonate", 1.0, 200)
@@ -2483,9 +2455,6 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 				_heat_hand()
 			"gold":
 				_on_gold(event)
-			"charm":
-				_charm_bar.on_event(event)
-				_mult_view.on_charm(event)
 			"move":
 				var token: UnitToken = _tokens.get(event["unit"])
 				if token != null:
@@ -2505,16 +2474,10 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 				var line := _fusion.handle(event)
 				if line != "":
 					_write(line)
-			"bond", "bond_hit", "bond_end", "bond_catch":
-				var line := _bond_fx.handle(event)
-				if line != "":
-					_write(line)
-				_refresh_hand()
 			"attack":
 				if event["unit"] == "player":
 					_you_figure.attack(pace())
 				_fusion.handle(event)
-				_bond_fx.handle(event)
 				var sound := _attack_sound(event["unit"])
 				if sound != "":
 					_sound(sound, -8.0, 90)
@@ -2615,7 +2578,6 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 				else:
 					_write("  %s: %+d %s" % [_name_of(event["target"]), event["stacks"], event["status"]])
 			"died":
-				_bond_fx.handle(event)
 				_sound("kill")
 				var token: UnitToken = _tokens.get(event["unit"])
 				if token != null:
@@ -3636,7 +3598,6 @@ func _end_battle(event: Dictionary) -> void:
 	_stats.visible = false
 	_log.visible = false
 	_mult_view.hide()
-	_charm_bar.hide()
 	if _slot != null:
 		_slot.hide()
 	_drop_slot_drag()
@@ -3711,9 +3672,8 @@ func _interest_after() -> int:
 func _advance_outro(delta: float) -> void:
 	_outro_time += delta
 	_fusion.advance(delta * pace())
-	_bond_fx.advance(delta * pace())
 	var playing := _fx_hold or _number_left > 0.0 or _fx.get_child_count() > 0 or is_instance_valid(_recipe_fx) \
-		or _fusion.playing() or _bond_fx.playing() or _boss_fx.playing() or _ultimate.playing()
+		or _fusion.playing() or _boss_fx.playing() or _ultimate.playing()
 	_outro_quiet = 0.0 if playing else _outro_quiet + delta
 	if (_outro_quiet >= OUTRO_HOLD and _outro_time >= OUTRO_MIN) or _outro_time >= OUTRO_MAX:
 		skip_outro()
@@ -3730,7 +3690,6 @@ func skip_outro() -> void:
 	if banner != null: # Not over the Victory screen.
 		banner.queue_free()
 	_fusion.clear()
-	_bond_fx.clear()
 	_boss_fx.clear()
 	_ultimate.clear()
 	show_panel.call()

@@ -55,9 +55,6 @@ func _test_why() -> void:
 	var why := func() -> Array: return state.pending_picks.map(func(p: Dictionary) -> StringName: return p.get("why", &""))
 	t.check(why.call().is_empty(), "David starts with no pick to make: %s" % [why.call()])
 	state.pending_picks.clear()
-	state.rest_recruit()
-	t.check(why.call() == [&"campfire"], "campfire recruit")
-	state.pending_picks.clear()
 	var dead := CardInstance.new(t.card("aegis_01"))
 	state.deck.append(dead)
 	state._bury([dead] as Array[CardInstance])
@@ -76,10 +73,9 @@ func _test_fallen() -> void:
 		heroes.append(hero)
 	heroes[1].part = t.card(ids[4])
 	heroes[1].wound = 0.4
-	heroes[1].bond = BondData.TRUST
 	var dead: Array[CardInstance] = [heroes[0], heroes[1]]
 	state._bury(dead)
-	t.check(state.fallen == dead and heroes[1].wound == 0.0 and heroes[1].level == 2 and heroes[1].bond == BondData.TRUST
+	t.check(state.fallen == dead and heroes[1].wound == 0.0 and heroes[1].level == 2
 		and not state.deck.has(heroes[1]), "the fallen are kept as they were")
 	t.check(not state.can_acquire(heroes[0].data) and not state.can_acquire(t.card(ids[4])), "offered nowhere else")
 	for i in 20:

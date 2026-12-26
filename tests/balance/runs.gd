@@ -1,11 +1,8 @@
 extends SceneTree
 var run: Node
 var db: Node
-const BondPlay := preload("res://tests/balance/bond_play.gd")
 var hits := {} # HITS=1, see note_hits
 var danger := {} # DANGER=1, see note_danger
-var talk_chance := int(OS.get_environment("TALK")) # % of fitting answers; 0 = never talks
-var talk_rng := RandomNumberGenerator.new() # its own, so TALK=0 plays the same runs
 var casts := 0
 var brewed := 0 # recipes set off
 var rerolls := 0
@@ -16,9 +13,6 @@ var bought := 0 # Relics bought.
 var locks := 0
 var mults := []
 var chests := [] # [act, class] of every boss chest; CHEST=C forces class C
-## Conditions the board decides; the bot skips such a charm while its team cannot meet it.
-const BOARD_CONDITIONS: Array[StringName] = [&"heroes", &"front", &"merged", &"unmerged", &"mono"]
-var forced := StringName(OS.get_environment("CHARM")) # this charm from the start, never replaced
 var last_sim
 var bites := [] # of this fight: see play_spell
 const UNUSED_SAVE := "user://balance_unused.json"
@@ -87,7 +81,6 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	var hs := []
 	for c in run.board: hs.append({"card": run.board[c], "cell": c})
 	var sim = load("res://scripts/battle/battle_sim.gd").new(run.rules, PlayerHp.to_points(run.hp), PlayerHp.to_points(run.max_hp), hs, enc, run.floor_number(), run.bonuses(), run.next_battle_seed(), run.act, run.you, run.relic_stacks, layout, run.player_class.enemy_hp_factor(run.act), run.player_class.enemy_attack_factor(run.act))
-	sim.use_charms(run.charms, run.charm_context())
 	sim.card_power = run.player_class.card_power(run.act)
 	if "damage_taken" in sim: sim.damage_taken = run.player_class.damage_taken
 	if OS.get_environment("RECIPES") != "0": sim.use_recipes(run.recipes())
@@ -121,7 +114,6 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	var broken := 0
 	var biggest := 0
 	bites = []
-	var love: CardInstance = run.bond_card() if talk_chance > 0 else null
 	var brewed_before := brewed
 	var planned := 0 # the last turn whose cards were played
 	while not sim.finished:
@@ -142,27 +134,22 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 				for c in deck.last_drawn:
 					if c.data.kind == CardData.Kind.CURSE and not sim.finished: sim.trigger_curse(c)
 				freeze(sim, deck)
-			var keep := 0 # energy held back for the bond card
-			if love != null and sim.bond_ready():
-				keep = love.get_cost()
-				if keep <= deck.energy and BondPlay.moment(sim, love.data.effects[0].bond_id):
-					deck.energy -= keep; keep = 0; sim.play_spell(love); casts += 1
 			# The player's commands of this turn: cards while they are worth it, skills in between.
 			if order >= 1.0 and not sim.finished: BattleBot.play_skills(sim, deck)
 			while not sim.finished:
-				var next: CardInstance = guard_card(sim, deck, deck.energy - keep)
-				if next == null: next = BattleBot.pick_card(sim, kit_order(hand), deck.energy - keep)
+				var next: CardInstance = guard_card(sim, deck, deck.energy)
+				if next == null: next = BattleBot.pick_card(sim, kit_order(hand), deck.energy)
 				var smart := next == null or order >= 1.0 or dice.randf() < order
 				# A good player leaves a card that breaks the combo badly, unless the next draw would not fit.
 				var crowded: bool = deck.held() + deck.hand_size > run.rules.max_hand_size
-				if smart and not crowded and next != null and guard_card(sim, deck, deck.energy - keep) != next and BattleBot.worth(sim, next.data.combo_type, sim.outlook(next)) < -0.35: next = null
-				if not smart and guard_card(sim, deck, deck.energy - keep) != next:
+				if smart and not crowded and next != null and guard_card(sim, deck, deck.energy) != next and BattleBot.worth(sim, next.data.combo_type, sim.outlook(next)) < -0.35: next = null
+				if not smart and guard_card(sim, deck, deck.energy) != next:
 					next = null
 					for c in hand:
-						if c.data.is_castable() and deck.cost_of(c) <= deck.energy - keep and deck.refusal(c) == "":
+						if c.data.is_castable() and deck.cost_of(c) <= deck.energy and deck.refusal(c) == "":
 							next = c
 							break
-				if next == null or deck.cost_of(next) > deck.energy - keep or not deck.pay(next): break
+				if next == null or deck.cost_of(next) > deck.energy or not deck.pay(next): break
 				var before := {}
 				for u in sim.living(1): before[u] = u.hp
 				sim.play_spell(next); played += 1
@@ -239,8 +226,6 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	if not run.boss_chest.is_empty(): chests.append([last_act, run.boss_chest["grade"]])
 	if OS.get_environment("GOLD") == "1": # seed act kind won, gold of the fight, interest, gold earned by kills, attacks and cards, fast win, chest
 		print("G %d %d %d %d %d %d %d %d %d" % [run_seed, last_act, enc.kind, int(sim.winner == "player"), run.last_gold_reward, run.last_interest, earned, run.last_fast_gold, run.boss_chest.get("gold", 0)])
-	if talk_chance == 0: # the old game: no hearts from hard fights either
-		for c in run.deck: c.bond = 0
 	return next
 ## GUARD=1: a player who looks at who goes for You: Shield or Block that lowers it goes first once 10% of your HP is at stake.
 func guard_card(sim, deck: FightDeck, energy: int) -> CardInstance:
@@ -414,47 +399,6 @@ func typed_hand(hand: Array) -> Array[CardInstance]:
 	var result: Array[CardInstance] = []
 	result.assign(hand)
 	return result
-func usable(c: CharmData) -> bool:
-	if not c.condition in BOARD_CONDITIONS: return true
-	var sim = run._preview_sim(run._board_entries(), run.total_floor())
-	var seat: Array[CharmData] = [c]
-	sim.use_charms(seat, run.charm_context())
-	return sim.charm_rules.would_work(0)
-func rank(c: CharmData) -> int:
-	return run._rarity_rank(c.rarity)
-# The rarest usable charm of `offer`: fills a free seat, else replaces the lowest rarity if it is rarer.
-# Returns {"index", "replace"}, or {} to skip.
-func pick_charm(offer: Array[CharmData]) -> Dictionary:
-	if OS.get_environment("CHARMS") == "0": return {}
-	var best := -1
-	for i in offer.size():
-		if usable(offer[i]) and (best < 0 or rank(offer[i]) > rank(offer[best])): best = i
-	if best < 0: return {}
-	if run.charms.size() < run.rules.charm_seats: return {"index": best, "replace": -1}
-	var low := -1
-	for i in run.charms.size():
-		if run.charms[i].id != forced and (low < 0 or rank(run.charms[i]) < rank(run.charms[low])): low = i
-	return {"index": best, "replace": low} if rank(offer[best]) > rank(run.charms[low]) else {}
-# Adds (and windows) first, then hurry and guards, then the x charms. Mirror goes behind the
-# rarest x charm, else behind the rarest add charm.
-func order_charms():
-	var first := []; var guards := []; var times := []; var mirrors := []
-	for c: CharmData in run.charms:
-		if c.special == &"repeat": mirrors.append(c)
-		elif c.times != 1.0: times.append(c)
-		elif c.special == &"hurry" or c.guard != &"": guards.append(c)
-		else: first.append(c)
-	var order: Array = first + guards + times
-	var target: CharmData = null
-	for c: CharmData in (times if not times.is_empty() else first.filter(func(c): return c.add > 0.0)):
-		if target == null or rank(c) > rank(target): target = c
-	for m in mirrors: order.insert(order.find(target) + 1 if target != null else order.size(), m)
-	for i in order.size(): run.move_charm(run.charms.find(order[i]), i)
-func take_charm():
-	if run.charm_offer.is_empty(): return
-	var pick := pick_charm(run.charm_offer)
-	if pick.is_empty() or not run.take_charm_offer(pick["index"], pick["replace"]): run.skip_charm_offer()
-	order_charms()
 ## What the fight earned: the free offers before the shop.
 func take_free(free: Array):
 	for offer: Dictionary in free:
@@ -472,7 +416,6 @@ func take_free(free: Array):
 			&"card":
 				options.sort_custom(func(a, b): return val(a) > val(b))
 				for i in mini(offer["picks"], options.size()): run.acquire(options[i])
-			&"charm": take_charm()
 	level_ups()
 # The shop after a fight (starts the next world after a boss). Locks a relic it can't pay yet (LOCK=0: never).
 # Buys offers and relics, one surprise pack (REROLL=0 / PACK=0 turn parts off), and rerolls while KEEP gold (default a relic) is left after it.
@@ -487,16 +430,8 @@ func shop():
 	if OS.get_environment("PACK") != "0": for_sale.assign(offers["packs"])
 	var keep := int(OS.get_environment("KEEP")) if OS.has_environment("KEEP") else int(run.rules.relic_prices[CardData.Rarity.RARE])
 	if plan != null:
-		var charm_pack := func() -> bool:
-			if OS.get_environment("CHARMS") == "0": return false
-			var found: Array[CharmData] = run.open_charm_pack()
-			if found.is_empty(): return false
-			var pick := pick_charm(found)
-			if not pick.is_empty(): run.add_charm(found[pick["index"]], pick["replace"])
-			order_charms()
-			return true
 		var had: int = run.relics.size()
-		var did: Array = plan.shop(offers, keep, OS.get_environment("REROLL") != "0", OS.get_environment("PACK") != "0", charm_pack)
+		var did: Array = plan.shop(offers, keep, OS.get_environment("REROLL") != "0", OS.get_environment("PACK") != "0")
 		rerolls += did[1]; packs += did[2]; bought += run.relics.size() - had
 		leave(did[0], act_before, gold_before)
 		return
@@ -514,18 +449,10 @@ func shop():
 					bought += 1
 				else: unsold["relics"].append(r)
 		for pack: StringName in for_sale.duplicate():
-			if pack == &"charms":
-				if OS.get_environment("CHARMS") == "0": continue
-				var found: Array[CharmData] = run.open_charm_pack()
-				if found.size():
-					var pick := pick_charm(found)
-					if not pick.is_empty(): run.add_charm(found[pick["index"]], pick["replace"])
-					order_charms(); packs += 1; for_sale.erase(pack)
-			else:
-				var picks: Array = run.open_pack(pack)
-				if picks.size():
-					picks.sort_custom(func(a, b): return val(a) > val(b))
-					run.acquire(picks[0]); packs += 1; for_sale.erase(pack)
+			var picks: Array = run.open_pack(pack)
+			if picks.size():
+				picks.sort_custom(func(a, b): return val(a) > val(b))
+				run.acquire(picks[0]); packs += 1; for_sale.erase(pack)
 		if OS.get_environment("REROLL") == "0" or run.gold < run.reroll_price() + keep or not run.reroll_shop():
 			leave(unsold, act_before, gold_before)
 			return
@@ -602,7 +529,6 @@ func go():
 			push_error("Unknown BUILD: " + OS.get_environment("BUILD"))
 			quit(1)
 			return
-	var loved := [0, 0, 0, 0]; var talks := 0
 	var cleared := 0
 	var stat := {}; var reached := []; var gold := []; var cls := OS.get_environment("CLS")
 	for s in int(OS.get_environment("N")):
@@ -616,14 +542,9 @@ func go():
 			return
 		if plan != null and not OS.has_environment("BOSS"): # Headless it does not rotate: every build meets all four.
 			run.set_final_boss(db.FINAL_BOSSES[run_seed % db.FINAL_BOSSES.size()])
-		talk_rng.seed = 31 * (s + 1 + int(OS.get_environment("SEED")))
-		var had_love := false
 		for id in OS.get_environment("RELIC").split(",", false):
 			for r in db.all_relics(): if String(r.id) == id: run.add_relic(r)
 		for id in OS.get_environment("CARDS").split(",", false): run.acquire(db.get_card(StringName(id)))
-		if forced != &"":
-			for c in db.all_charms(): if c.id == forced: run.add_charm(c)
-		take_charm()
 		take_picks()
 		while run.active and run.act <= (int(OS.get_environment("MAXACT")) if OS.has_environment("MAXACT") else run.rules.worlds_per_run):
 			var opts: Array = run.available_nodes()
@@ -639,16 +560,6 @@ func go():
 				var found: Array = run.random_relics(1) # A treasure.
 				if found.size(): run.add_relic(found[0])
 				run.pending_relic_choice = false
-			elif scr == "rest":
-				if talk_chance > 0 and talk():
-					talks += 1
-					if not had_love and run.beloved() != null:
-						had_love = true; loved[run.act - 1] += 1
-				if plan != null: plan.rest(hurt)
-				elif hurt <= 0.2 and &"recruit" in run.rest_options() and run.heroes().size() <= run.board_limit(): run.rest_recruit()
-				elif hurt > 0.2 or run.upgradable_spells().is_empty(): run.rest_heal()
-				elif &"study" in run.rest_options(): run.upgrade_spell(run.upgradable_spells()[0].data)
-			elif scr == "well": run.buy_heal()
 			elif scr == "rewards" or scr == "shop":
 				take_free(run.open_rewards())
 				if plan != null: plan.raise()
@@ -680,8 +591,6 @@ func go():
 	for k in stat:
 		var t: Array = stat[k].t; t.sort()
 		print("%s n=%d win %d%% median %.0fs p90 %.0fs cards %.1f biggest hit %d turns %d" % [k, stat[k].n, 100 * stat[k].w / stat[k].n, t[t.size() / 2], t[int(t.size() * 0.9)], float(stat[k].p) / stat[k].n, median(stat[k].hit), median(stat[k].turns)])
-	if talk_chance > 0:
-		print("love %d of %d runs, in act 1/2/3: %d/%d/%d, talks %d, bond cards %d" % [loved[0] + loved[1] + loved[2], reached.size(), loved[0], loved[1], loved[2], talks, casts])
 	quit()
 ## DECK=<name of a ready deck> starts with it. The save gets its own deck back right away.
 func start(player_class: PlayerClassData) -> void:
@@ -757,21 +666,6 @@ func replay():
 				for k in r: run.next_battle_seed()
 				print("F %s %s %s" % [files[i], id, fight({}, load("res://data/encounters/%s.tres" % id))])
 	quit()
-## Talks to the hero with the most hearts, else the strongest one; "love" in the love scene.
-func talk() -> bool:
-	var best: CardInstance = null
-	for h in run.heroes():
-		if run.can_talk(h) and (best == null or [h.bond, h.level, h.get_cost()] > [best.bond, best.level, best.get_cost()]):
-			best = h
-	if best == null: return false
-	var shown: Dictionary = run.start_talk(best)
-	var pick := 0
-	if not shown["love"]:
-		var fitting := -1
-		for chat in BondData.of(best.data.unit).chats:
-			if chat["line"] == shown["line"]: fitting = shown["answers"].find(chat["answers"][0])
-		pick = fitting if talk_rng.randi() % 100 < talk_chance else (fitting + 1 + talk_rng.randi() % 2) % 3
-	return not run.answer_talk(best, pick).is_empty()
 func score(t, hurt):
 	match t:
 		3: return 5.0 if hurt > 0.25 else 1.5 # rest

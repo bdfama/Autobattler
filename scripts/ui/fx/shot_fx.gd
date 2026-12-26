@@ -9,11 +9,7 @@ const DIR := "res://art/fx/shots/"
 const OWN: Dictionary[StringName, String] = {
 	&"bog_witch": "poison_glob",
 	&"hollow_queen": "dark_crescent",
-	&"prismroot": "prism",
-	&"railthorn": "thorn_seed",
-	&"razor_dronekeeper": "drone_disc",
 	&"storm_harpy": "storm_feather",
-	&"sunlance": "sun_beam",
 	&"tide_leviathan": "water_drill",
 	&"void_lich": "skull",
 	&"worldeater": "meteor",

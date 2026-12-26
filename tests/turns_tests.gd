@@ -345,9 +345,7 @@ func _test_attack_texts() -> void:
 			if not file.ends_with(".tres"):
 				continue
 			var found := load(folder.path_join(file))
-			if found is BondData:
-				texts.append(found.describe(10.0))
-			elif found is RelicData:
+			if found is RelicData:
 				for effect in found.effects:
 					if effect is RuleRelicEffect:
 						texts.append(effect.describe())

@@ -1,11 +1,10 @@
 class_name TeamMult
 extends RefCounted
 ## The Mult of a fight: all damage of the player's side to enemies is multiplied by it.
-## One running value that starts at x1. The order you play cards in adds to it (the combo) and
-## charms add to it or multiply it (CharmRules). A Chain card of a wrong element breaks the
-## combo and the value goes back to 1, unless a guard of a charm softens or stops that. A Bridge
-## gives a little Mult, keeps the combo and opens it to any element; a Detonate hits with double the Mult and ends
-## the combo. Charms also open windows here, for what the next cards do. Pure logic without rng.
+## One running value that starts at x1. The order you play cards in adds to it (the combo). A Chain
+## card of a wrong element breaks the combo and the value goes back to 1. A Bridge gives a little
+## Mult, keeps the combo and opens it to any element; a Detonate hits with double the Mult and ends
+## the combo. Pure logic without rng.
 
 ## Pairs of opposite elements, in either order; a new pair is one line.
 const OPPOSITES: Array[Array] = [
@@ -30,11 +29,6 @@ var bridged: bool = false
 var streak: int = 0
 ## Number of the running combo: goes up with every break and Detonate.
 var combo: int = 0
-## Open windows {kind, index (charm seat), id, ticks, amount, elements, need}.
-var windows: Array[Dictionary] = []
-## Guards against a wrong element {kind, index, id, amount}, at most one per seat.
-var guards: Array[Dictionary] = []
-
 ## A boss rule (BossRules): Chain cards past this many in one combo add nothing; 0 = no limit.
 var chain_limit: int = 0
 ## A boss rule: the share of the won Mult that a break leaves at least.
@@ -112,7 +106,7 @@ func multiply(factor: float, id: StringName, index: int = -1) -> void:
 	_set_value(_value * factor, id, index)
 
 
-## Mult the order of the cards gave in this combo and that is still there; not what charms gave.
+## Mult the order of the cards gave in this combo and that is still there; not what else added to it.
 func order_gain() -> float:
 	var sum := 0.0
 	for row in _rows:
@@ -134,27 +128,6 @@ func jump(element: int) -> void:
 	bridged = false
 
 
-# ---------------------------------------------------------------- windows and guards
-
-## Opens the window of a charm seat, or starts it again. `ticks` it stays open.
-func open_window(kind: StringName, index: int, id: StringName, ticks: int, amount: float = 0.0,
-		elements: Array[int] = [], need: int = 0) -> void:
-	windows = windows.filter(func(w: Dictionary) -> bool: return w["index"] != index)
-	windows.append({"kind": kind, "index": index, "id": id, "ticks": ticks, "amount": amount, "elements": elements, "need": need})
-
-
-## Sets the guard of a charm seat: &"soften" or &"forgive".
-func set_guard(kind: StringName, index: int, id: StringName, amount: float = 0.0) -> void:
-	guards = guards.filter(func(g: Dictionary) -> bool: return g["index"] != index)
-	guards.append({"kind": kind, "index": index, "id": id, "amount": amount})
-
-
-func tick_windows() -> void:
-	for window in windows:
-		window["ticks"] -= 1
-	windows = windows.filter(func(w: Dictionary) -> bool: return w["ticks"] > 0)
-
-
 ## True while the damage of a Detonate resolves.
 func is_detonating() -> bool:
 	return _detonating > 0.0
@@ -162,13 +135,7 @@ func is_detonating() -> bool:
 
 ## Factor the next Detonate hits with.
 func detonate_factor() -> float:
-	var open := windows.filter(func(w: Dictionary) -> bool: return w["kind"] == &"detonate")
-	if open.is_empty():
-		return _detonate_factor
-	var factor := 0.0
-	for window: Dictionary in open:
-		factor = maxf(factor, window["amount"])
-	return factor
+	return _detonate_factor
 
 
 # ---------------------------------------------------------------- cards
@@ -179,75 +146,57 @@ func fits(element: int) -> bool:
 		return false
 	return last_element == CardData.Element.NEUTRAL or bridged or element == last_element \
 		or (wild and element != sealed_element) \
-		or opposites(last_element, element) or _linked(last_element, element)
+		or opposites(last_element, element)
 
 
 static func opposites(a: int, b: int) -> bool:
 	return OPPOSITES.has([a, b]) or OPPOSITES.has([b, a])
 
 
-## Whether a charm lets these two elements chain.
-func _linked(a: int, b: int) -> bool:
-	for window in windows:
-		if window["kind"] == &"link" and a in window["elements"] and b in window["elements"]:
-			return true
-	return false
-
-
-## Whether a card would break the order (a guard can still save the combo). Only Chain cards can.
+## Whether a card would break the order. Only Chain cards can.
 func breaks(element: int, type: int = CardData.ComboType.CHAIN) -> bool:
 	return type == CardData.ComboType.CHAIN and element != CardData.Element.NEUTRAL and element != sealed_element \
 		and element != bridge_element and not fits(element)
 
 
 ## Which pair of elements this card links, or {}: {"kind": &"bridge" / &"break", "from", "to"}.
-## A Bridge links two elements that are neither the same nor opposites; a break that no guard
-## stops sets off the skill of the two.
+## A Bridge links two elements that are neither the same nor opposites; a break sets off the
+## skill of the two.
 func link_of(element: int, type: int = CardData.ComboType.CHAIN) -> Dictionary:
 	if type != CardData.ComboType.CHAIN or element == CardData.Element.NEUTRAL or last_element == CardData.Element.NEUTRAL \
 			or element == last_element or opposites(last_element, element):
 		return {}
 	if bridged:
 		return {"kind": &"bridge", "from": last_element, "to": element}
-	if breaks(element) and _saver().is_empty():
+	if breaks(element):
 		return {"kind": &"break", "from": last_element, "to": element}
 	return {}
 
 
-## You played a card: first the order, then what the open windows add. A Detonate needs
-## end_detonate() once its damage is done.
+## You played a card: the order. A Detonate needs end_detonate() once its damage is done.
 func count_card(element: int, cost: int, type: int = CardData.ComboType.CHAIN) -> void:
 	var plan := _plan(element, cost, type)
-	broke = plan["broken"] and plan["saver"].is_empty()
+	broke = plan["broken"]
 	if type != CardData.ComboType.CHAIN:
 		_detonating = detonate_factor() if type == CardData.ComboType.DETONATE else 0.0
-		_use(plan["used"])
 		if type == CardData.ComboType.BRIDGE and last_element != CardData.Element.NEUTRAL and not bridged:
 			bridged = true
 			_emit.call("mult", {"value": _value, "gain": 0.0, "id": &"bridge", "index": -1})
 		if plan["gain"] > 0.0:
 			add(plan["gain"], &"cards")
 	else:
-		var broken: bool = plan["broken"]
-		var saver: Dictionary = plan["saver"]
-		if broken:
-			streak = streak + 1 if not saver.is_empty() else 1
+		if broke:
+			streak = 1
 		elif element != CardData.Element.NEUTRAL and (element != sealed_element or fits(element)):
 			streak += 1
 		# A sealed card that does not fit leaves the chain where it is.
 		if element != CardData.Element.NEUTRAL and (element != sealed_element or fits(element)):
 			last_element = element
 			bridged = element == bridge_element
-		_use(plan["used"])
-		if not saver.is_empty():
-			guards.erase(saver)
-			_emit.call("mult", {"value": _value, "gain": 0.0, "id": saver["id"], "index": saver["index"]})
-		elif broken:
+		if broke:
 			_break(plan["base"])
 		elif plan["gain"] > 0.0:
 			add(plan["gain"], &"cards")
-	for extra: Dictionary in plan["extra"]:
-		add(extra["amount"], extra["id"], extra["index"])
 
 
 ## The Detonate did its damage: the combo and the Mult are gone, unless `detonate_keeps`. True when a
@@ -269,7 +218,7 @@ func end_detonate() -> bool:
 	return true
 
 
-## A boss skill breaks the combo with no card: back to x1, guards don't help.
+## A boss skill breaks the combo with no card: back to x1.
 func shatter() -> void:
 	last_element = CardData.Element.NEUTRAL
 	bridged = false
@@ -293,19 +242,15 @@ func end_brew(next: float = 1.0) -> void:
 func preview(element: int, cost: int, type: int = CardData.ComboType.CHAIN) -> float:
 	var plan := _plan(element, cost, type)
 	var result: float = plan["base"] + plan["gain"]
-	for extra: Dictionary in plan["extra"]:
-		result += extra["amount"]
 	return snappedf(result, 0.0001)
 
 
-## What a card does, without doing it: {"broken", "saver" (guard), "base" (value after a
-## break, else now), "gain" (of the order), "extra" (rows of big_card windows), "used" (windows)}.
-func _plan(element: int, cost: int, type: int) -> Dictionary:
-	var plan := {"broken": breaks(element, type), "saver": {}, "base": _value, "gain": 0.0, "extra": [], "used": []}
+## What a card does, without doing it: {"broken", "base" (value after a break, else now),
+## "gain" (of the order)}.
+func _plan(element: int, _cost: int, type: int) -> Dictionary:
+	var plan := {"broken": breaks(element, type), "base": _value, "gain": 0.0}
 	if plan["broken"]:
-		plan["saver"] = _saver()
-		if plan["saver"].is_empty():
-			plan["base"] = snappedf(1.0 + (_value - 1.0) * _kept_share(), 0.0001)
+		plan["base"] = snappedf(1.0 + (_value - 1.0) * break_keeps, 0.0001)
 	elif bridge_pays and element != muted_element and (type == CardData.ComboType.BRIDGE \
 			or (type == CardData.ComboType.CHAIN and element == bridge_element and element != sealed_element)):
 		plan["gain"] = snappedf(maxf(maxf(_same, _bridge), _opposite), 0.0001)
@@ -313,26 +258,8 @@ func _plan(element: int, cost: int, type: int) -> Dictionary:
 		plan["gain"] = snappedf(_bridge_card, 0.0001)
 	elif type == CardData.ComboType.CHAIN and element != sealed_element and element != muted_element \
 			and (chain_limit <= 0 or streak < chain_limit):
-		var gain := _order_gain(element)
-		for window in windows:
-			var same: bool = window["kind"] == &"same" and element == last_element
-			var opposite: bool = window["kind"] == &"opposite" and opposites(last_element, element)
-			if element != CardData.Element.NEUTRAL and (same or opposite):
-				gain *= window["amount"]
-				plan["used"].append(window)
-		plan["gain"] = snappedf(gain, 0.0001)
-	for window in windows:
-		if window["kind"] == &"big_card" and cost >= window["need"]:
-			plan["extra"].append({"amount": window["amount"], "id": window["id"], "index": window["index"]})
-			plan["used"].append(window)
-		elif window["kind"] == &"detonate" and type == CardData.ComboType.DETONATE:
-			plan["used"].append(window)
+		plan["gain"] = snappedf(_order_gain(element), 0.0001)
 	return plan
-
-
-func _use(used: Array) -> void:
-	for window: Dictionary in used:
-		windows.erase(window)
 
 
 ## What the order gives for this card.
@@ -344,36 +271,13 @@ func _order_gain(element: int) -> float:
 	return 0.0
 
 
-## The share of the won Mult that the soften guards keep on a break.
-func _kept_share() -> float:
-	var lost := 1.0
-	for guard in guards:
-		if guard["kind"] == &"soften":
-			lost *= 1.0 - guard["amount"]
-	return maxf(1.0 - lost, break_keeps)
-
-
-## The guard that stops a break; empty when none does or there is nothing to lose.
-func _saver() -> Dictionary:
-	if _value > 1.0:
-		for guard in guards:
-			if guard["kind"] == &"forgive":
-				return guard
-	return {}
-
-
 ## The combo breaks and `left` of the value stays.
 func _break(left: float) -> void:
 	broken_combos += 1
 	combo += 1
 	_rows.clear()
 	if left > 1.0:
-		for guard in guards:
-			if guard["kind"] == &"soften":
-				_record(guard["id"], &"add", left - 1.0)
-				break
-		if _rows.is_empty():
-			_record(&"dizzying_dust", &"add", left - 1.0)
+		_record(&"dizzying_dust", &"add", left - 1.0)
 	_set_value(left, BREAK, -1)
 
 

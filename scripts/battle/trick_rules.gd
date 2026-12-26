@@ -151,7 +151,7 @@ func freeze(hand: Array[CardInstance]) -> Array[CardInstance]:
 		return frozen
 	_frozen_turn = sim.turn
 	var rest: Array[CardInstance] = []
-	rest.assign(hand.filter(func(c: CardInstance) -> bool: return c.data.is_castable() and not BattleSim.is_bond_card(c)))
+	rest.assign(hand.filter(func(c: CardInstance) -> bool: return c.data.is_castable()))
 	for i in int(value("cards")):
 		if rest.is_empty():
 			break

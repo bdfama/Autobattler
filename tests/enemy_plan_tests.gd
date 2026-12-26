@@ -43,7 +43,7 @@ func _test_sizes() -> void:
 func _test_plan_comes_true() -> void:
 	for encounter: StringName in [&"slimes", &"moth_empress"]:
 		var sim: BattleSim = t._sim([t._hero("mosswarden", Vector2i(3, 5), 4), t._hero("aegis_01", Vector2i(2, 6), 4),
-			t._hero("tidebloom", Vector2i(5, 7), 4)], encounter)
+			t._hero("solpetal", Vector2i(5, 7), 4)], encounter)
 		for unit in sim.units:
 			unit.crit_chance = 0
 			unit.start_block = 0.0

@@ -16,9 +16,7 @@ func _init(p_tests) -> void:
 
 func run() -> void:
 	var had_recipes: bool = t.lib.rules.recipes_enabled
-	var had_charms: bool = t.lib.rules.charms_enabled
 	t.lib.rules.recipes_enabled = true
-	t.lib.rules.charms_enabled = false
 	kit = load("res://scripts/ui/recipe_kit.gd")
 	var data: Dictionary = saves._recipe_data.duplicate(true)
 	saves._recipe_data.clear()
@@ -34,7 +32,6 @@ func run() -> void:
 	saves._recipe_data = data
 	saves._recipe_books.clear()
 	t.lib.rules.recipes_enabled = had_recipes
-	t.lib.rules.charms_enabled = had_charms
 
 
 func _recipe(id: StringName) -> RecipeData:
@@ -298,15 +295,14 @@ func _test_screens() -> void:
 	var map: Control = load("res://scenes/screens/map.tscn").instantiate()
 	t.root.add_child(map)
 	await t.process_frame
-	t.check(map.get_node_or_null("RecipePagePicker") == null and map.find_children("Charm_*", "Button", true, false).is_empty()
-			and map.get_node_or_null("RecipesButton") != null, "the map: no page menu, the book button, no charm seats")
+	t.check(map.get_node_or_null("RecipePagePicker") == null
+			and map.get_node_or_null("RecipesButton") != null, "the map: no page menu, the book button")
 	map.free()
 	var host := Control.new()
 	t.root.add_child(host)
 	var team: Control = load("res://scripts/ui/team_screen.gd").open(host, 2)
 	await t.process_frame
-	t.check(team.find_children("Charm_*", "Button", true, false).is_empty() and team.get_node_or_null("RecipesButton") != null,
-			"the Relics tab has no charm seats")
+	t.check(team.get_node_or_null("RecipesButton") != null, "the Relics tab has the book button")
 	host.free()
 	state.gold = 999
 	var shop: Control = load("res://scenes/screens/shop.tscn").instantiate()

@@ -13,10 +13,10 @@ const OLD_HP_FACTOR := 10
 const OLD_SCALE := 5
 ## Points per HP back then, for saves that keep the Player's HP in points.
 const OLD_POINTS_PER_HP := 7
-## Screens that start from a checkpoint.
+## Screens that start from a checkpoint; "rest" and "well" only come from old saves and open the map.
 const SCREENS: Array[String] = ["map", "battle", "rewards", "shop", "rest", "well", "reward"]
 ## Script variables that are not saved: computed, static, or set again on load.
-const SKIP: Array[String] = ["skills", "_next_uid", "rules", "owns_save", "_bond_card", "_bond_card_key", "_granted", "new_unlocks", "_fight_sim"]
+const SKIP: Array[String] = ["skills", "_next_uid", "rules", "owns_save", "_granted", "new_unlocks", "_fight_sim"]
 
 ## Tests point this somewhere else.
 static var file_path: String = "user://run.json"
@@ -28,6 +28,8 @@ static var _entries: Array = []
 ## Decoding: the created objects, and whether the content turned out to be broken.
 static var _objects: Array = []
 static var _broken: bool = false
+## Stands for something that left the game (a data file that is gone): dropped from the save.
+static var _gone: RefCounted = RefCounted.new()
 
 
 ## A save with the right version and shape exists. Cheap and silent.
@@ -111,16 +113,13 @@ static func resume() -> String:
 		RunState.settle_class()
 		var rerouted := RunState.settle_route() # A map from older rules.
 		RunState.ensure_bans() # Old saves have none.
-		RunState.settle_charms()
-		if not RunState.rules.hearts_enabled:
-			RunState.last_bond_gains.clear()
 		RunState.settle_slots()
 		if not RunState.chooses_cards:
 			LevelChoice.grant_old_cards(RunState.heroes() + RunState.fallen, CardDB.library)
 			RunState.chooses_cards = true
 		ItemRules.settle(RunState.heroes())
 		var screen: String = data["screen"]
-		if rerouted:
+		if rerouted or screen in ["rest", "well"]:
 			screen = "map"
 		# A won fight's rewards come before its shop, also in saves from before they had a screen.
 		if screen in ["shop", "reward"] and not RunState.rewards_done \
@@ -322,7 +321,13 @@ static func _load(data: Dictionary) -> bool:
 		if object == null:
 			return false
 		_objects.append(object)
+	# Cards whose data is gone, before anything can refer to them.
 	for i in entries.size():
+		if _objects[i] is CardInstance and _is_gone(entries[i]["f"].get("data")):
+			_objects[i] = _gone
+	for i in entries.size():
+		if is_same(_objects[i], _gone):
+			continue
 		var fields: Dictionary = entries[i]["f"]
 		if fields.has("unlimited"): # The name before cards lost their number of uses.
 			fields["own_card"] = fields["unlimited"]
@@ -348,6 +353,8 @@ static func _decode_fields(object: Object, saved: Dictionary) -> void:
 		if not saved.has(name):
 			continue
 		var value: Variant = _decode(saved[name])
+		if is_same(value, _gone):
+			continue
 		var wanted: int = property["type"]
 		var fits := wanted == TYPE_NIL or typeof(value) == wanted or (wanted == TYPE_OBJECT and value == null)
 		if fits and wanted == TYPE_ARRAY:
@@ -381,7 +388,12 @@ static func _decode(value: Variant) -> Variant:
 			if not _is_pair(pair):
 				_broken = true
 				continue
-			out[_decode(pair[0])] = _decode(pair[1])
+			var key: Variant = _decode(pair[0])
+			var entry: Variant = _decode(pair[1])
+			if not is_same(key, _gone) and not is_same(entry, _gone):
+				out[key] = entry
+			elif key is String and key in ["card", "relic"]: # A waiting level up or blessing of it goes whole.
+				return _gone
 		return out
 	if tagged.get("o") is float and tagged["o"] >= 0 and tagged["o"] < _objects.size():
 		return _objects[int(tagged["o"])]
@@ -389,6 +401,8 @@ static func _decode(value: Variant) -> Variant:
 		var path: String = tagged["r"]
 		if path.begins_with("res://") and ResourceLoader.exists(path):
 			return load(path)
+	if _is_gone(tagged):
+		return _gone
 	if _is_pair(tagged.get("m")):
 		var halves: Array = tagged["m"].map(func(path: Variant) -> CardData: return _decode({"r": path}) as CardData)
 		if not halves.has(null):
@@ -406,14 +420,17 @@ static func _is_pair(value: Variant) -> bool:
 	return value is Array and value.size() == 2
 
 
-## False for a perk that was taken out of the game; the card just loses it.
-static func _still_exists(item: Variant) -> bool:
-	var path := str(item.get("r", "")) if item is Dictionary else ""
-	return not path.begins_with("res://data/perks/") or ResourceLoader.exists(path)
+## True for a saved data file that left the game, or a merged spell with such a half.
+static func _is_gone(value: Variant) -> bool:
+	if not value is Dictionary:
+		return false
+	var paths: Array = value["m"] if _is_pair(value.get("m")) else [value.get("r")]
+	return paths.any(func(path: Variant) -> bool:
+		return path is String and path.begins_with("res://data/") and not ResourceLoader.exists(path))
 
 
 static func _decode_array(items: Array, type: Variant) -> Array:
-	var values: Array = items.filter(_still_exists).map(_decode)
+	var values: Array = items.map(_decode).filter(func(v: Variant) -> bool: return not is_same(v, _gone))
 	if type == null:
 		return values
 	if not type is Array or type.size() != 3 or not type[0] is float or not type[1] is String or not type[2] is String:

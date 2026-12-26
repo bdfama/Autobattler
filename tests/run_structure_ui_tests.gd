@@ -49,11 +49,6 @@ func _test_picks(state: Node) -> void:
 	await t.process_frame
 	t.check(state.heroes().back().perks.size() == 1, "and it has it")
 	t.check(map.get_node_or_null("PickScreen") == null, "no pick screen after the choice")
-	state.rest_recruit()
-	var again := load("res://scripts/ui/pick_screen.gd").open_pick(map) as Control
-	t.check(again != null and again.find_child("SkipPick", true, false) != null, "a recruit can be skipped")
-	again.skip()
-	t.check(state.next_pick().is_empty(), "skipped")
 	await _close(map)
 
 
@@ -78,8 +73,9 @@ func _test_deck_tab(save: Node, warrior: PlayerClassData) -> void:
 
 func _test_places(state: Node) -> void:
 	while state.heroes().size() <= state.board_limit():
-		state.rest_recruit()
-		state.take_pick(0)
+		var owned: Array = state.heroes().map(func(c: CardInstance) -> CardData: return c.data)
+		state.acquire(t.lib.active_cards().filter(func(c: CardData) -> bool:
+			return ContentLibrary.is_hero(c) and not owned.has(c) and state.can_acquire(c))[0])
 		state.pending_level_ups.clear()
 	for i in state.map.size():
 		if state.map[i].type == MapNode.Type.FIGHT:

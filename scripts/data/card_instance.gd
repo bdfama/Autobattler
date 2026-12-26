@@ -23,7 +23,6 @@ var skills: Array[CardInstance]:
 ## Perks picked on level-ups (heroes and items).
 var perks: Array[PerkData] = []
 ## Heroes: fraction of max HP missing, carried between fights (0 = healthy).
-## Campfires and wells heal it.
 var wound: float = 0.0
 ## Heroes: scars from fights that ended at low HP (relic Veteran's Scar).
 var scars: int = 0
@@ -35,12 +34,8 @@ var skill_picks: Dictionary = {}
 ## passives; a fused skill does the work of both skills in one slot.
 var part: CardData
 var part_level: int = 1
-## Gear: stuck on its holder since a fight started. Freed at some campfires and after each world.
+## Gear: stuck on its holder since a fight started. Freed after each world.
 var locked: bool = false
-## Heroes: half hearts with you, 0 to BondData.LOVE. Only one hero per run gets above BondData.CLOSE.
-var bond: int = 0
-## Heroes: whose bond skill you share ("" = its own); a merge can bring in the love of the other half.
-var bond_unit: StringName = &""
 ## Heroes of a class that does not place them: they only give their skill cards, and hold no gear.
 var offstage: bool = false
 ## A class's own card (PlayerClassData.own_cards): it never merges.
@@ -170,13 +165,6 @@ func fused_combo() -> SkillComboData:
 		if combo.matches(data.element, part.element):
 			return combo
 	return null
-
-
-## The bond skill you share with this hero, or null.
-func bond_skill() -> BondData:
-	if bond < BondData.LOVE or data == null or data.unit == null:
-		return null
-	return BondData.by_id(bond_unit if bond_unit != &"" else data.unit.id)
 
 
 func origin_name() -> String:

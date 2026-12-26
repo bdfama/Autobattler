@@ -35,12 +35,9 @@ func _ready() -> void:
 	add_child(bar)
 	_update_team()
 	var countdown_y := 56.0
-	if RunState.rules.charms_enabled:
-		_add_charms()
 	_add_countdown(countdown_y)
 	_base_children = get_child_count()
 	RunState.changed.connect(_update_team)
-	CharmPicker.open_offer(self)
 	if PickScreen.open_pick(self) == null: # On top: nothing else until the picks are made.
 		LevelUpPicker.open_if_pending(self) # The hero of the deck may still have its choice.
 	AwakeningPopup.open_if_new(self) # Over all of them, with the keys: first the news of the boss.
@@ -73,7 +70,7 @@ func _add_heading() -> void:
 	heading.size = Vector2(600, 34)
 	heading.add_theme_font_size_override("font_size", 30)
 	add_child(heading)
-	if RunState.is_eternal() or RunState.rules.charms_enabled:
+	if RunState.is_eternal():
 		return
 	var which := UiKit.label("World %d of %d" % [RunState.act, RunState.rules.worlds_per_run], 17, UiKit.INK)
 	which.name = "WorldNumber"
@@ -149,13 +146,6 @@ func _add_header() -> void:
 	add_child(tools)
 
 
-## The charm seats left of the world name; charms can be reordered here.
-func _add_charms() -> void:
-	var bar := CharmBar.new().setup(true)
-	bar.position = Vector2(16, 54)
-	add_child(bar)
-
-
 ## What the boss of this world brings, at the right over the cards; hidden when nothing comes.
 func _add_countdown(y: float) -> void:
 	var row := HBoxContainer.new()
@@ -203,8 +193,7 @@ func _fight() -> void:
 	EventBus.go_to(RunState.enter_node(options[0]))
 
 
-## The heroes you have played, then the wounded ones on the bench,
-## because they count when you decide to go to the well.
+## The heroes you have played, then the wounded ones on the bench.
 func _shown_heroes() -> Array[CardInstance]:
 	var shown := _team_order()
 	for hero in RunState.heroes():

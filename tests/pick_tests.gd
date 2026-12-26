@@ -63,10 +63,10 @@ func _test_every_card() -> void:
 
 
 func _test_fusion_and_gear() -> void:
-	for id in FusionRules.PICKS:
+	for id in FusionRules.PICKS.filter(func(i: StringName) -> bool: return t.lib.units.has(i)):
 		for i in 3:
 			var hero := CardInstance.new(t.card(String(id)), 2)
-			hero.part = t.card("hydra_drive")
+			hero.part = t.card("cryo_frame")
 			hero.origin = CardInstance.Origin.HYBRID
 			var sim: BattleSim = t._sim([{"card": hero, "cell": Vector2i(3, 6)}], "imp_legion")
 			var foes := _calm(sim)
@@ -77,7 +77,7 @@ func _test_fusion_and_gear() -> void:
 			sim._chosen = foes[i]
 			sim.cast_hero_skill(unit, unit.hero_skills[0])
 			sim._chosen = null
-			var frozen := foes[i].stun_ticks > 0 and id == &"frostfern"
+			var frozen: bool = foes[i].stun_ticks > 0 and id == &"frostfern"
 			for tick in 15: # Titan Relay lands later.
 				t.step(sim)
 			t.check(foes[i].hp < HIGH_HP or frozen, "%s hits the clicked enemy %d" % [id, i])

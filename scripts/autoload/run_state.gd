@@ -3,14 +3,9 @@ extends Node
 
 signal changed
 
-## Third answer of the love scene, after love_answer and "Friends for life." (BondData).
-const LOVE_FRIENDS := "Friends for life."
-const LOVE_LATER := "Not yet."
-const LOVE_REPLIES: Array[String] = ["For life, then. That is worth more than gold.", "Then I wait. The fire is not going anywhere."]
 const TOTEM_OFFERS := 3
 ## Bosses that give a class without heroes a totem.
 const TOTEM_BOSSES := 3
-const CHARM_OFFERS := 3 ## Charms to choose from at the start and after elites and bosses.
 const PICK_OPTIONS := 3 ## Heroes or skills to choose from in one pick.
 const START_RELIC_CARDS := 2 ## Cards that come with a start relic of an element.
 const HERO_PICKS: Array[StringName] = [&"deck_hero", &"recruit"]
@@ -42,12 +37,6 @@ var board: Dictionary = {}
 var relics: Array[RelicData] = []
 ## Relic id -> stacks of relics that grow during the run.
 var relic_stacks: Dictionary = {}
-## Charms in their seats, left to right (at most rules.charm_seats); they raise the Mult.
-var charms: Array[CharmData] = []
-## Charms to take one of (run start, elite, boss); empty = no choice.
-var charm_offer: Array[CharmData] = []
-## Charms of a save from before they were switched off, out of play (settle_charms()).
-var shelved_charms: Array[CharmData] = []
 var bosses_beaten: int = 0
 ## Turns, real play seconds and par turns of the won fights since the last chest (note_pace).
 var chest_turns: int = 0
@@ -73,9 +62,9 @@ var final_boss_id: StringName = &""
 var boss_ids: Array[StringName] = []
 ## Heroes and skills of the previous fight ("" = no fight yet), see _fingerprint().
 var _team_fingerprint: String = ""
-## Negative lasting effects from elites. Removed at the shop (gold) or a campfire.
+## Negative lasting effects from elites. Removed at the shop (gold).
 var afflictions: Array[RelicData] = []
-## Temporary buffs from wells: [{"relic": RelicData, "fights": int}], counted down per fight.
+## Temporary buffs: [{"relic": RelicData, "fights": int}], counted down per fight.
 var blessings: Array[Dictionary] = []
 ## What the last elite did to you, shown on the reward screen ("" = nothing).
 var last_curse_text: String = ""
@@ -98,18 +87,6 @@ var _noted_fight := Vector2i(-1, -1)
 var you: CardInstance
 ## Hero card id -> times acquired, so the next offer rolls a new origin.
 var _acquired_heroes: Dictionary = {}
-## Campfire options of the node in `_rest_key` (act, node).
-var _rest_options: Array[StringName] = []
-var _rest_key := Vector2i(-1, -1)
-## Campfire (act, node) where a hero was talked to; one talk per campfire.
-var _talk_key := Vector2i(-1, -1)
-## Hero unit id -> chat indexes had this run, the one longest ago first.
-var _chats_had: Dictionary = {}
-## Heroes that gained half a heart in the last fight.
-var last_bond_gains: Array[CardInstance] = []
-## The bond card of this fight and what it was built from. Not saved (RunSave.SKIP).
-var _bond_card: CardInstance
-var _bond_card_key: String = ""
 ## "skill uid:half" -> {"key": String, "cards": Array[CardInstance]}, see granted_cards().
 var _granted: Dictionary = {}
 ## Cards that leveled up and still wait for the player to pick a perk.
@@ -239,9 +216,6 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0, p_deck: Array[CardData
 	relics.clear()
 	relic_stacks.clear()
 	fight_log.clear()
-	charms.clear()
-	charm_offer.clear()
-	shelved_charms.clear()
 	bosses_beaten = 0
 	chest_turns = 0
 	chest_seconds = 0.0
@@ -257,11 +231,6 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0, p_deck: Array[CardData
 	last_curse_text = ""
 	pending_level_ups.clear()
 	_acquired_heroes.clear()
-	_rest_key = Vector2i(-1, -1)
-	_talk_key = Vector2i(-1, -1)
-	_chats_had.clear()
-	last_bond_gains.clear()
-	_bond_card = null
 	_granted.clear()
 	_companions.clear()
 	totem_offer.clear()
@@ -299,7 +268,6 @@ func start_run(p_class: PlayerClassData, p_seed: int = 0, p_deck: Array[CardData
 	_update_you_slots()
 	_generate_map()
 	_roll_bans()
-	_offer_start_charms()
 	active = true
 	changed.emit()
 
@@ -874,10 +842,8 @@ func enter_node(index: int) -> String:
 	match map[index].type:
 		MapNode.Type.SHOP:
 			return "shop"
-		MapNode.Type.REST:
-			return "rest"
-		MapNode.Type.WELL:
-			return "well"
+		MapNode.Type.REST, MapNode.Type.WELL: # Only on maps of old saves, which settle_route() replaces.
+			return "map"
 		MapNode.Type.TREASURE:
 			pending_relic_choice = true
 			return "reward"
@@ -911,7 +877,7 @@ func refresh_stock(offers: Dictionary, relics_shown: Array, sold: Dictionary) ->
 
 
 ## What the won fight of this node gives away, in this order and only what there is:
-## {"kind": &"totem" | &"relic" | &"card" | &"charm", "options": Array, "picks": int}.
+## {"kind": &"totem" | &"relic" | &"card", "options": Array, "picks": int}.
 ## Empty on a node without a fight (the SHOP nodes of old saves). Picks (next_pick) are not in it.
 func _free_offers() -> Array[Dictionary]:
 	var free: Array[Dictionary] = []
@@ -933,10 +899,7 @@ func _free_offers() -> Array[Dictionary]:
 			count = int(chest["card_options"])
 		var cards := reward_cards(count)
 		add.call(&"card", cards, mini(picks, cards.size()))
-	add.call(&"charm", charm_offer, 1)
 	return free
-
-
 
 
 ## Leaves the shop. `unsold` (the keys of open_shop(), only what is still for sale) is kept if the
@@ -965,7 +928,6 @@ func leave_shop(unsold: Dictionary = {}) -> void:
 
 func _drop_free_offers() -> void:
 	totem_offer.clear()
-	charm_offer.clear()
 	pending_relic_choice = false
 
 
@@ -1070,12 +1032,10 @@ func finish_battle(winner: String, player_hp: int, downed: Array[CardInstance] =
 	var fingerprint := _fingerprint()
 	var team_changed := _team_fingerprint != "" and fingerprint != _team_fingerprint
 	_team_fingerprint = fingerprint
-	last_bond_gains.clear()
-	_bond_card = null
 	_granted.clear()
 	merges_left = rules.merges_per_fight
 	hp = mini(PlayerHp.to_hp(player_hp), max_hp)
-	# Damage stays on heroes until a campfire or well heals it.
+	# Damage stays on heroes until it is healed.
 	for hero: CardInstance in wounds:
 		if not hero.offstage:
 			hero.wound = clampf(wounds[hero], 0.0, 0.95)
@@ -1124,8 +1084,6 @@ func finish_battle(winner: String, player_hp: int, downed: Array[CardInstance] =
 	gold += last_interest + last_gold_reward + last_fast_gold
 	_grow_relics(not downed.is_empty(), team_changed, seconds)
 	_add_scars(wounds)
-	if map[current_node].type in [MapNode.Type.ELITE, MapNode.Type.BOSS]:
-		_grow_bonds()
 	if map[current_node].type == MapNode.Type.BOSS:
 		# Every boss gives a relic. The last boss of an act opens the next act.
 		pending_relic_choice = true
@@ -1151,12 +1109,9 @@ func finish_battle(winner: String, player_hp: int, downed: Array[CardInstance] =
 				_goal_event(&"boss_world_2")
 			if act == rules.worlds_per_run and not cleared_all_acts:
 				_clear_all_acts()
-		_offer_after_fight()
 		changed.emit()
 		return "rewards"
 	pending_relic_choice = false
-	if is_elite_node():
-		_offer_after_fight()
 	changed.emit()
 	return "rewards"
 
@@ -1258,144 +1213,6 @@ func _add_scars(wounds: Dictionary) -> void:
 			continue
 		if (1.0 - float(wounds[hero])) * 100.0 < float(veteran.values["limit"]):
 			hero.scars = mini(hero.scars + 1, int(veteran.values["max"]))
-
-
-## Half a heart for every hero still standing after a hard fight (fallen ones left the board),
-## or for every companion.
-func _grow_bonds() -> void:
-	if not rules.hearts_enabled:
-		return
-	for hero: CardInstance in board.values() if places_heroes() else companions():
-		if not hero.data.is_totem() and hero.bond < BondData.CLOSE:
-			hero.bond += 1
-			last_bond_gains.append(hero)
-
-
-# ---------------------------------------------------------------- hearts
-
-## A campfire, nobody talked at it yet, and this hero of yours has something to say.
-func can_talk(hero: CardInstance) -> bool:
-	if not active or not rules.hearts_enabled or current_node < 0 or map[current_node].type != MapNode.Type.REST:
-		return false
-	if _talk_key == Vector2i(act, current_node) or hero == null or not deck.has(hero):
-		return false
-	return hero.data.kind == CardData.Kind.HERO and BondData.of(hero.data.unit) != null
-
-
-## {"love": bool, "line": String, "answers": Array[String] in shown order}, {} if you can't talk.
-## The same on every call; the talk only counts once it is answered.
-func start_talk(hero: CardInstance) -> Dictionary:
-	if not can_talk(hero):
-		return {}
-	var bond := BondData.of(hero.data.unit)
-	if _is_love_scene(hero):
-		var answers: Array[String] = [bond.love_answer, LOVE_FRIENDS, LOVE_LATER]
-		if not bond.romance:
-			answers.erase(LOVE_FRIENDS)
-		return {"love": true, "line": bond.love_line, "answers": answers}
-	var chat: Dictionary = bond.chats[_pick_chat(bond)]
-	var shown: Array[String] = []
-	for index in _answer_order(bond):
-		shown.append(chat["answers"][index])
-	return {"love": false, "line": chat["line"], "answers": shown}
-
-
-## {"reply": String, "gain": half hearts, "love": bool}, {} if you can't talk or there is no such answer.
-func answer_talk(hero: CardInstance, shown_index: int) -> Dictionary:
-	if not can_talk(hero) or shown_index < 0 or shown_index > 2:
-		return {}
-	var bond := BondData.of(hero.data.unit)
-	var before := hero.bond
-	var reply: String
-	var love := false
-	if _is_love_scene(hero):
-		if not bond.romance and shown_index == 1:
-			shown_index = 2 # "Not yet." is the second answer here.
-		love = shown_index < 2
-		if love:
-			hero.bond = BondData.LOVE
-		reply = bond.love_reply if shown_index == 0 else LOVE_REPLIES[shown_index - 1]
-	else:
-		var chat := _pick_chat(bond)
-		var answer: int = _answer_order(bond)[shown_index]
-		if answer == 0:
-			hero.bond = maxi(hero.bond, mini(hero.bond + 2, BondData.CLOSE))
-		reply = bond.chats[chat]["replies"][answer]
-		var had: Array = _chats_had.get(bond.id, [])
-		had.erase(chat)
-		had.append(chat)
-		_chats_had[bond.id] = had
-		SaveManager.mark_chat_seen(bond.id, chat)
-	_talk_key = Vector2i(act, current_node)
-	changed.emit()
-	return {"reply": reply, "gain": hero.bond - before, "love": love}
-
-
-func _is_love_scene(hero: CardInstance) -> bool:
-	return hero.bond >= BondData.CLOSE and beloved() == null
-
-
-## The first chat not had this run, never seen ones first; else the one had longest ago.
-func _pick_chat(bond: BondData) -> int:
-	var had: Array = _chats_had.get(bond.id, [])
-	var fresh: Array = range(bond.chats.size()).filter(func(i: int) -> bool: return not had.has(i))
-	if fresh.is_empty():
-		return had[0]
-	for index: int in fresh:
-		if not SaveManager.has_seen_chat(bond.id, index):
-			return index
-	return fresh[0]
-
-
-## Shown position -> answer index in the data, fixed per node and hero.
-func _answer_order(bond: BondData) -> Array[int]:
-	var roll := RandomNumberGenerator.new()
-	roll.seed = hash("talk:%d:%d:%d:%s" % [seed_value, act, current_node, bond.id])
-	var left: Array[int] = [0, 1, 2]
-	var order: Array[int] = []
-	while not left.is_empty():
-		order.append(left.pop_at(roll.randi_range(0, left.size() - 1)))
-	return order
-
-
-## The hero you are in love with, or null.
-func beloved() -> CardInstance:
-	if not rules.hearts_enabled:
-		return null
-	for card in deck:
-		if card.bond >= BondData.LOVE and card.data.kind == CardData.Kind.HERO:
-			return card
-	return null
-
-
-## The card you share with your love while that hero is on the board, else null. Built here,
-## never part of the deck; the same instance for the whole fight. None for companions:
-## BondRules only casts for heroes on the board.
-func bond_card() -> CardInstance:
-	var hero := beloved()
-	if hero == null or not is_on_board(hero):
-		return null
-	var bond := hero.bond_skill()
-	if bond == null:
-		return null
-	var key := "%d:%s:%d:%d:%d" % [hero.uid, bond.id, hero.level, act, current_node]
-	if _bond_card == null or key != _bond_card_key:
-		var data := CardData.new()
-		data.id = StringName("bond_%s" % bond.id)
-		data.kind = CardData.Kind.PLAYER
-		data.display_name = bond.skill_name
-		data.art = UnitSprite.portrait_of(hero.data.unit.art)
-		var unit: UnitData = CardDB.library.units.get(bond.id)
-		data.element = unit.element if unit != null else hero.data.element
-		data.cost = rules.bond_card_cost
-		data.in_reward_pool = false
-		data.description = bond.describe(hero.data.unit.skill_power_at(hero.level))
-		var effect := BondEffect.new()
-		effect.bond_id = bond.id
-		data.effects = [effect]
-		_bond_card = CardInstance.new(data)
-		_bond_card_key = key
-	return _bond_card
 
 
 ## The run is won: once per run.
@@ -1600,14 +1417,14 @@ func _roster_refuses(data: CardData) -> bool:
 
 
 ## `why` tells the screens where the pick comes from: &"start", &"boss" (spells, with "world"), &"fallen" (the pick also
-## gets "fallen": the name of who died) or &"campfire". Old saves: none, &"places", &"elite", a &"boss" hero.
+## gets "fallen": the name of who died). Old saves: &"campfire", none, &"places", &"elite", a &"boss" hero.
 ## One place gives one new hero at most: a second hero pick joins the one that waits already, with
-## the latest reason. The campfire is apart: it costs you the rest, and so are the two picks a run
+## the latest reason. Apart are the two picks a run
 ## starts with. Returns the pick.
 func _queue_pick(kind: StringName, why: StringName = &"") -> Dictionary:
 	var options: Array[CardData] = []
 	var place := Vector2i(act, current_node)
-	if kind in HERO_PICKS and why != &"campfire" and why != &"start":
+	if kind in HERO_PICKS and why != &"start":
 		for pick in pending_picks:
 			if not pick["kind"] in HERO_PICKS or pick.get("place") != place:
 				continue
@@ -1858,20 +1675,6 @@ func _recruit_pool() -> Array:
 	return _offer_pool().filter(_is_hero)
 
 
-## Room for a new hero, or one of yours can level up.
-func can_recruit() -> bool:
-	return not _recruit_pool().is_empty()
-
-
-## Campfire "recruit", instead of resting: queues a recruit pick.
-func rest_recruit() -> bool:
-	if not can_recruit():
-		return false
-	_queue_pick(&"recruit", &"campfire")
-	changed.emit()
-	return true
-
-
 # ---------------------------------------------------------------- companions
 
 ## Heroes that can come along in this world; 0 for a class that places its heroes.
@@ -2114,16 +1917,12 @@ func lock_gear() -> void:
 	changed.emit()
 
 
-## Frees all gear (campfire "free_gems" and every new world).
+## Frees all gear (every new world).
 func unlock_gear() -> void:
 	for holder in _holders():
 		for item in holder.items:
 			item.locked = false
 	changed.emit()
-
-
-func has_locked_gear() -> bool:
-	return _holders().any(func(h: CardInstance) -> bool: return h.items.any(func(i: CardInstance) -> bool: return i.locked))
 
 
 ## False for a class whose Player has no item slots at all.
@@ -2333,7 +2132,7 @@ func _matching_hero(data: CardData, origin: CardInstance.Origin) -> CardInstance
 			hybrids.append(card)
 	var found := same + hybrids
 	for card in found:
-		if card.level < rules.max_level:
+		if card.level < max_level_of(card.data):
 			return card
 	return found[0] if not found.is_empty() else null
 
@@ -2415,8 +2214,6 @@ func merge_preview(keep: CardInstance, other: CardInstance, dropped: Array[int] 
 	copy.wound = keep.wound
 	copy.scars = keep.scars
 	copy.skill_picks = keep.skill_picks.duplicate()
-	copy.bond = keep.bond
-	copy.bond_unit = keep.bond_unit
 	_blend(copy, other, dropped, detonate)
 	return copy
 
@@ -2429,14 +2226,10 @@ func _blend(keep: CardInstance, other: CardInstance, dropped: Array[int] = [], d
 	keep.part_level = other.level
 	keep.perks.append_array(other.perks)
 	# One above the highest of the two, so the result is always at least level 2.
-	keep.level = mini(maxi(keep.level, other.level) + 1, rules.max_level)
+	keep.level = mini(maxi(keep.level, other.level) + 1, max_level_of(keep.data))
 	if keep.data.kind == CardData.Kind.HERO:
 		keep.origin = CardInstance.Origin.HYBRID
 		keep.scars = maxi(keep.scars, other.scars)
-		# The love of the other half comes along.
-		if other.bond >= BondData.LOVE:
-			keep.bond_unit = other.bond_unit if other.bond_unit != &"" else other.data.unit.id
-		keep.bond = maxi(keep.bond, other.bond)
 		for index in dropped:
 			if keep.active_skills(true).has(index):
 				keep.pick_skill(index, true)
@@ -2456,9 +2249,6 @@ func _blend_kits(keep: CardInstance, other: CardInstance) -> void:
 			keep.perks.append(perk)
 	keep.origin = CardInstance.Origin.HYBRID
 	keep.scars = maxi(keep.scars, other.scars)
-	if other.bond >= BondData.LOVE:
-		keep.bond_unit = other.bond_unit if other.bond_unit != &"" else other.data.unit.id
-	keep.bond = maxi(keep.bond, other.bond)
 
 
 ## Asks one SKILL to drop at a time until two are left.
@@ -2712,9 +2502,11 @@ func level_after_acquire(data: CardData) -> int:
 	return existing.level + 1
 
 
-## The highest level: a hero of David stops at 3 (HeroMoveData.LEVELS), all else at rules.max_level.
+## The highest level: a hero on the board stops at 3 (HeroMoveData.LEVELS); spells, skill cards, totems,
+## companions and player skills at rules.max_level.
 func max_level_of(data: CardData) -> int:
-	return HeroMoveData.LEVELS if has_kit(data) else rules.max_level
+	var hero := places_heroes() and data.kind == CardData.Kind.HERO and not data.is_totem()
+	return mini(rules.max_level, HeroMoveData.LEVELS) if hero else rules.max_level
 
 
 ## Whether this card is a hero with its own CARDs and SKILLs for this class.
@@ -2754,9 +2546,6 @@ func buy_back(hero: CardInstance) -> String:
 	if not can_buy_back(hero) or gold < buy_back_price(hero):
 		return ""
 	fallen.erase(hero)
-	# One love per run: not if you found another since.
-	if rules.hearts_enabled and beloved() != null:
-		hero.bond = mini(hero.bond, BondData.CLOSE)
 	deck.append(hero)
 	spend_gold(buy_back_price(hero)) # Emits `changed`.
 	return "%s joins your bench." % hero.data.display_name
@@ -2784,18 +2573,6 @@ func cleanse_affliction(affliction: RelicData) -> void:
 	afflictions.erase(affliction)
 	_update_you_slots()
 	changed.emit()
-
-
-## Campfire purify: removes every affliction and every curse card.
-func purify() -> int:
-	var count := afflictions.size()
-	afflictions.clear()
-	_update_you_slots()
-	for card in curse_cards_in_deck():
-		deck.erase(card)
-		count += 1
-	changed.emit()
-	return count
 
 
 func has_curses() -> bool:
@@ -3063,21 +2840,12 @@ func shop_service() -> StringName:
 
 
 ## Pays for a pack and returns its cards; the player takes one with acquire() for free.
-## Empty and nothing paid when short of gold or of cards. Charm and recipe packs:
-## open_charm_pack(), open_recipe_pack().
+## Empty and nothing paid when short of gold or of cards. Recipe packs: open_recipe_pack().
 func open_pack(kind: StringName) -> Array[CardData]:
 	var cards: Array[CardData] = []
-	if kind != &"charms" and kind != &"recipes":
+	if kind != &"recipes":
 		cards.assign(pack_state.open(self, kind))
 	return cards
-
-
-## Pays for a charm pack and returns its charms; the player takes one with add_charm() for
-## free. Empty and nothing paid when short of gold or of charms.
-func open_charm_pack() -> Array[CharmData]:
-	var found: Array[CharmData] = []
-	found.assign(pack_state.open(self, &"charms"))
-	return found
 
 
 ## Up to `count` different cards from `group` (which it empties): with chance `share` one that
@@ -3272,132 +3040,7 @@ func _has_cards_of(element: int) -> bool:
 	return deck.filter(func(c: CardInstance) -> bool: return c.data.is_combat_card() and int(c.data.element) == element).size() >= 3
 
 
-# ---------------------------------------------------------------- charms
-
-## What the charm rules read from the run, for BattleSim.use_charms().
-func charm_context() -> Dictionary:
-	return {"gold": gold, "bosses": bosses_beaten}
-
-
-## Seats a charm, or puts it in seat `replace_index` in place of that one.
-## False if you already have it, or all seats are full and no seat is given.
-func add_charm(charm: CharmData, replace_index := -1) -> bool:
-	if not rules.charms_enabled or charm == null or charms.has(charm):
-		return false
-	if replace_index >= 0 and replace_index < charms.size():
-		charms[replace_index] = charm
-	elif charms.size() < rules.charm_seats:
-		charms.append(charm)
-	else:
-		return false
-	changed.emit()
-	return true
-
-
-## Takes the charm out of seat `from` and inserts it at seat `to`; the others shift.
-func move_charm(from: int, to: int) -> void:
-	if from < 0 or from >= charms.size() or to < 0 or to >= charms.size() or from == to:
-		return
-	var charm: CharmData = charms.pop_at(from)
-	charms.insert(to, charm)
-	changed.emit()
-
-
-## Charms to offer: none you own, only ones for your class (and with heroes, if they need
-## them), no rarer than `max_rarity`, drawn by rarity tier like relics.
-func random_charms(count: int, max_rarity: CardData.Rarity = CardData.Rarity.LEGENDARY) -> Array[CharmData]:
-	var tiers := {} ## tier rarity -> Array[CharmData]
-	for charm in _charm_pool():
-		if _rarity_rank(charm.rarity) > _rarity_rank(max_rarity):
-			continue
-		var tier := _rarity_tier(charm.rarity)
-		if not tiers.has(tier):
-			tiers[tier] = []
-		tiers[tier].append(charm)
-	var picked: Array[CharmData] = []
-	while picked.size() < count and not tiers.is_empty():
-		var chosen := RarityQuota.draw_tier(rng, tiers.keys(), rules.relic_rarity_weights)
-		var pool: Array = tiers[chosen]
-		picked.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
-		if pool.is_empty():
-			tiers.erase(chosen)
-	return picked
-
-
-func _charm_pool() -> Array[CharmData]:
-	if not rules.charms_enabled:
-		return []
-	var class_id := _class_id()
-	var has_heroes := places_heroes() and not heroes().is_empty()
-	var list: Array[CharmData] = []
-	list.assign(CardDB.all_charms().filter(func(c: CharmData) -> bool:
-		return not charms.has(c) and (c.for_class == &"" or c.for_class == class_id) and (has_heroes or not c.needs_heroes)))
-	return list
-
-
-## The run starts with a choice of Commons, rolled from its own seed so that the other rolls
-## of a seeded run stay the same.
-func _offer_start_charms() -> void:
-	var seed_before := rng.seed
-	var state_before := rng.state
-	rng.seed = hash("%d:charms" % seed_value)
-	charm_offer = random_charms(CHARM_OFFERS, CardData.Rarity.COMMON)
-	rng.seed = seed_before
-	rng.state = state_before
-
-
-## Takes charm `index` of the offer. False (and the offer stays) if it can't be seated.
-func take_charm_offer(index: int, replace_index := -1) -> bool:
-	if index < 0 or index >= charm_offer.size() or not add_charm(charm_offer[index], replace_index):
-		return false
-	charm_offer.clear()
-	changed.emit()
-	return true
-
-
-## Gold for taking none of the offered charms: only when every seat is full.
-func charm_skip_gold() -> int:
-	return rules.charm_skip_gold if charms.size() >= rules.charm_seats else 0
-
-
-## Takes none, of the offer or of an opened charm pack. Returns the gold it paid.
-func skip_charm_offer() -> int:
-	var paid := charm_skip_gold()
-	gold += paid
-	charm_offer.clear()
-	changed.emit()
-	return paid
-
-
-## The Mult a fight would start at with the board as it is: {"value": float,
-## "active": Array[bool] per seat, whether that charm would work at the start}.
-func start_mult() -> Dictionary:
-	var sim := _preview_sim(_board_entries(), total_floor())
-	sim.use_charms(charms, charm_context())
-	var active_seats: Array[bool] = []
-	for i in charms.size():
-		active_seats.append(sim.charm_rules.would_work(i))
-	return {"value": sim.mult.value(), "active": active_seats}
-
-
 # ---------------------------------------------------------------- recipes
-
-## Puts the charms of a saved run aside while they are switched off, and back when they are on.
-func settle_charms() -> void:
-	if not rules.charms_enabled:
-		if not charms.is_empty():
-			shelved_charms.assign(charms)
-			charms.clear()
-		charm_offer.clear()
-	elif charms.is_empty():
-		charms.assign(shelved_charms)
-		shelved_charms.clear()
-
-
-## What an elite or a boss leaves to choose from, besides its relic.
-func _offer_after_fight() -> void:
-	charm_offer = random_charms(CHARM_OFFERS)
-
 
 ## The secret recipes of this Player.
 func recipes() -> Array[RecipeData]:
@@ -3484,40 +3127,6 @@ func spend_gold(amount: int) -> bool:
 	return true
 
 
-## What this campfire offers: &"rest", &"recruit" (when can_recruit()) and a few random options that are useful now
-## (&"remove", &"study", &"purify", &"free_gems"). Fixed per node.
-func rest_options() -> Array[StringName]:
-	var key := Vector2i(act, current_node)
-	if key == _rest_key:
-		return _rest_options.duplicate()
-	var eligible: Array[StringName] = []
-	if not deck.is_empty():
-		eligible.append(&"remove")
-	if not upgradable_spells().is_empty():
-		eligible.append(&"study")
-	if has_curses():
-		eligible.append(&"purify")
-	if has_locked_gear():
-		eligible.append(&"free_gems")
-	var roll := RandomNumberGenerator.new()
-	roll.seed = hash("%d:%d:%d" % [seed_value, act, current_node])
-	_rest_key = key
-	_rest_options = [&"rest"]
-	if can_recruit():
-		_rest_options.append(&"recruit")
-	var wanted := _rest_options.size() + rules.rest_extra_options
-	while _rest_options.size() < wanted and not eligible.is_empty():
-		_rest_options.append(eligible.pop_at(roll.randi_range(0, eligible.size() - 1)))
-	return _rest_options.duplicate()
-
-
-## Campfire rest: heals you and fully heals every hero.
-func rest_heal() -> void:
-	hp = mini(hp + int(max_hp * rules.rest_heal_percent / 100.0), max_hp)
-	heal_heroes(1.0)
-	changed.emit()
-
-
 ## Heals every hero and totem by `fraction` of its max HP.
 func heal_heroes(fraction: float) -> void:
 	for card in deck:
@@ -3540,16 +3149,6 @@ func buy_heal() -> bool:
 		return false
 	hp = mini(hp + int(max_hp * rules.heal_percent / 100.0), max_hp)
 	heal_heroes(rules.heal_percent / 100.0)
-	changed.emit()
-	return true
-
-
-## Well: pay gold for a temporary buff that lasts a few fights.
-func well_bless(relic: RelicData) -> bool:
-	if not spend_gold(rules.well_blessing_price):
-		return false
-	blessings.append({"relic": relic, "fights": rules.well_blessing_fights})
-	_update_you_slots()
 	changed.emit()
 	return true
 

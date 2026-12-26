@@ -9,10 +9,10 @@
 | `ui-team.md` | TeamScreen, TeamPanel, merge/fuse, hero skill popups, kit texts |
 | `ui-board.md` | board, islands, unit tokens, sprites, portraits |
 | `ui-fight.md` | turns, preparation, your plate and You, own skills, enemy plans |
-| `ui-cards.md` | cards, hand, aiming, hover, bond card, Mage |
+| `ui-cards.md` | cards, hand, aiming, hover, Mage |
 | `ui-fx.md` | any fight effect, projectiles, boss attacks, effect list |
-| `ui-charms-recipes.md` | Mult, charms, secret recipes |
-| `ui-run.md` | map, shop, rewards, chest, campfire, boss rules, threats, pickers |
+| `ui-mult-recipes.md` | Mult, secret recipes |
+| `ui-run.md` | map, shop, rewards, chest, boss rules, threats, pickers |
 | `ui-menus.md` | main menu, player setup/selection, deck builder, pause, music, sound, DevChat |
 | `ui-results.md` | damage monitor, victory panel, run end |
 | `ui-testing.md` | screenshots, input tests, screen tests |
@@ -29,7 +29,7 @@ New details go in the matching file; only rules that prevent mistakes go here. K
 - Only combat cards have a card frame; heroes, items and skills are frameless.
 
 ## Fight
-- Effects run on the clock `BattleScreen._process` advances: no tweens or particle nodes in fusion, bond and boss effects. New effects are dummies (root CLAUDE.md).
+- Effects run on the clock `BattleScreen._process` advances: no tweens or particle nodes in fusion and boss effects. New effects are dummies (root CLAUDE.md).
 - Board geometry only through `BoardView`'s static functions.
 - Panels over the board must be listed in `_ui_covers`. `BattleScreen._sync_prep_ui` alone decides what shows while preparing.
 - Every sim of the battle screen goes through `RunState.prepare_sim`. Ask `_refusal(card)` and `deck.cost_of(card)`, never `get_cost()` alone.
@@ -49,5 +49,5 @@ New details go in the matching file; only rules that prevent mistakes go here. K
 - Screen tests load scripts that need autoloads with `load()`, not by class name.
 
 ## Effect scripts (`tests/fx_list_tests.gd` needs every `*_fx.gd` named here)
-- `scripts/ui/`: `bond_fx.gd` `fusion_fx.gd` `recipe_fx.gd`
+- `scripts/ui/`: `fusion_fx.gd` `recipe_fx.gd`
 - `scripts/ui/fx/`: `battle_fx.gd` `boss_fx.gd` `shot_fx.gd` `surge_fx.gd` `world_end_fx.gd`

@@ -149,7 +149,7 @@ func _test_free_gone() -> void:
 	state.open_rewards()
 	state.leave_rewards()
 	t.check(state.rewards_done and state.totem_offer.is_empty()
-			and state.charm_offer.is_empty() and not state.pending_relic_choice and state.pending_picks.size() == picks,
+			and not state.pending_relic_choice and state.pending_picks.size() == picks,
 			"shop: unclaimed free offers are gone, picks stay")
 
 

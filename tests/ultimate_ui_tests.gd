@@ -3,7 +3,7 @@ extends RefCounted
 ## (UltimateShow), the marks that stay (OwnSkillMarks), the skill groups of the setup screen and the popup
 ## after a boss. UI scripts need the autoloads, so they are loaded, not named by class. Part of tests/run_tests.gd.
 
-const HEROES := {Vector2i(3, 6): "aegis_01", Vector2i(1, 7): "tidebloom", Vector2i(5, 7): "stormpiercer"}
+const HEROES := {Vector2i(3, 6): "aegis_01", Vector2i(1, 7): "solpetal", Vector2i(5, 7): "stormpiercer"}
 
 var t ## The test run.
 var _screen: Control

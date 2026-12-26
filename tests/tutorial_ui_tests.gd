@@ -219,7 +219,7 @@ func _quiet_rewards(screen: Node) -> void:
 	_run.card_raise = false
 	_run.pending_picks.clear()
 	_run.pending_level_ups.clear()
-	for type: String in ["FreeChoice", "PickScreen", "LevelUpPicker", "CharmPicker"]:
+	for type: String in ["FreeChoice", "PickScreen", "LevelUpPicker"]:
 		await _close(type)
 	var shade := screen.find_child("ChestShade", true, false)
 	if shade != null:

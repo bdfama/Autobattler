@@ -1,6 +1,6 @@
 class_name ContentJson
 extends RefCounted
-## The content of the game (cards, skills, charms, relics...) as one JSON tree, and back.
+## The content of the game (cards, skills, relics...) as one JSON tree, and back.
 ## `build_tree` reads the resources in data/, `plan` compares an edited tree with the tree it
 ## started from and `apply` writes the changes to the .tres files. Command line:
 ## scripts/dev/content_json_cli.gd. What the fields mean: ContentGuide.
@@ -19,7 +19,6 @@ const SECTIONS: Array[Dictionary] = [
 	{"name": "skill_cards", "folder": "res://data/cards/skills", "type": "CardData", "kind": CardData.Kind.SKILL},
 	{"name": "player_skills", "folder": "res://data/player_skills", "type": "CardData", "kind": CardData.Kind.PLAYER},
 	{"name": "curses", "folder": "res://data/cards/curses", "type": "CardData", "kind": CardData.Kind.CURSE},
-	{"name": "charms", "folder": "res://data/charms", "type": "CharmData"},
 	{"name": "skill_combos", "folder": "res://data/combos", "type": "SkillComboData"},
 	{"name": "bridges", "folder": "res://data/bridges", "type": "SkillComboData"},
 	{"name": "perks", "folder": "res://data/perks", "type": "PerkData"},
@@ -39,11 +38,10 @@ const SECTIONS: Array[Dictionary] = [
 const RULES := "rules"
 const HERO_UNITS := "res://data/units/heroes"
 ## Objects inside a hero that live in a file of their own.
-const HERO_PARTS: Array[String] = ["unit", "merge_skill", "bond_skill"]
+const HERO_PARTS: Array[String] = ["unit", "merge_skill"]
 ## Fields that are shown even when they have the default value. They can't be left out.
 const ALWAYS := {
 	"CardData": ["display_name", "element", "rarity", "cost"],
-	"CharmData": ["display_name", "rarity", "charge_turns", "text"],
 	"RelicData": ["display_name", "rarity"],
 	"PerkData": ["display_name", "for_heroes", "for_items", "for_spells"],
 	"SkillComboData": ["display_name", "element_a", "element_b"],
@@ -51,15 +49,13 @@ const ALWAYS := {
 	"PlayerClassData": ["display_name", "max_hp", "starting_gold"],
 	"EncounterData": ["display_name", "kind", "min_floor", "min_act"],
 	"FusionSkillData": ["display_name"],
-	"BondData": ["skill_name"],
 }
 ## Not shown while they have the default value, although that value does something.
 const QUIET: Array[String] = ["target_count", "hits", "aim_shape", "spell_group", "start_status", "in_reward_pool", "unlocked_by_default",
-	"stackable", "board_scale", "on_dice", "when", "skill_mana", "romance", "unit_class"]
-## Left out of the tree: set by the section, or lines of dialogue instead of numbers.
+	"stackable", "board_scale", "on_dice", "when", "skill_mana", "unit_class"]
+## Left out of the tree: set by the section.
 const HIDDEN := {
 	"CardData": ["id", "kind", "unit", "granted_card"],
-	"BondData": ["id", "chats", "love_line", "love_answer", "love_reply", "romance"],
 	"UnitData": ["id", "skill_names", "skill_statuses", "skill_buffs"],
 }
 ## Heroes take these from their class (UnitData.use_class), so their own files must not hold them.
@@ -67,7 +63,7 @@ const FROM_CLASS: Array[String] = ["unit_class", "preferred_zone", "max_hp", "at
 	"crit_chance", "block", "ability_mana"]
 ## Plain ints that stand for a name: "Class.field" -> names by value.
 static var _int_names: Dictionary = {
-	"CharmData.elements": CardData.Element, "CharmData.jump": CardData.Element, "CleanseEffect.only": BattleUnit.Status,
+	"CleanseEffect.only": BattleUnit.Status,
 }
 ## Dictionaries with a rarity as key.
 const RARITY_KEYS: Array[String] = ["relic_rarity_weights", "card_rarity_weights", "rating_rarity_weights", "relic_prices"]
@@ -89,7 +85,7 @@ func _init(p_lib: ContentLibrary) -> void:
 		_bases[String(entry["class"])] = String(entry["base"])
 	for section in SECTIONS:
 		var found := {}
-		for pool: Dictionary in [lib.cards, lib.player_skills, lib.charms, lib.combos, lib.bridges, lib.perks, lib.relics, lib.blessings,
+		for pool: Dictionary in [lib.cards, lib.player_skills, lib.combos, lib.bridges, lib.perks, lib.relics, lib.blessings,
 				lib.afflictions, lib.classes, lib.hero_classes, lib.units, lib.encounters, lib.boss_rules,
 				lib.boss_skills, lib.bans, lib.tricks]:
 			for res: Resource in pool.values():
@@ -133,10 +129,6 @@ func _entry(section: Dictionary, res: Resource) -> Dictionary:
 			entry["merge_skill"] = {"display_name": merge.display_name, "_text_at_level_2": merge.describe(res.unit, 2)}
 			entry["merge_skill"].merge(_fields(merge))
 			entry["merge_skill"].erase("id")
-		var bond := BondData.of(res.unit)
-		if bond != null:
-			entry["bond_skill"] = {"skill_name": bond.skill_name, "_text_at_level_1": bond.describe(res.unit.skill_power_at(1))}
-			entry["bond_skill"].merge(_fields(bond))
 	return entry
 
 
@@ -150,7 +142,7 @@ func _texts(res: Resource) -> Dictionary:
 				return {"_text": res.build_description()}
 		var levels: Array = range(1, lib.rules.max_level + 1)
 		return {"_text_per_level": levels.map(func(level: int) -> String: return res.build_description(level))}
-	if res is CharmData or res is PerkData or res is RelicData or res is SkillComboData:
+	if res is PerkData or res is RelicData or res is SkillComboData:
 		return {"_text": res.build_description()}
 	if res is PlayerClassData:
 		return {"_passive_text": res.passive_text()}
@@ -172,7 +164,7 @@ func _hero_unit(card: CardData) -> Dictionary:
 		fields.erase(field)
 	result.merge(fields)
 	var stats: Array[String] = []
-	for level in range(1, lib.rules.max_level + 1):
+	for level in range(1, HeroMoveData.LEVELS + 1):
 		stats.append("%d HP, %d attack" % [roundi(unit.hp_at(level, 1.0)), roundi(unit.attack_at(level, 1.0))])
 	result["_stats_per_level"] = stats
 	result["skills"] = hero_skills(unit)
@@ -563,7 +555,7 @@ func _plan_section(section: Dictionary, base: Dictionary, edited: Dictionary, cu
 		if section_name != "heroes":
 			_plan_fields(section_name, id, "", res, old, entry, current[id], steps)
 			continue
-		var targets := {"unit": res.unit, "merge_skill": FusionSkillData.of(res.unit), "bond_skill": BondData.of(res.unit)}
+		var targets := {"unit": res.unit, "merge_skill": FusionSkillData.of(res.unit)}
 		_plan_fields(section_name, id, "", res, old, entry, current[id], steps)
 		for part in HERO_PARTS:
 			if not entry.has(part):
@@ -625,8 +617,8 @@ func _plan_new(section: Dictionary, id: String, entry: Dictionary, steps: Array[
 	_plan_fields(section["name"], id, "", res, {}, entry, {}, fields, true)
 	step["path"] = folder.path_join(id + ".tres")
 	if section["name"] == "heroes":
-		if entry.has("merge_skill") or entry.has("bond_skill"):
-			errors.append("%s: a merge_skill and bond_skill of a new hero need code first, describe them in \"note\"" % where)
+		if entry.has("merge_skill"):
+			errors.append("%s: a merge_skill of a new hero needs code first, describe it in \"note\"" % where)
 		if not entry.get("unit") is Dictionary or not entry["unit"].has("hero_class") or not entry["unit"].has("skills"):
 			errors.append("%s: a new hero needs a unit with hero_class, hero_type and 16 skills" % where)
 			return
