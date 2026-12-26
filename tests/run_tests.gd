@@ -3685,10 +3685,10 @@ func _test_rarity_marks() -> void:
 		check(ui.RARITY_GRADE[rarity] == i + 1, "Epic ranks below Legendary")
 		for side: int in [11, 16, 22]:
 			var picture: Image = ui.rarity_texture(rarity, side).get_image()
-			check(picture.get_width() == side, "gem of %d px" % side)
-			var shape := "%d:" % side
-			for y in side:
-				for x in side:
+			check(picture.get_width() == 32, "gem of %d px comes from the 32 px picture" % side)
+			var shape := ""
+			for y in 32:
+				for x in 32:
 					shape += "#" if picture.get_pixel(x, y).a > 0.5 else "."
 			shapes[shape] = true
 		for id: String in ["fire_nova", "swift_strikes", "battle_hymn"]:
@@ -3711,7 +3711,7 @@ func _test_rarity_marks() -> void:
 		_check_gem(popup.find_child("Tile_gem", true, false), rarity, "relic tile")
 		check(popup.find_child("RarityName", true, false).text == CardData.rarity_name(rarity), "the relic detail names its grade")
 		popup.free()
-	check(shapes.size() == 15, "every grade has its own shape at every size")
+	check(shapes.size() == 5, "every grade has its own shape")
 	for id: String in ["hex", "emberroot"]:
 		var plain: Control = view_script.new().setup(card(id))
 		check(plain.find_child("RarityGem", true, false) == null and plain.find_child("RarityName", true, false) == null, "%s has no grade" % id)

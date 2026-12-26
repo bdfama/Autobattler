@@ -285,7 +285,7 @@ func _test_draw_order() -> void:
 	var hand: Array = fight.hand.map(func(c: CardInstance) -> StringName: return c.data.id)
 	t.check(hand == [&"fire_strike", &"water_strike", &"fire_strike", &"tidal_guard", &"strike"],
 			"tutorial: the first hand is planned %s" % [hand])
-	t.check(fight.pile.back().data.id == &"war_cry" and fight.pile.size() + hand.size() == _run.draw_pile().size(),
+	t.check(fight.pile.back().data.id == TutorialPlan.CARD_FOR_YOU and fight.pile.size() + hand.size() == _run.draw_pile().size(),
 			"tutorial: and the rest of the pile")
 
 
