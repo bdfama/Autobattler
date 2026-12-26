@@ -82,14 +82,16 @@ func _test_gone_run() -> void:
 	run_state.add_relic(gone)
 	run_state.add_relic(kept)
 	run_state.relic_stacks[gone.id] = 3
-	run_state.afflictions.append(gone)
-	run_state.blessings.append({"relic": gone, "fights": 2})
 	run_state.shop_kept = {"relics": [gone, kept] as Array[RelicData]}
 	run_state.pending_picks.append({"kind": &"relic", "options": [gone] as Array[RelicData], "why": &"start"})
 	_lose(gone)
+	# Saves from when runs had blessings and afflictions still hold those fields.
+	var old := FileAccess.get_file_as_string(RunSave.file_path).replace('"state":{',
+			'"state":{"afflictions":{"a":[{"r":"res://data/afflictions/frailty.tres"}]},"blessings":{"a":[]},')
+	FileAccess.open(RunSave.file_path, FileAccess.WRITE).store_string(old)
 	t.check(RunSave.resume() == "map", "a run with a gone relic loads")
-	t.check(run_state.relics == ([kept] as Array[RelicData]) and run_state.afflictions.is_empty()
-			and run_state.blessings.is_empty() and run_state.shop_kept["relics"] == ([kept] as Array[RelicData]), "it is dropped")
+	t.check(run_state.relics == ([kept] as Array[RelicData])
+			and run_state.shop_kept["relics"] == ([kept] as Array[RelicData]), "it is dropped")
 	var options: Array = run_state.next_pick().get("options", [])
 	t.check(not options.is_empty() and not options.has(null), "an emptied start pick is rolled again")
 	run_state.take_pick(0)

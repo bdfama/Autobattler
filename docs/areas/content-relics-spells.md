@@ -1,6 +1,6 @@
 # Content: Relics and spells
 
-- Relic: `RelicData` + `RelicEffect`s in `data/relics`, each with its own 32x32 icon `art/relics/<id>.png` (`TriggerRelicEffect`: effects on fight start, first attack, first seconds, a time, an enemy death, half HP or a played card, +1 level per world; `YouRelicEffect`: your attack, HP, slots, solo attack, lifesteal); afflictions in `data/afflictions`; blessings in `data/blessings`.
+- Relic: `RelicData` + `RelicEffect`s in `data/relics`, each with its own 32x32 icon `art/relics/<id>.png` (`TriggerRelicEffect`: effects on fight start, first attack, first seconds, a time, an enemy death, half HP or a played card, +1 level per world; `YouRelicEffect`: your attack, HP, slots, solo attack, lifesteal).
 - Relic `needs`: "element:3|cards:3" = a hero of that element or three cards of it.
 
 ## Relics

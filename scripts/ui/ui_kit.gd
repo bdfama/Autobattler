@@ -56,7 +56,7 @@ const SKILL_COLOR := Color("8f7ad8") ## Skill cards (equipped on heroes).
 const FUSION_BG := Color("3a2660")
 const FUSION_TRIM := Color("c9a6ff")
 const FUSION_INK := Color("e6d6ff")
-const CURSE_COLOR := Color("7a3b5e") ## Curses and afflictions.
+const CURSE_COLOR := Color("7a3b5e") ## Curse cards.
 const RELIC_COLOR := ORANGE
 ## VT323 made 1.2 times larger, so sizes read like in any other font. It has one weight.
 const TEXT_FONT: FontFile = preload("res://art/fonts/VT323-Text.ttf")
@@ -144,11 +144,11 @@ const RARITY_GRADE := {
 }
 
 
-## Heroes, curses and well blessings have no grade: they get no gem.
+## Heroes and curses have no grade: they get no gem.
 static func has_rarity(content: Resource) -> bool:
 	if content is CardData:
 		return content.kind not in [CardData.Kind.CURSE, CardData.Kind.HERO]
-	return content is RelicData and not CardDB.library.blessings.has(content.id)
+	return content is RelicData
 
 
 static func rarity_texture(rarity: CardData.Rarity, side: int = 22) -> Texture2D:
@@ -211,7 +211,6 @@ static func count_badge(text: String, font_size: int) -> Label:
 const ICON := "res://art/ui/%s_%s.png"
 const HP_COLOR := Color("ff8a8a")
 const COIN_COLOR := Color("f0c75a")
-const CURSE_TEXT := Color("e08ab4")
 const BETTER := Color("7fe08a")
 const WORSE := Color("ff8a8a")
 
@@ -329,7 +328,7 @@ static func relic_button(text: String, on_pressed: Callable, min_width: int = 26
 	return b
 
 
-## The relic's own picture, or its first letter if it has none (blessings).
+## The relic's own picture, or its first letter if it has none.
 static func relic_icon(relic: RelicData, side: int = 32) -> Control:
 	if relic.art == null:
 		var letter := label(relic.display_name.left(1), side / 2, RELIC_COLOR)
@@ -538,7 +537,7 @@ static func interest_rule() -> String:
 	return "Interest: 1 gold per %d saved, at most %d" % [RunState.rules.interest_step, RunState.rules.interest_max]
 
 
-## Top bar: HP, gold, world and floor, curses, then the relics. Only icons and numbers; the
+## Top bar: HP, gold, world and floor, then the relics. Only icons and numbers; the
 ## tooltips explain them. `keep_free` is the width a screen needs for its own buttons at the right,
 ## `recipes` = false when the screen has its own "Recipes" button.
 static func run_header(parent: Control, keep_free: float = 0.0, recipes: bool = true) -> HBoxContainer:
@@ -568,13 +567,6 @@ static func run_header(parent: Control, keep_free: float = 0.0, recipes: bool = 
 	place.mouse_filter = Control.MOUSE_FILTER_PASS
 	place.tooltip_text = "Fight %d of %d in this world" % [RunState.floor_number(), RunState.act_floors()]
 	bar.add_child(place)
-	if not RunState.afflictions.is_empty():
-		var curse_tips: PackedStringArray = []
-		for affliction in RunState.afflictions:
-			curse_tips.append("%s: %s" % [affliction.display_name, affliction.build_description()])
-		var curses := stat("curse", str(RunState.afflictions.size()), 20, CURSE_TEXT, "Curses\n" + "\n".join(curse_tips))
-		curses.name = "Curses"
-		bar.add_child(curses)
 	if recipes:
 		var book := RecipeBookButton.new()
 		book.host = parent

@@ -63,10 +63,7 @@ static func find(kind: StringName, id: StringName, library: ContentLibrary, elem
 
 
 static func relic_of(id: StringName, library: ContentLibrary) -> RelicData:
-	for pool: Dictionary in [library.relics, library.blessings, library.afflictions]:
-		if pool.has(id):
-			return pool[id]
-	return null
+	return library.relics.get(id)
 
 
 static func element_icon(element: int, side: int) -> TextureRect:

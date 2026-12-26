@@ -1,6 +1,6 @@
 class_name RelicList
 extends Control
-## Popup with every owned relic (and well blessing) as an icon, and the text of the one under
+## Popup with every owned relic as an icon, and the text of the one under
 ## the pointer; a click keeps it shown.
 
 const TILE := 60
@@ -75,29 +75,25 @@ func _detail_panel() -> Control:
 	return panel
 
 
-## Relics first, then blessings; each entry is {"relic", "fights"} (0 = lasts the whole run).
-func _entries() -> Array[Dictionary]:
-	var list: Array[Dictionary] = []
-	for relic in RunState.relics:
-		list.append({"relic": relic, "fights": 0})
-	for blessing in RunState.blessings:
-		list.append({"relic": blessing["relic"], "fights": blessing["fights"]})
-	for relic in RunState.relics_off:
-		list.append({"relic": relic, "fights": 0})
+## Working relics first, then the ones switched off.
+func _entries() -> Array[RelicData]:
+	var list: Array[RelicData] = []
+	list.append_array(RunState.relics)
+	list.append_array(RunState.relics_off)
 	return list
 
 
 func _refresh() -> void:
 	var entries := _entries()
-	if not entries.any(func(e: Dictionary) -> bool: return e["relic"] == _selected):
-		_selected = entries[0]["relic"] if not entries.is_empty() else null
+	if not entries.has(_selected):
+		_selected = entries[0] if not entries.is_empty() else null
 	_hovered = null
 	for child in _grid.get_children():
 		_grid.remove_child(child)
 		child.queue_free()
-	for entry in entries:
-		var tile := _tile(entry["relic"], entry["fights"])
-		if RunState.relics_off.has(entry["relic"]):
+	for relic in entries:
+		var tile := _tile(relic)
+		if RunState.relics_off.has(relic):
 			tile.modulate = RelicBar.OFF_DIM
 			tile.tooltip_text = RelicBar.OFF_WORDS
 		_grid.add_child(tile)
@@ -106,13 +102,13 @@ func _refresh() -> void:
 	_show_detail()
 
 
-func _tile(relic: RelicData, fights: int) -> Button:
+func _tile(relic: RelicData) -> Button:
 	var b := Button.new()
 	b.name = "Tile_" + String(relic.id)
 	b.custom_minimum_size = Vector2(TILE, TILE)
 	b.focus_mode = Control.FOCUS_NONE
 	var selected := relic == _selected
-	var border := Color.WHITE if selected else (UiKit.rarity_color(relic.rarity) if fights <= 0 else UiKit.TRIM)
+	var border := Color.WHITE if selected else UiKit.rarity_color(relic.rarity)
 	var fill := UiKit.DEEP_TEAL if selected else UiKit.INSET
 	for state: String in ["normal", "pressed"]:
 		b.add_theme_stylebox_override(state, UiKit.panel_style(fill, border, 2))
@@ -122,11 +118,10 @@ func _tile(relic: RelicData, fights: int) -> Button:
 	icon.size = Vector2(48, 48)
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(icon)
-	if fights <= 0:
-		var gem := UiKit.rarity_gem(relic.rarity, 16)
-		gem.position = Vector2(1, 1)
-		b.add_child(gem)
-	var badge := UiKit.stack_badge(relic, 15) if fights <= 0 else UiKit.count_badge(str(fights), 15)
+	var gem := UiKit.rarity_gem(relic.rarity, 16)
+	gem.position = Vector2(1, 1)
+	b.add_child(gem)
+	var badge := UiKit.stack_badge(relic, 15)
 	if badge != null:
 		badge.offset_left -= 6
 		badge.offset_right -= 6
@@ -158,9 +153,6 @@ func _show_detail() -> void:
 		_grade.add_child(UiKit.rarity_tag(relic.rarity, 16, 15))
 	var max_stacks := UiKit.max_stacks(relic)
 	_info.text = "%d/%d" % [RunState.relic_stacks.get(relic.id, 0), max_stacks] if max_stacks > 0 else ""
-	for blessing in RunState.blessings:
-		if blessing["relic"] == relic:
-			_info.text = "%d fights left" % blessing["fights"]
 	if RunState.relics_off.has(relic):
 		_info.text = RelicBar.OFF_WORDS
 	RulesText.set_text(_text, relic.build_description())

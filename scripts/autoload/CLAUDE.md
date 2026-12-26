@@ -1,6 +1,6 @@
 # Run flow (RunState and friends)
 
-`RunState` holds the run: deck (`CardInstance`s), board, HP, gold, relics, blessings, afflictions, map, `visited`.
+`RunState` holds the run: deck (`CardInstance`s), board, HP, gold, relics, map, `visited`.
 `SaveManager` stores gems, unlocks, saved decks per class, stats and `player_name` in `user://save.json`.
 
 ## Details: read only the file for your job

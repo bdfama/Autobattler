@@ -379,11 +379,10 @@ func _card_entry(group: Array) -> Control:
 	return box
 
 
-## Relics, then blessings and curses.
+## Relics, then the ones switched off.
 func _build_relics() -> void:
 	var column := _scroll_column()
-	if RunState.relics.is_empty() and RunState.relics_off.is_empty() and RunState.blessings.is_empty() \
-			and RunState.afflictions.is_empty():
+	if RunState.relics.is_empty() and RunState.relics_off.is_empty():
 		var empty := UiKit.label("No relics yet", 20, UiKit.MUTED)
 		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		column.add_child(empty)
@@ -408,45 +407,15 @@ func _build_relics() -> void:
 			var tile := _relic_tile(grid, relic, info)
 			tile.modulate = RelicBar.OFF_DIM
 			tile.tooltip_text += "\n" + RelicBar.OFF_WORDS
-	var row := HBoxContainer.new() # Blessings and curses side by side, in their own colors.
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 72)
-	column.add_child(row)
-	if not RunState.blessings.is_empty():
-		var part := VBoxContainer.new()
-		row.add_child(part)
-		var grid := _section(part, "Blessings", 3, Vector2(30, 18))
-		for blessing in RunState.blessings:
-			var info := OfferPopup.relic_info(blessing["relic"])
-			info.merge({"price": -1, "rarity": -1, "kind": "Blessing",
-				"strip": [["", "%d fights left" % blessing["fights"], "Then it ends"]]}, true)
-			var tile := _relic_tile(grid, blessing["relic"], info)
-			_tint(tile, Color("7dffc8"))
-			_badge(tile, str(blessing["fights"]), Vector2(98, 100), Color("2f7a5c"))
-			tile.tooltip_text += "\n%d fights left" % blessing["fights"]
-	if not RunState.afflictions.is_empty():
-		var part := VBoxContainer.new()
-		row.add_child(part)
-		var grid := _section(part, "Curses", 3, Vector2(30, 18))
-		(part.get_child(0) as Label).add_theme_color_override("font_color", UiKit.CURSE_TEXT)
-		for affliction in RunState.afflictions:
-			var info := OfferPopup.relic_info(affliction)
-			info.merge({"price": -1, "rarity": -1, "kind": "Curse",
-				"strip": [["curse", "Curse", "Cleanse it in the shop"]]}, true)
-			_tint(_relic_tile(grid, affliction, info), CURSE_TINT)
 
 
 func _relic_tile(grid: GridContainer, relic: RelicData, info: Dictionary) -> OfferTile:
 	var tile := OfferTile.new().setup(relic.art, false, info["rarity"])
 	tile.name = "Tile_%s" % relic.id
-	if relic.art == null and info["kind"] != "Curse":
+	if relic.art == null:
 		var letter := UiKit.relic_icon(relic, 72)
 		letter.size = Vector2(72, 72)
 		tile.stand_in(letter)
-	elif relic.art == null:
-		var mark := UiKit.icon("curse", 44)
-		mark.size = Vector2(44, 44)
-		tile.stand_in(mark)
 	if info["rarity"] >= 0:
 		var gem := UiKit.rarity_gem(info["rarity"], 16)
 		gem.position = Vector2(2, 2)

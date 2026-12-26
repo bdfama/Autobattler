@@ -97,7 +97,6 @@ func _build() -> void:
 	for section: Array in SECTIONS:
 		_build_section(section[0], section[1], section[2], section[3])
 	_build_boss()
-	_build_curse()
 	_build_news()
 	_build_off()
 	_build_counter()
@@ -440,7 +439,7 @@ func _heal() -> void:
 	_build()
 
 
-## The result message on the counter, and below it Reroll, Lock, the curses and Leave.
+## The result message on the counter, and below it Reroll, Lock and Leave.
 func _build_counter() -> void:
 	var message := UiKit.label(_message, 17, PlaceChoice.SHORT_COLOR if _refused else UiKit.BETTER)
 	_refused = false
@@ -468,49 +467,6 @@ func _build_counter() -> void:
 	_root.add_child(leave)
 	leave.size = Vector2(maxf(110.0, leave.get_combined_minimum_size().x + 16.0), 50)
 	leave.position = Vector2(COUNTER_RIGHT - leave.size.x, 654)
-	if RunState.afflictions.is_empty():
-		return
-	var curses := HBoxContainer.new()
-	curses.name = "Curses"
-	curses.position = Vector2(lock.position.x + lock.size.x + COUNTER_GAP, 657)
-	curses.size = Vector2(leave.position.x - COUNTER_GAP - curses.position.x, 44)
-	curses.alignment = BoxContainer.ALIGNMENT_CENTER
-	curses.add_theme_constant_override("separation", 8)
-	curses.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.add_child(curses)
-	for i in RunState.afflictions.size():
-		curses.add_child(_cleanse_button(i))
-
-
-func _cleanse_button(index: int) -> Button:
-	var affliction := RunState.afflictions[index]
-	var price := RunState.rules.cleanse_price
-	var short := RunState.gold < price
-	var button := UiKit.button("", _cleanse.bind(affliction), 0)
-	button.name = "Cleanse_%d" % index
-	button.disabled = short
-	button.tooltip_text = "Cleanse %s\n%s" % [affliction.display_name, affliction.build_description()]
-	var row := HBoxContainer.new()
-	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 6)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	button.add_child(row)
-	row.add_child(UiKit.icon("curse", 16))
-	# Three side by side only have room for the name; the tooltip says what it does.
-	var text := affliction.display_name if RunState.afflictions.size() > 2 else "Cleanse %s" % affliction.display_name
-	var word := UiKit.label(text, 15, UiKit.DISABLED_TEXT if short else UiKit.INK)
-	word.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(word)
-	row.add_child(UiKit.icon("coin", 16))
-	var cost := UiKit.label(str(price), 15, PlaceChoice.SHORT_COLOR if short else UiKit.COIN_COLOR)
-	cost.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(cost)
-	# Buttons don't grow with their children.
-	var fit := func() -> void: button.custom_minimum_size.x = row.get_combined_minimum_size().x + (18 if RunState.afflictions.size() > 2 else 24)
-	row.minimum_size_changed.connect(fit)
-	fit.call()
-	return button
 
 
 func _leave_text() -> String:
@@ -868,16 +824,6 @@ func _remove() -> void:
 	add_child(picker)
 
 
-func _cleanse(affliction: RelicData) -> void:
-	if _refuse(RunState.rules.cleanse_price):
-		return
-	if RunState.spend_gold(RunState.rules.cleanse_price):
-		RunState.cleanse_affliction(affliction)
-		Sfx.play("coin")
-		_message = "%s cleansed." % affliction.display_name
-		_build()
-
-
 # ---------------------------------------------------------------- the boss ahead
 
 ## Who waits at the end of this world and what it forbids, with what you can do about it.
@@ -1007,9 +953,6 @@ func _buy_breaker() -> void:
 	_build()
 
 
-# ---------------------------------------------------------------- the Epic's curse
-
-## Under the header, on a dark plate so it reads on the painted stall.
 ## One line under the header: what was unlocked, in Eternal also by buying here.
 func _build_news() -> void:
 	if not RunState.is_eternal():
@@ -1029,16 +972,3 @@ func _build_news() -> void:
 	line.mouse_filter = Control.MOUSE_FILTER_PASS
 	line.tooltip_text = ", ".join(_news.map(func(c: CardData) -> String: return c.display_name))
 	_root.add_child(line)
-
-
-func _build_curse() -> void:
-	if RunState.last_curse_text == "" or RunState.current_node < 0 or not RunState.map[RunState.current_node].is_battle():
-		return
-	var back := OfferTile.plate(Color(OfferTile.PLATE_FILL, 0.85), WOOD_TRIM, 14)
-	back.name = "CursePlate"
-	var curse := UiKit.stat("curse", RunState.last_curse_text.trim_prefix("The Epic cursed you: ").trim_prefix("The Epic cursed your deck: "),
-			18, UiKit.CURSE_TEXT, "The Epic cursed you. Cleanse it here.")
-	curse.name = "Curse"
-	back.add_child(curse)
-	back.position = Vector2(16, 62)
-	_root.add_child(back)

@@ -395,7 +395,7 @@ static func _decode(value: Variant) -> Variant:
 			var entry: Variant = _decode(pair[1])
 			if not is_same(key, _gone) and not is_same(entry, _gone):
 				out[key] = entry
-			elif key is String and key in ["card", "relic"]: # A waiting level up or blessing of it goes whole.
+			elif key is String and key in ["card", "relic"]: # A waiting level up or offer of it goes whole.
 				return _gone
 		return out
 	if tagged.get("o") is float and tagged["o"] >= 0 and tagged["o"] < _objects.size():

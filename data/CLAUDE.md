@@ -4,7 +4,7 @@ All content is Resources (`.tres`); numbers live in `data/rules.tres` (`GameRule
 
 ## Where things are
 - Cards `data/cards/<kind>`, units `data/units/{heroes,enemies,totems}`, hero numbers `data/hero_classes`, `data/hero_moves`, `data/perks`, `data/combos`.
-- `data/encounters`, `data/tricks`, `data/bans`, `data/boss_rules`; `data/relics` (and `relics/set`), `data/afflictions`, `data/blessings`.
+- `data/encounters`, `data/tricks`, `data/bans`, `data/boss_rules`; `data/relics` (and `relics/set`).
 - `data/classes`, `data/player_skills`, `data/fusion_skills`, `data/bridges`.
 
 ## Adding content
