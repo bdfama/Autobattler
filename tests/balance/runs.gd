@@ -121,27 +121,22 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	bites = []
 	var planned := 0 # the last turn whose cards were played
 	var boss_share := 0.0 # the biggest part of the boss's bar that one card took
+	var seen: Array = []
+	var in_turn := 0 # Cards this turn: an endless loop stops at 60.
 	while not sim.finished:
-		for e in ev:
-			if e["type"] in ["energy_request", "energy_regen"]: deck.add_energy(e["amount"])
-			if e["type"] == "return_card": deck.return_card(e)
-			if e["type"] == "draw_request":
-				for c in deck.draw(e["count"]):
-					if c.data.kind == CardData.Kind.CURSE and not sim.finished: sim.trigger_curse(c)
-			if e["type"] == "add_curse":
-				var curse: CardData = db.get_card(StringName(e["card_id"]))
-				# A trick's curse is in the draw pile for this fight only, not in the run's deck.
-				deck.shuffle_in(CardInstance.new(curse) if e.get("fight_only", false) else run.add_curse_card(curse))
+		handle(sim, deck, ev)
 		if sim.planning:
 			if sim.turn > planned:
 				planned = sim.turn
+				in_turn = 0
 				if planned > 1: deck.new_hand()
 				for c in deck.last_drawn:
 					if c.data.kind == CardData.Kind.CURSE and not sim.finished: sim.trigger_curse(c)
 				freeze(sim, deck)
 			# The player's commands of this turn: cards while they are worth it, skills in between.
 			if order >= 1.0 and not sim.finished: BattleBot.play_skills(sim, deck)
-			while not sim.finished:
+			after_play(sim, deck, seen)
+			while not sim.finished and in_turn < 60:
 				var next: CardInstance = guard_card(sim, deck, deck.energy)
 				var forced := false # BUILD=burn chose it, whatever it does to the combo.
 				if next == null and plan != null:
@@ -161,7 +156,7 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 				if next == null or deck.cost_of(next) > deck.energy or not deck.pay(next): break
 				var before := {}
 				for u in sim.living(1): before[u] = u.hp
-				sim.play_spell(next); played += 1
+				sim.play_spell(next); played += 1; in_turn += 1
 				var bite := 0.0 # the biggest part of an enemy's bar that this card took
 				for u in before: bite = maxf(bite, float(before[u] - maxi(u.hp, 0)) / u.max_hp)
 				var boss: BattleUnit = null # The enemy with the longest bar.
@@ -171,6 +166,7 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 				if bite > 0.0: bites.append(snappedf(bite, 0.001))
 				deck.put_away(next)
 				if order >= 1.0 and not sim.finished: BattleBot.play_skills(sim, deck)
+				after_play(sim, deck, seen)
 			if not sim.finished: slot_leftovers(sim, deck, curses)
 			if order >= 1.0 and not sim.finished: BattleBot.play_skills(sim, deck)
 			elif order > 0.0 and not sim.finished:
@@ -185,13 +181,15 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 			deck.end_turn()
 			sim.end_turn()
 		ev = sim.step()
+		seen.append_array(ev)
 		ticks += 1.0; average += sim.mult.value(); peak = maxf(peak, sim.mult.value())
-		note_hits(sim, enc, ev)
-		for e in ev:
+		note_hits(sim, enc, seen)
+		for e in seen:
 			if e["type"] == "damage" and str(e["target"]).begins_with("enemy"): biggest = maxi(biggest, e["amount"])
 			if e["type"] == "mult":
 				if e["id"] == TeamMult.BREAK: broken += 1
 				elif e["id"] == &"cards": combos += 1
+		seen.clear()
 	if OS.get_environment("METER") == "1":
 		print("M ", JSON.stringify({"seed": run_seed, "act": run.act, "kind": enc.kind, "floor": run.floor_number(), "turns": sim.turn, "log": sim.ultimates.log,
 			"before": meter, "after": sim.ultimate_charge, "used": sim.command_log.filter(func(c): return sim.player_skills[0].data.id == StringName(c.get("card", ""))).size()}))
@@ -249,6 +247,23 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	if OS.get_environment("GOLD") == "1": # seed act kind won, gold of the fight, interest, gold earned by kills, attacks and cards, fast win, chest
 		print("G %d %d %d %d %d %d %d %d %d" % [run_seed, last_act, enc.kind, int(sim.winner == "player"), run.last_gold_reward, run.last_interest, earned, run.last_fast_gold, run.boss_chest.get("gold", 0)])
 	return next
+## What a card or skill asks of the hand (energy, cards, curses), at once like the game does.
+func handle(sim, deck: FightDeck, ev: Array) -> void:
+	for e in ev:
+		if e["type"] in ["energy_request", "energy_regen"]: deck.add_energy(e["amount"])
+		if e["type"] == "return_card": deck.return_card(e)
+		if e["type"] == "draw_request":
+			for c in deck.draw(e["count"]):
+				if c.data.kind == CardData.Kind.CURSE and not sim.finished: sim.trigger_curse(c)
+		if e["type"] == "add_curse":
+			var curse: CardData = db.get_card(StringName(e["card_id"]))
+			# A trick's curse is in the draw pile for this fight only, not in the run's deck.
+			deck.shuffle_in(CardInstance.new(curse) if e.get("fight_only", false) else run.add_curse_card(curse))
+## The events of what was just played; `seen` keeps them for the counts of the turn.
+func after_play(sim, deck: FightDeck, seen: Array) -> void:
+	var ev: Array = sim.take_events()
+	seen.append_array(ev)
+	handle(sim, deck, ev)
 ## GUARD=1: a player who looks at who goes for You: Shield or Block that lowers it goes first once 10% of your HP is at stake.
 func guard_card(sim, deck: FightDeck, energy: int) -> CardInstance:
 	if OS.get_environment("GUARD") != "1": return null
