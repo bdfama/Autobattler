@@ -64,6 +64,8 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 					screen._on_new_hand()
 			"round_start":
 				screen._rounds.on_round_start(event)
+			"called":
+				screen._rounds.on_called(event)
 			"turn_end":
 				screen._refresh_hand.call_deferred()
 			"mult": # After the return above, so it rises when the spell lands.

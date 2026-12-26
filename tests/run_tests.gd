@@ -184,6 +184,8 @@ func _initialize() -> void:
 	if _mine(): load("res://tests/blow_limit_tests.gd").new(self).run() # blow_limit
 	if _mine(): await preload("res://tests/enemy_plan_tests.gd").new(self).run() # enemy_plans
 	if _mine(): load("res://tests/cleric_enemy_tests.gd").new(self).run() # cleric: enemy heals and cleanses
+	if _mine(): load("res://tests/call_tests.gd").new(self).run() # call_tests: enemies that call more enemies
+	if _mine(): await load("res://tests/call_ui_tests.gd").new(self).run() # call_ui: their tokens in the battle
 	if _mine(): await preload("res://tests/danger_ui_tests.gd").new(self).run() # danger_ui
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/ban_trick_battle_tests.gd").new(self).run()) # ban battle, trick, hunters
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/mark_tests.gd").new(self).run()) # mark: enemies that go for You

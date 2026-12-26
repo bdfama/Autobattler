@@ -227,15 +227,5 @@ func _add_bomb(event: Dictionary) -> void:
 	var unit := screen._unit_by_id(event["target"])
 	if unit == null or screen._tokens.has(unit.id):
 		return
-	var token := UnitToken.new()
-	token.setup(unit.display_name, unit.element, unit.data.art, 1, true)
-	token.unit_id = unit.id
-	token.mouse_filter = Control.MOUSE_FILTER_PASS
+	var token := screen._rounds.add_newcomer(unit, event["cell"], event["hp"], ThreatPanel.TRICK_INK)
 	token.tooltip_text = "%s\n%s" % [unit.display_name, screen.sim.trick_rules.status()["text"]]
-	token.clicked.connect(screen._look.show_enemy.bind(unit.id))
-	screen._board.add_token(token, event["cell"])
-	screen._tokens[unit.id] = token
-	token.set_hp(event["hp"], unit.max_hp)
-	token.fade_in()
-	screen._fx.rise(screen._stage._token_center(unit.id), ThreatPanel.TRICK_INK)
-	screen._play._sound("recipe_put")

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/unit_data.gd" id="unit_script"]
+[ext_resource type="Texture2D" path="res://art/units/boneling/south.png" id="art_tex"]
+
+[resource]
+script = ExtResource("unit_script")
+id = &"boneling"
+display_name = "Boneling"
+element = 4
+art = ExtResource("art_tex")
+unit_class = 0
+preferred_zone = 0
+max_hp = 30
+attack = 6
+attack_interval = 1.1
+attack_range = 1

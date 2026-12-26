@@ -2,7 +2,7 @@
 
 Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it here.
 
-316 effects: 45 final, 271 dummy (about 1940 PixelLab generations).
+317 effects: 45 final, 272 dummy (about 1946 PixelLab generations).
 
 | Group | Final | Dummy | Shows nothing | Ugly | Cost |
 |---|---|---|---|---|---|
@@ -13,7 +13,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | Element surges | 0 | 6 | 0 | 6 | 36 |
 | Skills of merged heroes | 0 | 19 | 0 | 10 | 190 |
 | CARDs, SKILLs and ULTIMATEs of heroes | 0 | 85 | 0 | 85 | 586 |
-| Enemy skills | 0 | 37 | 20 | 17 | 223 |
+| Enemy skills | 0 | 38 | 20 | 18 | 229 |
 | Totems | 0 | 11 | 11 | 0 | 33 |
 | Projectiles | 23 | 0 | 0 | 0 | 0 |
 | Final bosses | 9 | 17 | 0 | 0 | 85 |
@@ -53,7 +53,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `spell/dark` | Dark (11 cards) | plain | borrowed | 8 | shadow orb that implodes and bursts; now the vortex of Abyssal Drown |
 | `spell/neutral_strike` | Neutral Strike (1 cards) | plain | code | 6 | white sword slash without an element |
 
-## Priority 2: often (160, about 1204 generations)
+## Priority 2: often (161, about 1210 generations)
 
 | Effect | Name | Now | Made with | Cost | To draw |
 |---|---|---|---|---|---|
@@ -102,6 +102,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `ability/ember_mage` | Flame Wave (Ember Mage) | ugly | code | 6 | ring of fire rolling outward across the whole enemy line, embers and burn marks |
 | `ability/frost_mage` | Frost Lance (Frost Mage) | ugly | code | 6 | two ice lances flying into random enemies, frost trail that slows them |
 | `ability/goblin_shaman` | Mending Brew (Goblin Shaman) | ugly | code | 6 | green healing brew bubbling in a clay pot, soft leaf glow on a wounded ally |
+| `ability/grave_caller` | Rise (Grave Caller) | ugly | code | 6 | dark ground cracks open next to the caster and a small boneling claws out of it |
 | `ability/grave_cleric` | Bone Ward (Grave Cleric) | ugly | code | 6 | pale bone-white ward circle around allies, shield of dark runes |
 | `ability/storm_warden` | Thunder Bulwark (Storm Warden) | ugly | code | 6 | lightning bulwark shield raised over all allies, thunder bolt hitting the enemy |
 | `ability/sun_cleric` | Morning Prayer (Sun Cleric) | ugly | code | 6 | golden light beam from above onto a wounded ally, petals of light |
