@@ -9,12 +9,17 @@ signal dropped(cell: Vector2i, data: Dictionary)
 ## A cell without a unit on it was clicked.
 signal empty_clicked
 
+## Zoom of the board and everything standing on it: 1.0 = cells of 120x60 and art at 2x. At 0.75
+## the art is 1.5x, exactly 3 screen pixels on a 2560 wide screen. Bars and texts keep their size.
+const CAMERA := 0.75
 ## Screen size of a cell diamond.
-const CELL_SIZE := Vector2(120, 60)
-## Screen position of the floor's top corner.
-const ORIGIN := Vector2(730, 124)
+const CELL_SIZE := Vector2(120, 60) * CAMERA
+## Height of the middle of the floor: below the header, with room for bars over the back row.
+const FLOOR_MIDDLE := 391.25
+## Screen position of the floor's top corner: the 7x10 floor stays in the middle of the screen.
+const ORIGIN := Vector2(640.0 + 90.0 * CAMERA, FLOOR_MIDDLE - 255.0 * CAMERA)
 const SCREEN := Vector2(1280, 720)
-const ART_SCALE := 2.0
+const ART_SCALE := 2.0 * CAMERA
 ## How far the bars of a unit may move up to stay clear of its neighbours'.
 const MAX_HUD_LIFT := 52.0
 ## The lines on some floors (`glow`) slowly dim and brighten: seconds per wave, lowest and highest alpha.
@@ -76,6 +81,11 @@ var _glow_time: float = 0.0
 static func island_of(p_layout: BoardLayout) -> Dictionary:
 	var island: Dictionary = ISLANDS.get(p_layout.island, ISLANDS[&"verdant"])
 	return island if ResourceLoader.exists(island["texture"]) else ISLANDS[&"verdant"]
+
+
+## Where a screen point picked at CAMERA 1.0 (floor top at 730,124) lies on the island now.
+static func zoomed(point: Vector2) -> Vector2:
+	return ORIGIN + (point - Vector2(730, 124)) * CAMERA
 
 
 ## Top corner of a cell. Grid corners (x = 0..7, y = 0..10) are valid too.

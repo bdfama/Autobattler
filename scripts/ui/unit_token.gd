@@ -7,12 +7,13 @@ extends Control
 ## Clicked without dragging.
 signal clicked
 
-const STANDEE_SIZE := Vector2(64, 80)
+## Body sizes follow the camera (BoardView.CAMERA); bars, chips and texts do not.
+const STANDEE_SIZE := Vector2(64, 80) * BoardView.CAMERA
 ## Sprites up to this size are shown at exactly 2x.
 const SPRITE_MAX := 64.0
 ## Art up to this size still gets exactly 2 screen pixels per art pixel (the merged Bloom Engine, 66).
 const SHARP_MAX := 66.0
-const MIN_BODY := 48.0
+const MIN_BODY := 48.0 * BoardView.CAMERA
 ## Art at least this big (the final bosses, 192) is drawn at 2x at BIG_BOARD_SCALE.
 const BIG_ART := 160.0
 const BIG_BOARD_SCALE := 1.5
@@ -20,7 +21,7 @@ const BIG_BAR_WIDTH := 96.0
 ## Height of the run header: the bars of a towering unit stay below it.
 const TOP_BAR := 52.0
 ## How far down from the middle of its cell a towering unit may stand to stay below that bar.
-const MAX_STAND_DROP := 52.0
+const MAX_STAND_DROP := 52.0 * BoardView.CAMERA
 ## A hit of this share of max HP or more makes the unit flinch (hurt.png).
 const HEAVY_HIT := 0.08
 const BAR_WIDTH := 48.0
@@ -40,8 +41,8 @@ void fragment() { COLOR.rgb = mix(vec3(1.0, 0.91, 0.36), vec3(1.0, 0.45, 0.08), 
 
 static var _mega_shader: Shader
 ## Body movement of units without an animation sheet, in pixels.
-const LUNGE := 14.0
-const HOP := 10.0
+const LUNGE := 14.0 * BoardView.CAMERA
+const HOP := 10.0 * BoardView.CAMERA
 ## Status chips: a small icon with the stacks in the status color, at most three rows of three.
 const CHIP_ICON := 16
 const CHIP_HEIGHT := 18.0
@@ -325,8 +326,8 @@ func foot() -> Vector2:
 static func _sprite_scale(texture: Texture2D) -> float:
 	var longest := maxf(texture.get_width(), texture.get_height())
 	if _is_big(texture): # Times board_scale 1.5 this is exactly 2 screen pixels per art pixel.
-		return 2.0 / BIG_BOARD_SCALE
-	return 2.0 if longest <= SHARP_MAX else SPRITE_MAX * 2.0 / longest
+		return BoardView.ART_SCALE / BIG_BOARD_SCALE
+	return BoardView.ART_SCALE if longest <= SHARP_MAX else SPRITE_MAX * BoardView.ART_SCALE / longest
 
 
 static func _is_big(texture: Texture2D) -> bool:
@@ -418,22 +419,39 @@ func stand_drop(feet_y: float) -> float:
 
 ## The bars sit above the head, lifted clear of neighbours, never under the top bar.
 func _place_hud() -> void:
+	if _intent != null and _intent.visible:
+		_place_intent()
+	var reach := _reach() + _bars_up()
+	_hud_drop = maxf(TOP_BAR + reach - position.y + hud_lift + _raised, 0.0) if board != null else 0.0
+	_hud.position = Vector2(size.x / 2.0, _hud_drop - hud_lift - _raised - _bars_up())
+	_stem.position.y = -3.0 + _bars_up()
+
+
+## How far the bar block (intent, chips, marks, bars) reaches above its anchor.
+func _reach() -> float:
 	var reach := 16.0 # Height of the bars above the token; status chips reach higher.
 	if _chip_count() > 0:
 		reach = -_chips_top()
 	elif _shields != null and _shields.count > 0:
 		reach = -_shields_at
 	if _intent != null and _intent.visible:
-		_place_intent()
 		reach = -_intent.position.y
-	reach += _bars_up()
-	_hud_drop = maxf(TOP_BAR + reach - position.y + hud_lift + _raised, 0.0) if _big else 0.0
-	_hud.position = Vector2(size.x / 2.0, _hud_drop - hud_lift - _raised - _bars_up())
-	_stem.position.y = -3.0 + _bars_up()
+	if is_marked_queued():
+		reach = maxf(reach, 43.0)
+	var matchup := _hud.get_node_or_null("Matchup") as Control
+	if matchup != null and matchup.visible:
+		reach = maxf(reach, 48.0)
+	return reach
+
+
+## Board height of the highest point of the bar block; never above TOP_BAR on the board.
+func bars_top() -> float:
+	_place_hud()
+	return position.y + _hud.position.y - _reach()
 
 
 func _process(_delta: float) -> void:
-	if _big and _hud != null:
+	if _hud != null:
 		_place_hud()
 
 
@@ -454,7 +472,7 @@ func take_hit(amount: int, max_hp: int, speed: float = 1.0) -> void:
 
 
 func _draw() -> void:
-	var spread := body_scale * (1.5 if _big else 1.0)
+	var spread := body_scale * (1.5 if _big else 1.0) * BoardView.CAMERA
 	draw_set_transform(foot(), 0.0, Vector2(1.0, 0.42) * spread)
 	draw_circle(Vector2.ZERO, 34.0, Color(0, 0, 0, 0.18))
 	draw_circle(Vector2.ZERO, 27.0, Color(0, 0, 0, 0.28))

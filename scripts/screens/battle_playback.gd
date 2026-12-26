@@ -342,7 +342,7 @@ func _fire_shot(event: Dictionary) -> Dictionary:
 	elif screen._tokens.has(unit.id) and unit.data != null and _shoots(unit, target):
 		picture = ShotFx.picture_of(unit.data, unit.element)
 		size = unit.data.board_scale
-		from.y += ShotFx.CHEST * size
+		from.y += ShotFx.CHEST * size * BoardView.CAMERA
 	if picture == "":
 		return {}
 	if unit.id == "player" or screen._tokens[unit.id].has_attack_sheet():
@@ -439,6 +439,11 @@ func _boss_basic(unit_id: String, target: String) -> void:
 		screen._boss_fx.basic(unit, target)
 
 
+## Your HP fell from above a quarter of `max_hp` to a quarter or less, and you still stand.
+static func low_health_crossed(before: int, after: int, max_hp: int) -> bool:
+	return after > 0 and before * 4 > max_hp and after * 4 <= max_hp
+
+
 ## A fight sound. At higher speeds the same one comes less often and a bit softer.
 func _sound(id: String, volume_db: float = 0.0, gap_msec: int = 0) -> void:
 	var now := Time.get_ticks_msec()
@@ -526,6 +531,9 @@ func _on_hp_change(unit_id: String, hp: int, delta: int, color: Color, font_size
 		if screen._you_hp >= 0:
 			screen._you_hp = hp
 		screen._refresh_from_commander()
+		var you := screen.sim.commander
+		if you.is_alive() and low_health_crossed(hp - delta, hp, you.max_hp): # Dying has its own sound.
+			_sound("low_health", -4.0)
 		if delta != 0:
 			var shown := signi(delta) * PlayerHp.to_hp(absi(delta))
 			screen._you_figure.pop("%s%s%s" % ["+" if delta > 0 else "", UiKit.number(shown), suffix], color, font_size)

@@ -4,6 +4,8 @@ extends RefCounted
 ## Part of BattleScreen, which keeps the state.
 
 var screen: BattleScreen
+## Length of the "you_die" sound: the Victory screen's own sound waits for it (unless you click on).
+const DEATH_SOUND := 1.3
 
 
 func _init(owner_screen: BattleScreen) -> void:
@@ -48,6 +50,7 @@ func _end_battle(event: Dictionary) -> void:
 	screen._intent_lines.show_arrows([])
 	if event["player_hp"] <= 0:
 		screen._you_figure.die(screen.pace())
+		screen._play._sound("you_die", -4.0)
 	var team := screen.sim.team_stats()
 	screen._stats.show_rows(team)
 	screen._stats.visible = false
@@ -130,7 +133,8 @@ func _advance_outro(delta: float) -> void:
 	var playing := screen._fx_hold or screen._number_left > 0.0 or screen._fx.get_child_count() > 0 or is_instance_valid(screen._recipe_fx) \
 		or screen._fusion.playing() or screen._boss_fx.playing() or screen._ultimate.playing()
 	screen._outro_quiet = 0.0 if playing else screen._outro_quiet + delta
-	if (screen._outro_quiet >= screen.OUTRO_HOLD and screen._outro_time >= screen.OUTRO_MIN) or screen._outro_time >= screen.OUTRO_MAX:
+	var least := maxf(screen.OUTRO_MIN, DEATH_SOUND) if screen._you_figure.dead else screen.OUTRO_MIN
+	if (screen._outro_quiet >= screen.OUTRO_HOLD and screen._outro_time >= least) or screen._outro_time >= screen.OUTRO_MAX:
 		skip_outro()
 
 

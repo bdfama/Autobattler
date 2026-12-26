@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/encounter_slot.gd" id="slot_script"]
+[ext_resource type="Script" path="res://scripts/data/encounter_data.gd" id="enc_script"]
+[ext_resource type="Resource" path="res://data/units/enemies/ember_mage.tres" id="unit_ember_mage"]
+[ext_resource type="Resource" path="res://data/units/enemies/frost_mage.tres" id="unit_frost_mage"]
+[ext_resource type="Resource" path="res://data/units/enemies/void_mage.tres" id="unit_void_mage"]
+[ext_resource type="Resource" path="res://data/units/enemies/sun_cleric.tres" id="unit_sun_cleric"]
+
+[sub_resource type="Resource" id="mage_council_slot_1_ember_mage"]
+script = ExtResource("slot_script")
+unit = ExtResource("unit_ember_mage")
+level = 3
+cell = Vector2i(1, 0)
+
+[sub_resource type="Resource" id="mage_council_slot_2_frost_mage"]
+script = ExtResource("slot_script")
+unit = ExtResource("unit_frost_mage")
+level = 3
+cell = Vector2i(3, 0)
+
+[sub_resource type="Resource" id="mage_council_slot_3_void_mage"]
+script = ExtResource("slot_script")
+unit = ExtResource("unit_void_mage")
+level = 3
+cell = Vector2i(5, 0)
+
+[sub_resource type="Resource" id="mage_council_slot_4_sun_cleric"]
+script = ExtResource("slot_script")
+unit = ExtResource("unit_sun_cleric")
+level = 2
+cell = Vector2i(3, 1)
+
+[resource]
+script = ExtResource("enc_script")
+id = &"mage_council"
+display_name = "Mage Council"
+min_act = 3
+fight = 2
+enemies = Array[ExtResource("slot_script")]([SubResource("mage_council_slot_1_ember_mage"), SubResource("mage_council_slot_2_frost_mage"), SubResource("mage_council_slot_3_void_mage"), SubResource("mage_council_slot_4_sun_cleric")])
+gold_min = 30
+gold_max = 40

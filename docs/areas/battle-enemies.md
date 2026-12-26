@@ -21,6 +21,7 @@
 
 ## Enemy plans
 - Enemy plans (`EnemyPlans`): `all(sim)` = per enemy whom it attacks, how often and how hard, and the skill that goes off when this turn runs (dry run, changes nothing); `skills_on(plans)` = what comes for each of your units. Random targets are drawn when planning starts (`unit.skill_aims`), so the plan is what happens. `head_start` staggers the bars of a group. Skill damage of enemies = text amount x `skill_factor` (`rules.enemy_skill_start/_end`), basic attacks follow `enemy_attack_start/_end`; the extra skills of a boss (`BossSkills`) count in % of its attack. A new boss skill that hits needs a line in `BossSkills.planned_hits`.
+- Enemy heals and Shield: `grows` on `HealEffect` / `ShieldEffect` makes the amount of an enemy x `max_hp / data.max_hp` of the caster (`HealRules.growth`), shown so by `ability_text`, which also words both sides for the player (`OWN_WORDS`, order matters).
 
 ## Marks (`MarkRules` = `sim.marks`, `use_marks(count)` before `start()`, null when unused; David only)
 - Drawn when a turn starts to be planned, before `EnemyPlans.draw_targets`, no rng. Order: boss (even turns only), ranged (`attack_range` >= 3), flyers (`UnitData.flies`), walkers on their way (marked the turn before, within reach, or `Hunt.PLAYER`), other melee, tanks (`SENTINEL`) last; within one, `Hunt.PLAYER` first, then who was marked least. The same enemy may be marked turn after turn. Never summons, bombs, `wake` or enemies stunned for the whole turn.
