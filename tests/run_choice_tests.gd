@@ -97,8 +97,8 @@ func _test_fallen() -> void:
 	saver.file_path = file
 
 	var back: CardInstance = state.fallen[1]
-	var price: int = back.data.get_shop_price() + state.rules.buy_back_level_price
-	t.check(state.buy_back_price(back) == price, "price grows with the level")
+	var price: int = back.data.get_shop_price()
+	t.check(state.buy_back_price(back) == price, "price of the level it comes back at")
 	state.gold = price - 1
 	t.check(state.buy_back(back) == "" and state.fallen.size() == 2, "short of gold")
 	state.gold = price

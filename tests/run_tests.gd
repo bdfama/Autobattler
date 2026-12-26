@@ -204,6 +204,7 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/run_structure_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/ban_run_tests.gd").new(self).run() # bans and tricks
 	if _mine(): preload("res://tests/run_choice_tests.gd").new(self).run() # choices ahead, fallen heroes
+	if _mine(): load("res://tests/buy_back_tests.gd").new(self).run() # buy_back: once, a level lower
 	if _mine(): preload("res://tests/shop_tests.gd").new(self).run() # shop after every fight
 	if _mine(): load("res://tests/starter_level_tests.gd").new(self).run() # starter_level: one shop level per world
 	if _mine(): load("res://tests/tutorial_tests.gd").new(self).run() # tutorial

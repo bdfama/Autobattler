@@ -94,8 +94,9 @@ static func for_fallen(hero: CardInstance) -> OfferTile:
 			else PieceIcon.make_picture(hero.data, 92, UnitSprite.merged_look(hero), hero.level))
 	tile.tooltip_text = "%s fell in battle" % hero.get_display_name()
 	tile._add_origin(hero.origin)
-	if hero.level > 1:
-		tile._add_level("Lv %d" % hero.level)
+	var level := RunState.returning_hero(hero).level
+	if level > 1:
+		tile._add_level("Lv %d" % level)
 	var tag := plate(PLATE_FILL, UiKit.WORSE, 5)
 	tag.name = "Fallen"
 	tag.add_child(UiKit.heading("Fallen", 15, UiKit.WORSE))

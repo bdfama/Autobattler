@@ -26,6 +26,8 @@ var perks: Array[PerkData] = []
 var wound: float = 0.0
 ## Heroes: scars from fights that ended at low HP (relic Veteran's Scar).
 var scars: int = 0
+## Heroes: fell and was bought back (RunShop.lower); never the last level again, not for sale twice.
+var bought_back: bool = false
 var origin: Origin = Origin.NONE
 ## Heroes: picked skills per level and half, "2" or "2p" (part) -> Array[int] of HeroSkill indexes.
 var skill_picks: Dictionary = {}
@@ -86,7 +88,7 @@ func kit_rows(upcoming := false) -> Array[Dictionary]:
 	var brings := owned
 	if upcoming and part == null:
 		# A CARD that was skipped does not come back; without any choice made all are still shown.
-		brings = HeroMoveData.cards_of(data.unit, HeroMoveData.LEVELS).filter(func(m: HeroMoveData) -> bool:
+		brings = HeroMoveData.cards_of(data.unit, HeroMoveData.LEVELS - int(bought_back)).filter(func(m: HeroMoveData) -> bool:
 			return owned.has(m) or m.slot > level or perks.is_empty())
 	for move in brings:
 		var word := "ULTIMATE · %d energy · once per fight" % move.cost if move.is_ultimate() else "CARD · %d energy" % move.cost
