@@ -9,7 +9,7 @@ extends Control
 ## Clicking a hero on the board shows its stats and gear at any time.
 
 ## The damage monitor and the log, left of the charge rail.
-const MONITOR_AT := Vector2(838, 56)
+const MONITOR_AT := Vector2(626, 56)
 const MONITOR_WIDTH := 300.0
 enum Phase { EQUIP, PLACE, FIGHT, DONE }
 ## What lies below the field while placing: the heroes while one can still be placed and else
@@ -18,14 +18,14 @@ enum Lies { AUTO, HEROES, HAND }
 
 const SPEEDS: Array[float] = [1.0, 2.0, 4.0]
 ## The Mult, left of the field.
-const MULT_AT := Vector2(16, 108)
+const MULT_AT := Vector2(16, 58)
 const BIG_HIT_FONT := 36
-const SLOT_AT := Vector2(934, 414)
+const SLOT_AT := Vector2(934, 416)
 const TURN_AT := Vector2(1128, 600)
 ## The bench places: where they start, and where they must end (the buttons).
 const BENCH_TOP := 260.0
 const BENCH_END := 464.0
-const TAUNT_AT := Vector2(16, 250)
+const TAUNT_AT := Vector2(390, 104)
 ## How long the fight effects keep moving after something happened while the sim stands still.
 const FX_WINDOW := 2.0
 const GOLD_TIP := "Earned in this fight. You get it when you win."
@@ -43,7 +43,6 @@ const OUTRO_MAX := 6.0
 ## The running part of a turn plays this much faster than the speed button says (the buttons
 ## keep their names). The shows of an ultimate and a boss skill keep the button's speed.
 const TURN_PACE := 1.4
-const ENEMY_INFO_AT := Vector2(12, 56)
 ## Real seconds of one turn that count for the boss chest at most (a break doesn't ruin it).
 const MAX_TIMED_TURN_SECONDS := 90.0
 
@@ -95,13 +94,14 @@ var _tag: Label
 var _hover_unit: BattleUnit
 var _plate: PlateArt
 var _meter: EnergyMeter
-const YOU_INTENT_UP := 96.0 ## Over the chest of the Player figure.
+const YOU_INTENT_UP := 96.0 ## Over the chest of the portrait.
 var _you_bar: YouBar
 var _you_intent: IntentTag ## The skills that come for You.
 var _intent_lines: IntentLines
 var _danger: DangerView
 var _plans: Dictionary = {} ## EnemyPlans.all() of this planning turn.
-var _you_figure: PlayerFigure
+var _portrait: PlayerPortrait
+var _foe_list: EnemyList
 ## Aiming a card from the hand. The fight stands still meanwhile.
 var _aim: SpellAim
 var _hint: Label
@@ -120,8 +120,6 @@ var _heroes_button: Button
 var _hand_button: Button
 ## Back to the equip screen.
 var _equip_button: Button
-## Small "Hand 6/8" beside your name.
-var _hand_count: Label
 ## Played hero skills that have not cast yet: BattleUnit -> {"area": AimCircle or null}.
 var _queued: Dictionary = {}
 var _merge_button: Button
@@ -194,8 +192,6 @@ var _wisp: WispStage
 var _you_hp: int = -1
 var _last_you_hp: int = 0 ## As last shown outside it.
 var _form_choice: FormChoice
-## The open enemy panel, or null. The fight waits meanwhile.
-var _info: EnemyInfo
 var _matchup := MatchupMarks.new()
 ## What the damage preview was last worked out for.
 var _preview_key: Array = []
@@ -220,12 +216,12 @@ func _ready() -> void:
 	_fx = BattleFx.new()
 	_fx.shake_target = self
 	add_child(_fx)
-	_boss_fx = BossFx.new().setup(_board, _tokens, _you_figure, _mult_view, _fx)
+	_boss_fx = BossFx.new().setup(_board, _tokens, _portrait, _mult_view, _fx)
 	add_child(_boss_fx)
 	_ultimate = UltimateShow.new()
-	_ultimate.setup(_board, _tokens, _you_figure, _mult_view, _fx)
+	_ultimate.setup(_board, _tokens, _portrait, _mult_view, _fx)
 	add_child(_ultimate)
-	_own_marks = OwnSkillMarks.new().setup(_board, _you_figure, _tokens)
+	_own_marks = OwnSkillMarks.new().setup(_board, _portrait, _tokens)
 	add_child(_own_marks)
 	_wisp = WispStage.new(self)
 	add_child(_wisp)
@@ -255,8 +251,6 @@ func _build_ui() -> void:
 	_mult_view.position = MULT_AT
 	_mult_view.z_index = 2
 	add_child(_mult_view)
-	_you_figure = PlayerFigure.new() # Set up with the bar; here it stays behind the panels.
-	add_child(_you_figure)
 
 	_header = UiKit.run_header(self, 200, false)
 	_header.z_index = 2 # The island runs under the header.
@@ -272,20 +266,20 @@ func _build_ui() -> void:
 			and not RunState.you.items.has(card)
 	_you_bar.on_drop = func(data: Dictionary) -> void: _team.equip(data["card"], RunState.you)
 	add_child(_you_bar)
-	_you_figure.setup(RunState.player_class.figure, _you_bar)
+	_portrait = PlayerPortrait.new().setup(_you_bar)
+	add_child(_portrait)
 	_meter = EnergyMeter.new()
 	add_child(_meter)
-	_hand_count = _outlined_label(15, UiKit.INK)
-	_hand_count.name = "HandCount"
-	_hand_count.position = Vector2(262, 666)
-	add_child(_hand_count)
 	_hint = _outlined_label(12, UiKit.INK)
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_hint.position = Vector2(134, 500)
-	_hint.size = Vector2(206, 56) # Over the plate, beside your figure.
+	_hint.position = Vector2(118, 530)
+	_hint.size = Vector2(440, 46) # Under the enemy list, right of your portrait.
 	_hint.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	add_child(_hint)
 
+	_foe_list = EnemyList.new()
+	_foe_list.clicked.connect(_look.open_tile)
+	add_child(_foe_list)
 	_rounds.add_foes()
 	_threats = FightThreats.new()
 	add_child(_threats)
@@ -427,6 +421,7 @@ func _build_ui() -> void:
 			return e["unit"] == unit and e["ready"] and e["playable"])
 	_aim.skill_requested.connect(cast_skill)
 	_aim.rail = _rail
+	_aim.foes = _foe_list
 	_aim.tiles = _player_tiles
 	_aim.put_back.connect(_slots._drop_slot_drag)
 	_aim.changed.connect(func() -> void:
@@ -567,12 +562,17 @@ func _sync_range() -> void:
 	_tag.position = (_aim.point() - Vector2(_tag.get_combined_minimum_size().x / 2.0, 76)).round()
 
 
-## The Mult makes way for the hero summary and Details.
+## The Mult, the slot, and what the DetailsPanel lies over.
 func _sync_left() -> void:
 	if _slot != null:
 		_slot.visible = phase == Phase.FIGHT
-	var free := phase != Phase.DONE and _info == null and not _team.summary.visible and not _team.hero_panel.visible
-	_mult_view.visible = free
+	_mult_view.visible = phase != Phase.DONE
+	var open := _team.details.visible
+	if phase == Phase.FIGHT:
+		_rail.visible = not open
+	for panel: Control in [_boss_rule, _threats, _rounds.peek, _foes]:
+		if panel != null:
+			panel.modulate.a = 0.0 if open else 1.0
 
 
 func _outlined_label(font_size: int, color: Color) -> Label:
@@ -733,8 +733,8 @@ func _after_events() -> void:
 	_cards._show_cards()
 	_look._show_intents()
 	_preview_key.clear()
-	if _info != null:
-		var shown := _unit_by_id(_info.unit_id)
+	if _look.enemy_open():
+		var shown := _unit_by_id(_team.details.enemy_id())
 		if shown == null or not shown.is_alive():
 			_look.close_enemy()
 
@@ -855,7 +855,7 @@ func _popup_open() -> bool:
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if preparing() and key.pressed and not key.echo and key.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
-		if not _popup_open() and _info == null and not (_team.equipping() and _team.hero_panel.visible):
+		if not _popup_open() and not _look.enemy_open() and not (_team.equipping() and _team.details.visible):
 			press_main()
 			get_viewport().set_input_as_handled()
 		return
@@ -901,13 +901,13 @@ func _input(event: InputEvent) -> void:
 		_ultimate.skip()
 		get_viewport().set_input_as_handled()
 		return
-	if _info != null:
+	if _look.enemy_open():
 		var press := event as InputEventMouseButton
 		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 			_look.close_enemy()
 			get_viewport().set_input_as_handled()
 			return
-		if press != null and press.pressed and not _info.get_global_rect().has_point(press.global_position):
+		if press != null and press.pressed and not _team.details.get_global_rect().has_point(press.global_position):
 			_look.close_enemy() # The click still does what it does.
 	if _slot != null and _slots._slot_input(event as InputEventMouse):
 		get_viewport().set_input_as_handled()
@@ -916,7 +916,7 @@ func _input(event: InputEvent) -> void:
 		_aim.handle(event)
 		return
 	if _team.held == null:
-		# Right click on the field or Esc closes the hero summary.
+		# Right click on the field or Esc closes the DetailsPanel.
 		if (event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE) \
 				or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT \
 					and not _ui_covers(event.global_position)):
@@ -952,7 +952,7 @@ func _skips_show(event: InputEvent) -> bool:
 
 ## True on a panel or button that lies over the board.
 func _ui_covers(point: Vector2) -> bool:
-	var panels: Array[Control] = [_info, _boss_rule, _threats, _stats, _log, _start_button, _equip_button, _heroes_button, _hand_button, _merge_button, _plate, _meter, _you_bar, _you_figure, _mult_view, _slot, _turn, _bench_places, _rounds.peek]
+	var panels: Array[Control] = [_foe_list, _boss_rule, _threats, _stats, _log, _start_button, _equip_button, _heroes_button, _hand_button, _merge_button, _plate, _meter, _you_bar, _portrait, _mult_view, _slot, _turn, _bench_places, _rounds.peek]
 	return _team.covers(point) or _hand_view.covers(point) or _rail.covers(point) or _sort.covers(point) \
 		or _player_tiles.covers(point) or TutorialGuide.covers(point) or panels.any(func(c: Control) -> bool:
 		return c != null and c.is_visible_in_tree() and c.get_global_rect().has_point(point))
@@ -986,7 +986,7 @@ func _on_you_clicked() -> void:
 		return
 	_team.put_down()
 	if preparing() or sim == null:
-		_team.select(RunState.you)
+		_team.open(RunState.you)
 	else:
 		_select_unit(sim.commander)
 
@@ -1163,10 +1163,7 @@ func _start_fight() -> void:
 func _select_unit(unit: BattleUnit) -> void:
 	_shown_unit = unit
 	_shown_left = 0.5
-	if unit.is_commander:
-		_team.select(RunState.you, unit)
-	else:
-		_team.select(unit.card, unit)
+	_team.open(RunState.you if unit.is_commander else unit.card, unit)
 
 
 func _process(delta: float) -> void:
@@ -1176,11 +1173,12 @@ func _process(delta: float) -> void:
 		_threat._place_threats()
 	_sync_left()
 	_look._sync_hover()
+	_look._sync_foes()
 	if preparing():
 		_matchup.show_for(_look._pointed_hero(), _board, _look._enemy_look)
 	_number_left = maxf(_number_left - delta, 0.0)
-	_boss_fx.visible = _info == null # The enemy panel stops the show.
-	if _info == null and not preparing():
+	_boss_fx.visible = not _look.enemy_open() # The enemy panel stops the show.
+	if not _look.enemy_open() and not preparing():
 		_boss_fx.advance(delta * (speed if _boss_fx.holding() else pace()))
 	_ultimate.speed = speed
 	_ultimate.advance(delta * speed)
@@ -1201,8 +1199,9 @@ func _process(delta: float) -> void:
 	if not _boss_fx.holding(): # A seal shows at the impact and goes when the sim lifts it.
 		_mult_view.show_sealed(sim.mult.sealed_element)
 	_shown_left -= delta
-	if _shown_unit != null and _shown_left <= 0.0:
-		_select_unit(_shown_unit)
+	if _shown_unit != null and _shown_left <= 0.0 and _team.details.shown() == &"hero":
+		_shown_left = 0.5
+		_team.select(RunState.you if _shown_unit.is_commander else _shown_unit.card, _shown_unit)
 	_stats_left -= delta
 	if _stats_left <= 0.0:
 		_stats_left = 0.25
@@ -1222,7 +1221,7 @@ func _process(delta: float) -> void:
 	_fx_left = maxf(_fx_left - delta, 0.0)
 	if not sim.planning or _fx_left > 0.0:
 		_fusion.advance(scaled)
-	if _aim.active() or _info != null:
+	if _aim.active() or _look.enemy_open():
 		return
 	if _nothing_left():
 		_accumulator = 0.0

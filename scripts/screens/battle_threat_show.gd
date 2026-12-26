@@ -94,7 +94,7 @@ func _gold_origin(event: Dictionary) -> Vector2:
 			return token.head() + Vector2(0, -28)
 	if event["kind"] == GoldRules.RECIPE and screen._slot != null and screen._slot.visible:
 		return screen._slot.global_position + Vector2(screen._slot.size.x / 2.0, 0)
-	return screen._you_figure.chest() + Vector2(0, -70)
+	return screen._portrait.chest() + Vector2(0, -70)
 
 
 ## The nearest place at or above `from` where no other coin is, under the header.
@@ -152,7 +152,7 @@ func _on_ban(event: Dictionary) -> void:
 			screen._play._sound("recipe_wrong", -4.0, 300)
 			screen._write("[color=#ff8a7a]%s: %s[/color]" % [title, data.describe(event["element"])])
 		&"toll":
-			_pop_gold(-event["amount"], screen._you_figure.chest() + Vector2(0, -70))
+			_pop_gold(-event["amount"], screen._portrait.chest() + Vector2(0, -70))
 			screen._play._sound("coin", -6.0, 120)
 		&"spent":
 			screen._stage._float_note("player", "No Detonates left", ThreatPanel.BAN_INK)
@@ -186,7 +186,7 @@ func _on_trick(event: Dictionary) -> void:
 			screen._fx.rise(screen._stage._token_center(leader), ThreatPanel.TRICK_TRIM)
 			screen._play._sound("recipe_miss", -6.0)
 		&"steal":
-			_pop_gold(-amount, screen._you_figure.chest() + Vector2(0, -70))
+			_pop_gold(-amount, screen._portrait.chest() + Vector2(0, -70))
 			screen._stage._float_note(leader, "Steals %d gold" % amount, UiKit.COIN_COLOR)
 			screen._play._sound("coin", -2.0)
 			screen._write("[color=#ffa45c]%s steals %d gold.[/color]" % [screen._name_of(leader), amount])

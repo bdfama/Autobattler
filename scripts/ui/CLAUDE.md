@@ -38,7 +38,7 @@ New details go in the matching file; only rules that prevent mistakes go here. K
 - SKILL texts of a known hero go through `SkillText` (adds the `SkillLines` line), never `kit_rows()` text or `perk.text_for` alone. A growing card's damage in the hand is a `LiveNumber` (`FightHand.sim`, `HandCard.set_live_glow`).
 - An element surge is shown by `fx/surge_fx.gd`, its nearness only by light (`ElementGlow`): never a threshold, number or hint in text.
 - Own skills are in `CardDB.library.player_skills`, not `CardDB.get_card`.
-- A new status needs `UnitToken.STATUS_ICONS` and `STATUS_COLORS`. A new clickable unit needs `set_hover` and a case in `hover_target`.
+- A new status needs `UnitToken.STATUS_ICONS` and `STATUS_COLORS`. A new clickable unit needs `set_hover` and a case in `hover_target`. An enemy also shows as an `EnemyTile`; details of any unit go in the one `DetailsPanel`, never a second panel.
 - World count comes from `RunStats.worlds()` / `eternal()`, never a fixed number. No element icons beside the Mult.
 - Hero stats only through `HeroStatBlock` (order, names); strong/weak before a fight through `Matchup`; a merged hero shows no element (`defense_element()`).
 - Anything that uses Esc itself must mark the event handled (else `PauseMenu` opens).

@@ -1,0 +1,106 @@
+extends RefCounted
+## The enemy list left of the field and the DetailsPanel right of it. Part of
+## tests/run_tests.gd; UI scripts are loaded, not named by class.
+
+var t
+var _screen: Control
+
+
+func _init(p_tests) -> void:
+	t = p_tests
+
+
+func run() -> void:
+	t.root.size = Vector2i(1280, 720)
+	await _test_list()
+	await _test_targets()
+	_test_heights()
+
+
+func _open(fight: bool) -> void:
+	_screen = await t._battle_screen(0, {Vector2i(3, 6): CardInstance.new(t.card("aegis_01"))})
+	_screen._prep.open_place()
+	if fight:
+		_screen._start_fight()
+	_screen.set_process(false)
+	_screen._process(0.05)
+
+
+func _close() -> void:
+	_screen.free()
+	t.root.get_node("RunState").deck.clear()
+
+
+func _test_list() -> void:
+	await _open(false)
+	var list: Control = _screen._foe_list
+	t.check(list.visible and not list.tiles().is_empty(), "the enemies are listed while placing")
+	list.tiles()[0].clicked.emit()
+	var details: Control = _screen._team.details
+	t.check(details.shown() == &"enemy", "a click opens its details")
+	var box := details.get_global_rect()
+	t.check(box == Rect2(934, 54, 340, 356), "right of the field: %s" % box)
+	_screen._look.close_enemy()
+	_screen._start_fight()
+	_screen._process(0.05)
+	var sim: BattleSim = _screen.sim
+	var foes := sim.living(BattleSim.Team.ENEMY)
+	t.check(list.tiles().size() == foes.size() and list.tiles()[0].unit == foes[0], "one tile each, in order")
+	var area: Rect2 = list.get_global_rect()
+	for tile: Control in list.tiles():
+		t.check(area.grow(1).encloses(tile.get_global_rect()) and tile.get_global_rect().end.y <= 528.0, "clear of the plate")
+	var tile: Control = list.tiles()[0]
+	t.check(tile.hp == foes[0].hp and tile.max_hp == foes[0].max_hp, "with its HP")
+	tile.clicked.emit()
+	_screen._process(0.05)
+	t.check(details.enemy_id() == foes[0].id and tile.selected and not _screen._rail.visible, "details over the rail")
+	details.find_child("Close", false, false).pressed.emit()
+	_screen._process(0.05)
+	t.check(details.shown() == &"" and _screen._rail.visible, "closing shows the rail again")
+	var token: Control = _screen._tokens[foes[0].id]
+	token.set_hp(0, foes[0].max_hp)
+	foes[0].hp = 0
+	_screen._process(0.05)
+	t.check(list.tile_of(foes[0].id) == null, "a dead one leaves the list")
+	_close()
+
+
+## A real drag of a card onto a tile.
+func _test_targets() -> void:
+	await _open(true)
+	var sim: BattleSim = _screen.sim
+	var foe: BattleUnit = sim.living(BattleSim.Team.ENEMY)[0]
+	for id: String in ["strike", "fireball"]:
+		var card: CardData = t.lib.cards.get(StringName(id))
+		if card == null:
+			continue
+		_screen.energy = 10
+		_screen.hand.clear()
+		var held := CardInstance.new(card)
+		_screen.hand.append(held)
+		_screen._refresh_hand()
+		var tile: Control = _screen._foe_list.tile_of(foe.id)
+		var at := tile.get_global_rect().get_center()
+		_screen._aim.start(held, true)
+		_screen._aim.handle(t._motion(at))
+		_screen._process(0.05)
+		t.check(tile.valid and tile.over and _screen._aim.focus() == foe, "%s: the tile is the target" % id)
+		t.check(not tile.preview.is_empty(), "%s: with the damage on its bar" % id)
+		var before := foe.hp
+		_screen._aim.handle(t._button(at, false))
+		t.check(not _screen._aim.active() and not _screen.hand.has(held), "%s: dropping there plays it" % id)
+		for i in 200:
+			if foe.hp < before:
+				break
+			_screen._process(0.05)
+			await t.process_frame
+		t.check(foe.hp < before, "%s: and it hits" % id)
+	_close()
+
+
+func _test_heights() -> void:
+	var list: GDScript = load("res://scripts/ui/enemy_list.gd")
+	t.check(list.tile_height(3) == 66.0, "full tiles for a few")
+	for count in [6, 8, 12]:
+		var tall: float = list.tile_height(count)
+		t.check(tall < 66.0 and 154.0 + count * tall + (count - 1) * 5.0 <= 512.0, "%d enemies fit: %s" % [count, tall])

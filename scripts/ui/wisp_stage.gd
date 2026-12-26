@@ -87,8 +87,8 @@ static func is_clear(screen: BattleScreen) -> bool:
 ## Something that also sends him away when it opens while he is there.
 static func _interrupted(screen: BattleScreen) -> bool:
 	var tree := screen.get_tree()
-	if tree.paused or screen._info != null or screen._popup_open() or screen._stats.visible or screen._log.visible \
-			or screen._team.summary.visible or screen._team.hero_panel.visible:
+	if tree.paused or screen._look.enemy_open() or screen._popup_open() or screen._stats.visible or screen._log.visible \
+			or screen._team.details.visible:
 		return true
 	if screen._ultimate.playing() or screen._boss_fx.playing() or screen._brewing or is_instance_valid(screen._recipe_fx):
 		return true

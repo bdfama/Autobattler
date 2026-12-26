@@ -29,7 +29,7 @@ const LINE_COLOR := Color("ffe39a")
 ## Full popups of the game: they hide a step whose target lies under them.
 const POPUPS: Array[String] = ["PickScreen", "LevelUpPicker", "OfferPopup", "TeamScreen", "MergePopup",
 	"DeckPicker", "ElementsHelp", "SkillPicker", "SpellMergePicker", "FormChoice", "FreeChoice",
-	"RecipePagePicker", "EnemyInfo", "PackPicker", "RetrainPicker", "AwakeningPopup",
+	"RecipePagePicker", "PackPicker", "RetrainPicker", "AwakeningPopup",
 	"VictoryPanel", "EquipScreen"]
 const POPUP_NAMES: Array[String] = ["ChestShade", "CardRaise", "ConfirmGiveUp"]
 

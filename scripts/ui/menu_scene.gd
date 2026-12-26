@@ -5,6 +5,7 @@ extends Control
 ## for 1280x720 and centered on other sizes. Pictures are doubled and filtered linearly
 ## (`MenuCard.doubled`) so they move by parts of a pixel without shaking.
 
+const DEFAULT_ART := "res://art/units/player_mage/east.png"
 const BASE := Vector2(1280, 720)
 const ART := "res://art/menu/%s.png"
 ## Row of south-west (toward the Player, face visible) in a boss sheet with 8 directions.
@@ -88,7 +89,7 @@ func _ready() -> void:
 
 ## Puts the figure of this class on the island, at the left.
 func set_player(player_class: PlayerClassData) -> void:
-	var art := player_class.figure.resource_path if player_class.figure != null else PlayerFigure.DEFAULT_ART
+	var art := player_class.figure.resource_path if player_class.figure != null else DEFAULT_ART
 	_add_figure(&"Player", art.get_base_dir(), "east", PLAYER_FEET, 2)
 
 

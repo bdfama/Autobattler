@@ -112,6 +112,7 @@ var _hud: Control
 var _queued_mark: Control
 var _body: Control
 var _hp_bar: ColorRect
+var _shown_hp: int = 0 ## The HP last shown on the bar.
 var _chips: Control
 var _statuses: Dictionary = {}
 var _block: int = 0
@@ -750,7 +751,12 @@ func play_hit() -> void:
 		_anim.play(&"hit")
 
 
+func shown_hp() -> int:
+	return _shown_hp
+
+
 func set_hp(hp: int, max_hp: int) -> void:
+	_shown_hp = hp
 	_hp_bar.size.x = _bar_width * clampf(float(hp) / maxf(max_hp, 1), 0.0, 1.0)
 
 

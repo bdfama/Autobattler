@@ -184,10 +184,8 @@ func _update_hint() -> void:
 ## The energy meter and the hand count.
 func _update_energy_label() -> void:
 	screen._meter.set_energy(screen.energy, screen.deck.energy_per_hand)
-	var full := screen.deck.held() >= screen.deck.hand_limit
-	screen._hand_count.text = "Hand %d/%d" % [screen.deck.held(), screen.deck.hand_limit]
-	screen._hand_count.add_theme_color_override("font_color", Color("ff8a5c") if full else UiKit.INK)
-	screen._hand_count.visible = screen.phase != BattleScreen.Phase.DONE
+	if screen.phase != BattleScreen.Phase.DONE:
+		screen._plate.show_hand(screen.deck.held(), screen.deck.hand_limit)
 
 
 ## "No energy" / "Needs 2 energy" for a hand card you can't pay in your turn, else "".

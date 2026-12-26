@@ -4,6 +4,8 @@ extends RefCounted
 ## Part of BattleScreen, which keeps the state.
 
 var screen: BattleScreen
+## The enemies before the fight, for their list.
+var _waiting: BattleSim
 
 
 func _init(owner_screen: BattleScreen) -> void:
@@ -25,12 +27,15 @@ func hover_target(control: Control) -> Dictionary:
 		return {}
 	var node: Node = control
 	while node != null and node != screen:
+		if node is EnemyTile:
+			var unit := (node as EnemyTile).unit
+			return {"unit": unit} if screen.preparing() or (unit.is_alive() and not screen._busy()) else {}
 		if node is BoardCell:
 			var standing := (node as BoardCell).board.token_on((node as BoardCell).cell)
 			return _clickable_token(standing) if standing != null else {}
 		if node is UnitToken:
 			return _clickable_token(node)
-		if node == screen._you_bar or node == screen._you_figure:
+		if node == screen._you_bar or node == screen._portrait:
 			return {"you": true}
 		if node is RailTile:
 			var tile := node as RailTile
@@ -60,9 +65,11 @@ func light(target: Dictionary) -> void:
 	if token != null and screen.sim != null and screen.phase == BattleScreen.Phase.FIGHT:
 		unit = screen._unit_by_id(token.unit_id)
 	if unit != null:
-		token = screen._tokens.get(unit.id)
+		token = screen._board.token_on(unit.cell) if screen.preparing() else screen._tokens.get(unit.id)
 		if screen._rail.visible and screen._rail.tile_of(unit) != null:
 			nodes.append(screen._rail.tile_of(unit))
+		if screen._foe_list.tile_of(unit.id) != null:
+			nodes.append(screen._foe_list.tile_of(unit.id))
 	if token != null:
 		nodes.append(token)
 	for old in screen._lit:
@@ -138,7 +145,12 @@ func _oath_price() -> int:
 	return PlayerHp.to_hp(screen.sim.ultimates.oath_price(screen.sim, PlayerSkillRules.effect_of(card.data)))
 
 
-## Opens the panel of an enemy in the fight.
+## The details of an enemy are open; the fight waits meanwhile.
+func enemy_open() -> bool:
+	return screen._team.details.shown() == &"enemy"
+
+
+## Opens the details of an enemy in the fight.
 func show_enemy(unit_id: String) -> void:
 	if screen.phase != BattleScreen.Phase.FIGHT or screen._aim.active() or screen._busy():
 		return
@@ -147,6 +159,49 @@ func show_enemy(unit_id: String) -> void:
 		return
 	var token: UnitToken = screen._tokens.get(unit_id)
 	_open_info(screen.sim, unit, token, true)
+
+
+## A click on a tile of the enemy list.
+func open_tile(tile: EnemyTile) -> void:
+	if screen.phase == BattleScreen.Phase.FIGHT:
+		show_enemy(tile.unit.id)
+	elif screen.preparing() and screen._team.held == null and _waiting != null:
+		screen._team.select(null)
+		_open_info(_waiting, tile.unit, screen._board.token_on(tile.unit.cell), false)
+
+
+## The living enemies, their list and what each tile says.
+func _sync_foes() -> void:
+	var list := screen._foe_list
+	list.visible = screen.phase == BattleScreen.Phase.PLACE or screen.phase == BattleScreen.Phase.FIGHT
+	if not list.visible:
+		return
+	var sim := screen.sim
+	if screen.preparing():
+		if _waiting == null:
+			_waiting = _enemy_look()
+		sim = _waiting
+	var units: Array[BattleUnit] = []
+	for unit in sim.units:
+		if unit.team != BattleSim.Team.ENEMY:
+			continue
+		var token: UnitToken = screen._tokens.get(unit.id)
+		# It leaves when its last hit has landed.
+		if screen.preparing() or (token != null and token.shown_hp() > 0 and (unit.is_alive() or not screen._shots.is_empty())):
+			units.append(unit)
+	list.refresh(units, func(unit: BattleUnit) -> Texture2D:
+		var token: UnitToken = screen._board.token_on(unit.cell)
+		return token.body_picture().get("texture") if token != null else null)
+	var aim := screen._aim
+	var focus := aim.focus() if aim.active() else null
+	for tile in list.tiles():
+		var unit := tile.unit
+		var plan: Dictionary = {} if screen.preparing() else screen._plans.get(unit.id, {})
+		var marked := not plan.is_empty() and (DangerView.hits_you(sim, unit, plan) or DangerView.runs_to_you(sim, unit, plan))
+		var hp := unit.hp if screen.preparing() else (screen._tokens[unit.id] as UnitToken).shown_hp()
+		tile.show_state(hp, unit.max_hp, marked, IntentTag.of_plan(plan), UnitToken.badges_of(unit),
+			enemy_open() and screen._team.details.enemy_id() == unit.id, aim.active() and aim.tile_valid(unit),
+			aim.active() and focus == unit)
 
 
 ## Before the fight there is no sim yet: one without your side gives the same enemy numbers.
@@ -175,21 +230,16 @@ func _show_waiting_enemy(token: UnitToken) -> void:
 
 
 func _open_info(from: BattleSim, unit: BattleUnit, token: UnitToken, fighting: bool) -> void:
-	close_enemy()
 	var picture: Texture2D = token.body_picture().get("texture") if token != null else null
-	screen._info = EnemyInfo.new().setup(from, unit, picture, fighting)
-	screen._info.position = screen.ENEMY_INFO_AT
-	screen._info.z_index = 4
-	screen.add_child(screen._info)
+	screen._shown_unit = null
+	screen._team.details.position = DetailsPanel.AT
+	screen._team.details.show_enemy(from, unit, picture, fighting)
 	screen._sync_left()
 
 
 func close_enemy() -> void:
-	if screen._info == null:
-		return
-	screen.remove_child(screen._info)
-	screen._info.queue_free()
-	screen._info = null
+	if enemy_open():
+		screen._team.details.close()
 
 
 ## While you plan: over every enemy what it does this turn, over your units and You the skills that come for them.
@@ -212,7 +262,7 @@ func _show_intents() -> void:
 ## Arrows for the unit under the mouse: whom this enemy goes for, or who goes for this unit of yours.
 func _show_arrows(hovered: Dictionary) -> void:
 	var id := ""
-	if screen.sim != null and not screen._plans.is_empty() and screen._info == null and not screen._aim.active():
+	if screen.sim != null and not screen._plans.is_empty() and not enemy_open() and not screen._aim.active():
 		if hovered.get("you", false):
 			id = screen.sim.commander.id
 		elif hovered.get("token") != null:
@@ -228,7 +278,7 @@ func _sync_preview() -> void:
 	var unit: BattleUnit = null
 	var aim := BattleSim.NO_AIM
 	var focus: BattleUnit = null
-	if screen.sim.planning and not screen._busy() and screen._info == null:
+	if screen.sim.planning and not screen._busy() and not enemy_open():
 		if screen._aim.active():
 			card = screen._aim.card
 			unit = screen._aim.skill
@@ -256,9 +306,14 @@ func _sync_preview() -> void:
 	for other in screen.sim.units:
 		if other.team == BattleSim.Team.ENEMY and screen._tokens.has(other.id):
 			screen._tokens[other.id].set_preview(entries.get(other.id, {}), other.hp, other.max_hp)
+			var tile := screen._foe_list.tile_of(other.id)
+			if tile != null:
+				tile.set_preview(entries.get(other.id, {}))
 
 
 func _clear_preview() -> void:
 	screen._preview_key.clear()
 	for token: UnitToken in screen._tokens.values():
 		token.set_preview({})
+	for tile in screen._foe_list.tiles():
+		tile.set_preview({})

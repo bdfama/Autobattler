@@ -224,7 +224,7 @@ func show_sealed(element: int) -> void:
 		return
 	_seal = HBoxContainer.new()
 	_seal.name = "Sealed"
-	_seal.position = Vector2(0, 98)
+	_seal.position = Vector2(330, 8) # Past the number and the trail; the enemy list is below.
 	_seal.mouse_filter = Control.MOUSE_FILTER_PASS
 	_seal.tooltip_text = "%s is sealed: its cards can't be played and add no Mult." % CardData.element_name(element as CardData.Element)
 	_seal.add_theme_constant_override("separation", 6)

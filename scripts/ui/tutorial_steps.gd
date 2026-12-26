@@ -123,9 +123,9 @@ static func _prepare() -> Array[Dictionary]:
 			"text": func(_s: Node) -> String: return "Click your hero to see these. HP: health. ATTACK: basic attacks and CARDs. MAGIC: spells, heals and many SKILLs. DEF: less damage from basic attacks. CRIT: chance to hit harder. APT: attacks per turn; a step costs one.",
 			"when": func(s: Node) -> bool: return s.preparing() and not _equipping(s) and not _on_field().is_empty(),
 			"target": func(s: Node) -> Array:
-				var summary: Control = s.get("_team").summary
-				if summary.is_visible_in_tree():
-					return [summary]
+				var details: Control = s.get("_team").details
+				if details.is_visible_in_tree():
+					return [details]
 				var cell := RunState.hero_cell(_on_field()[0])
 				return [Rect2(BoardView.cell_center(cell) - Vector2(36, 76) * BoardView.CAMERA, Vector2(72, 92) * BoardView.CAMERA)]},
 		{"id": &"b_item", "on": ["battle"], "title": "Items", "do": true,

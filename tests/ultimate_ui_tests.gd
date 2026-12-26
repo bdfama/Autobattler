@@ -175,7 +175,7 @@ func _test_show() -> void:
 	t.check(show._plate.get_node("SkillName").text == "Dragonfall" and show._plate.get_node("Stage").text == "Awakened III", "its name and awakening")
 	t.check(show.dim_amount() == 0.0 and not _screen.end_turn() and not _screen.play_player_skill(1), "nothing else can be done")
 	_frames(8)
-	t.check(show.dim_amount() > 0.7 and _screen._you_figure.z_index > 0 and _screen._tokens[foe.id].z_index == 0, "dark, but for You")
+	t.check(show.dim_amount() > 0.7 and _screen._portrait.z_index > 0 and _screen._tokens[foe.id].z_index == 0, "dark, but for You")
 	var kinds: Array = show.steps.map(func(s: Dictionary) -> StringName: return s["kind"])
 	t.check(kinds.count(&"blow") == 2 and kinds.count(&"hero") == 6, "two blows and every hero twice: %s" % [kinds])
 	while not show.steps[0]["hit"]:
@@ -184,7 +184,7 @@ func _test_show() -> void:
 	t.check(after_blow < full and _screen._tokens[foe.id].z_index > 0, "the blow lands and lights them up")
 	var frames := _play_out()
 	t.check(frames > 10 and _screen._tokens.values().all(func(token: Control) -> bool: return token.z_index == 0)
-		and _screen._you_figure.z_index == 0 and show.get_node_or_null("NamePlate") == null and not _screen._busy(), "and leaves the field as it was")
+		and _screen._portrait.z_index == 0 and show.get_node_or_null("NamePlate") == null and not _screen._busy(), "and leaves the field as it was")
 	for unit in _foes():
 		var token: Control = _screen._tokens[unit.id]
 		t.check(absf(token._hp_bar.size.x - token._bar_width * unit.hp / unit.max_hp) < 1.1, "the bar of %s is right" % unit.id)
@@ -260,15 +260,15 @@ func _test_oath() -> void:
 	await _open(&"mage", ["blood_magic", "arcane_barrier"], {}, 3, 60)
 	var full := _sim.commander.hp
 	_screen._refresh_from_commander()
-	var shown: float = _screen._you_bar._hp.value
+	var shown: float = _screen._you_bar.shown_hp()
 	t.check(_screen.play_player_skill(0) and _screen._aim.active(), "it waits for an enemy")
 	_frames(1)
 	t.check(_screen._own_marks.pay == PlayerHp.to_hp(full / 2) and _screen._own_marks._pay_note.visible, "and shows the price: %d" % _screen._own_marks.pay)
 	_screen.cast_player_skill(0, BattleSim.NO_AIM, _foes()[0])
 	t.check(_screen._ultimate.active() and _sim.commander.hp == full, "it killed, so the HP is back in the sim")
-	t.check(_screen._you_bar._hp.value < shown, "but first you see it paid")
+	t.check(_screen._you_bar.shown_hp() < shown, "but first you see it paid")
 	_play_out()
-	t.check(_screen._you_bar._hp.value == shown and _screen._own_marks.pay == 0, "then given back")
+	t.check(_screen._you_bar.shown_hp() == shown and _screen._own_marks.pay == 0, "then given back")
 	_close()
 
 

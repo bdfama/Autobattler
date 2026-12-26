@@ -13,7 +13,7 @@ func _init(owner_screen: BattleScreen) -> void:
 ## A short word over a unit or the You bar.
 func _float_note(unit_id: String, text: String, color: Color) -> void:
 	if unit_id == "player":
-		screen._you_figure.pop_note(text.replace("\n", ", "), color)
+		screen._portrait.pop_note(text.replace("\n", ", "), color)
 		return
 	var token: UnitToken = screen._tokens.get(unit_id)
 	if token != null:
@@ -24,7 +24,7 @@ func _float_note(unit_id: String, text: String, color: Color) -> void:
 func _float_block_lost(unit_id: String, lost: int) -> void:
 	var text := "-%s" % UiKit.number(lost)
 	if unit_id == "player":
-		screen._you_figure.pop_blocked(text)
+		screen._portrait.pop_blocked(text)
 	elif screen._tokens.has(unit_id):
 		screen._tokens[unit_id].pop_blocked(text)
 
@@ -256,8 +256,8 @@ func _on_skill(event: Dictionary) -> void:
 	elif _from_you(event["unit"]):
 		if event["unit"] == "player":
 			screen._you_bar.set_mana(0, screen.sim.commander.max_mana)
-		screen._you_figure.cast(screen.pace())
-		screen._you_figure.pop(event["name"], UiKit.SKILL_COLOR.lightened(0.3))
+		screen._portrait.cast(screen.pace())
+		screen._portrait.pop(event["name"], UiKit.SKILL_COLOR.lightened(0.3))
 	var by := screen.sim.find_unit(event["unit"])
 	if event.has("area") and by != null and by.team == BattleSim.Team.PLAYER:
 		AimCircle.flash(screen._board, event["area"], UiKit.element_color(by.element))
@@ -319,7 +319,7 @@ func _token_point(unit_id: String) -> Vector2:
 
 func _token_center(unit_id: String) -> Vector2:
 	if _from_you(unit_id):
-		return screen._fx.to_local(screen._you_figure.chest())
+		return screen._fx.to_local(screen._portrait.chest())
 	var token: UnitToken = screen._tokens.get(unit_id)
 	if token == null:
 		return Vector2.ZERO

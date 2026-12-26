@@ -99,7 +99,7 @@ func _show_below(what: BattleScreen.Lies) -> void:
 	_sync_prep_ui()
 
 
-## A click beside everything closes the summary.
+## A click beside everything closes the DetailsPanel.
 func _on_field_clicked() -> void:
 	_deselect()
 	_sync_prep_ui()
@@ -153,7 +153,7 @@ func _sync_prep_ui() -> void:
 	screen._team.row.visible = heroes or carried.has("hero_cell")
 	screen._team.row.set_carry(carried)
 	# The hand steps aside for Details and a carried piece, and comes back by itself.
-	screen._hand_view.visible = not (heroes or screen._team.hero_panel.visible or not carried.is_empty())
+	screen._hand_view.visible = not (heroes or not carried.is_empty())
 
 
 ## What waits on the equip screen: loose skills that fit a free slot, and merges.
@@ -268,7 +268,7 @@ func _show_prep_board() -> void:
 			card.level, false, card.items.size())
 		token.set_origin(card.origin, true, UnitSprite.merged_look(card))
 		token.draggable = true
-		token.clicked.connect(screen._team.select.bind(card))
+		token.clicked.connect(screen._team.open.bind(card))
 		token.set_meta(&"hero", card)
 		token.set_hp(int(round((1.0 - card.wound) * 100)), 100)
 		var shown := RunState.preview_unit(card)
