@@ -48,10 +48,10 @@ var _origin := Vector2i.ZERO ## Of the line's dot grid.
 
 
 ## A look (index in LOOKS) and a line for tests and films; left out, both are random.
-func _init(p_look: int = -1, p_line: String = "") -> void:
+func _init(p_look: int = -1, p_line: String = "", target_dead: bool = false) -> void:
 	name = "PerfectFx"
 	look = p_look if p_look >= 0 else _other_look()
-	line = p_line if p_line != "" else _other_line()
+	line = p_line if p_line != "" else _other_line(target_dead)
 	_last_look = look
 	_last_line = line
 	word = Looks.build(look)
@@ -71,8 +71,8 @@ static func _other_look() -> int:
 	return pick + 1 if _last_look >= 0 and pick >= _last_look else pick
 
 
-static func _other_line() -> String:
-	var lines := PerfectLines.ALL.duplicate()
+static func _other_line(target_dead: bool) -> String:
+	var lines := PerfectLines.fitting(target_dead)
 	lines.erase(_last_line)
 	return lines[_rng.randi_range(0, lines.size() - 1)]
 

@@ -6,17 +6,21 @@ extends RefCounted
 ## that reaches it gives one `perfect` event.
 ## A blow is everything between open() and close(): a card, SKILL, own skill or recipe; blows inside
 ## it belong to it. Outside of one every hit is its own blow.
+## Outside of a blow, the basic attacks and Burn of one unit also add up over a turn for the PERFECT only
+## (TurnBlow). An enemy shows one PERFECT per turn at most.
 
 var _shares: Dictionary = {} ## Unit -> the most of its max HP one blow takes.
 var _start: Dictionary = {} ## Unit -> HP when the open blow began.
 var _dealt: Dictionary = {} ## Unit -> what the open blow did to it, also past the limit.
 var _told: bool = false ## The open blow showed its PERFECT.
 var _depth: int = 0
+var _turns := TurnBlow.new()
 
 
 ## After the units are placed (and the bosses marked).
 func setup(sim: BattleSim, encounter: EncounterData) -> void:
 	_shares.clear()
+	_turns.clear()
 	if sim.world > sim.rules.worlds_per_run or encounter.kind == EncounterData.Kind.NORMAL:
 		return
 	if encounter.kind == EncounterData.Kind.BOSS:
@@ -52,8 +56,16 @@ func note(sim: BattleSim, unit: BattleUnit, loss: int) -> void:
 	if _depth == 0 or not _shares.has(unit):
 		return
 	_dealt[unit] = int(_dealt.get(unit, 0)) + loss
-	if not _told and _dealt[unit] >= _most(unit):
+	if not _told and _dealt[unit] >= _most(unit) and _turns.claim(sim.turn, unit):
 		_told = true
+		sim._emit("perfect", {"target": unit.id})
+
+
+## A basic attack or Burn tick of `source` on `unit`, before the limit. Inside a blow it does not count.
+func note_turn(sim: BattleSim, source: BattleUnit, unit: BattleUnit, loss: int) -> void:
+	if _depth > 0 or loss <= 0 or not _shares.has(unit) or source == null or source.team != BattleSim.Team.PLAYER:
+		return
+	if _turns.add(sim.turn, source, unit, loss) >= _most(unit) and _turns.claim(sim.turn, unit):
 		sim._emit("perfect", {"target": unit.id})
 
 
@@ -61,6 +73,8 @@ func note(sim: BattleSim, unit: BattleUnit, loss: int) -> void:
 func say_perfect(sim: BattleSim, unit: BattleUnit) -> void:
 	if not _told:
 		_told = true
+		if not _turns.claim(sim.turn, unit):
+			return
 		sim._emit("perfect", {"target": unit.id})
 
 

@@ -16,10 +16,11 @@ func run() -> void:
 	_test_preview()
 	_test_single_hits()
 	_test_perfect()
+	_test_turn_perfect()
 
 
 ## Two enemies with 1000 HP: the first is the toughest type, the second a mob beside it.
-func _fight(kind: EncounterData.Kind, act: int = 2) -> BattleSim:
+func _fight(kind: EncounterData.Kind, act: int = 2, hero_ids: Array = []) -> BattleSim:
 	var base: EncounterData = t.lib.encounters[&"slimes"]
 	var encounter := EncounterData.new()
 	encounter.id = &"blow_test"
@@ -31,9 +32,12 @@ func _fight(kind: EncounterData.Kind, act: int = 2) -> BattleSim:
 		slot.unit = unit
 		slot.cell = Vector2i(2 + i * 2, 1)
 		encounter.enemies.append(slot)
-	var sim := BattleSim.new(t.lib.rules, 100000, 100000, [], encounter, 1, [] as Array[RelicData], 3, act)
+	var heroes: Array = []
+	for i in hero_ids.size():
+		heroes.append({"card": CardInstance.new(t.card(hero_ids[i])), "cell": Vector2i(i + 1, 6)})
+	var sim := BattleSim.new(t.lib.rules, 100000, 100000, heroes, encounter, 1, [] as Array[RelicData], 3, act)
 	# Only the two of the encounter, without the extras of later worlds.
-	sim.units.resize(2)
+	sim.units.assign(sim.living(BattleSim.Team.ENEMY).slice(0, 2) + sim.living(BattleSim.Team.PLAYER))
 	for unit in sim.units:
 		unit.max_hp = 1000
 		unit.hp = 1000
@@ -134,3 +138,61 @@ func _test_perfect() -> void:
 	var tick := _fight(EncounterData.Kind.ELITE)
 	tick.lose_hp(tick.units[0], 5000, "Burn")
 	t.check(_perfects(tick).is_empty(), "a hit outside of a card is not PERFECT")
+
+
+## A fight like _fight() with two heroes; units[0] is still the one with the limit.
+func _team_fight(kind: EncounterData.Kind, act: int = 2) -> BattleSim:
+	var sim := _fight(kind, act, ["tide_guardian", "tide_guardian"])
+	for unit in sim.units:
+		unit.crit_chance = 0
+	return sim
+
+
+func _attack(sim: BattleSim, hero: int = 0) -> void:
+	sim.deal_damage(sim.living(BattleSim.Team.PLAYER)[hero], sim.units[0], 400, true)
+
+
+func _burn(sim: BattleSim, hero: int = 0) -> void:
+	sim.lose_hp(sim.units[0], 400, "Burn", sim.living(BattleSim.Team.PLAYER)[hero])
+
+
+func _test_turn_perfect() -> void:
+	var attacks := _team_fight(EncounterData.Kind.BOSS)
+	_attack(attacks)
+	t.check(_perfects(attacks).is_empty(), "one attack below the line is not PERFECT")
+	_attack(attacks)
+	t.check(_perfects(attacks) == [attacks.units[0].id], "the attacks of one hero over the line are PERFECT")
+	var both := _team_fight(EncounterData.Kind.BOSS)
+	_attack(both)
+	_burn(both)
+	t.check(_perfects(both) == [both.units[0].id], "attacks plus the Burn of the same hero are PERFECT")
+	var split := _team_fight(EncounterData.Kind.BOSS)
+	_attack(split, 0)
+	_burn(split, 1)
+	t.check(_perfects(split).is_empty(), "two heroes together are not PERFECT")
+	var turns := _team_fight(EncounterData.Kind.BOSS)
+	_attack(turns)
+	turns.run_turn()
+	turns.take_events()
+	_burn(turns)
+	t.check(_perfects(turns).is_empty(), "spread over two turns is not PERFECT")
+	var card := _team_fight(EncounterData.Kind.BOSS)
+	card.play_spell(_card(3))
+	t.check(_perfects(card).size() == 1, "the card is PERFECT")
+	_attack(card)
+	_burn(card)
+	t.check(_perfects(card).is_empty(), "no second PERFECT that turn")
+	for plain: BattleSim in [_team_fight(EncounterData.Kind.NORMAL), _team_fight(EncounterData.Kind.BOSS, t.lib.rules.worlds_per_run + 1)]:
+		_attack(plain)
+		_burn(plain)
+		t.check(_perfects(plain).is_empty(), "no PERFECT for a turn in a normal fight or Eternal")
+	var shown := _team_fight(EncounterData.Kind.BOSS)
+	_attack(shown)
+	DamagePreview.card(shown, _card(3))
+	t.check(_perfects(shown).is_empty(), "a preview shows no PERFECT")
+	_burn(shown)
+	t.check(_perfects(shown) == [shown.units[0].id], "and leaves the tally as it was")
+	var without := _team_fight(EncounterData.Kind.NORMAL)
+	_attack(without)
+	_burn(without)
+	t.check(without.units[0].hp == both.units[0].hp and both.units[0].hp < 1000, "the tally leaves HP as it is")

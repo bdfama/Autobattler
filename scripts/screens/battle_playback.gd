@@ -123,7 +123,7 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 				if hit_token != null:
 					hit_token.play_hit()
 			"lose_hp":
-				_on_hp_change(event["target"], event["hp"], -event["amount"], Color("c77dff"))
+				on_lose_hp(event, with_shots)
 			"heal":
 				_on_hp_change(event["target"], event["hp"], event["amount"], Color("7fd69c"))
 			"block":
@@ -276,7 +276,7 @@ func _apply_events(events: Array[Dictionary], with_shots: bool = true) -> void:
 				_show_surge(event)
 			"perfect":
 				if with_shots:
-					_show_perfect()
+					show_perfect(event["target"])
 			"draw_request":
 				var drawn := screen.deck.draw(event["count"])
 				if screen.deck.reshuffled:
@@ -507,18 +507,33 @@ func _on_damage(event: Dictionary, loud: bool = true) -> void:
 		font_size = 17
 		color = Color("a9b2b5")
 	var grade := hit_grade(event)
-	if grade == HitSize.Size.BIG:
-		font_size = screen.BIG_HIT_FONT
+	font_size = _step_up(grade, font_size, loud)
+	if grade != HitSize.Size.MEGA:
+		if event.get("crit", false):
+			_sound("crit", -2.0)
+		else:
+			_sound("hit", -13.0 if effect < 0 else -7.0, 30)
+	_on_hp_change(event["target"], event["hp"], -event["amount"], color, font_size, "!" if effect > 0 else "",
+		grade == HitSize.Size.MEGA)
+
+
+## Burn on an enemy takes the number steps of hits, in Fire; other losses keep their own color.
+func on_lose_hp(event: Dictionary, loud: bool = true) -> void:
+	var unit := screen.sim.find_unit(event["target"])
+	var burn: bool = event.get("cause", "") == "Burn" and unit != null and unit.team == BattleSim.Team.ENEMY
+	var grade := hit_grade(event) if burn else HitSize.Size.NORMAL
+	_on_hp_change(event["target"], event["hp"], -event["amount"],
+		UiKit.element_color(CardData.Element.FIRE) if burn else Color("c77dff"),
+		_step_up(grade, 22, loud) if burn else 18, "", grade == HitSize.Size.MEGA, burn)
+
+
+## The step of a number: its font size, and the sound and shake of a mega one.
+func _step_up(grade: HitSize.Size, font_size: int, loud: bool) -> int:
 	if grade == HitSize.Size.MEGA:
 		_sound("mega", -6.0 if screen._detonating else 0.0, 150)
 		if loud:
 			screen._fx.shake(4.0, 0.2)
-	elif event.get("crit", false):
-		_sound("crit", -2.0)
-	else:
-		_sound("hit", -13.0 if effect < 0 else -7.0, 30)
-	_on_hp_change(event["target"], event["hp"], -event["amount"], color, font_size, "!" if effect > 0 else "",
-		grade == HitSize.Size.MEGA)
+	return screen.BIG_HIT_FONT if grade == HitSize.Size.BIG else font_size
 
 
 ## Only hits on enemies that are not resisted count as big.
@@ -530,7 +545,7 @@ func hit_grade(event: Dictionary) -> HitSize.Size:
 
 
 func _on_hp_change(unit_id: String, hp: int, delta: int, color: Color, font_size: int = 18, suffix: String = "",
-		mega: bool = false) -> void:
+		mega: bool = false, burn: bool = false) -> void:
 	if unit_id == "player":
 		if screen._you_hp >= 0:
 			screen._you_hp = hp
@@ -557,9 +572,9 @@ func _on_hp_change(unit_id: String, hp: int, delta: int, color: Color, font_size
 			var text := "%s%s%s" % ["+" if delta > 0 else "", UiKit.number(delta), suffix]
 			if mega:
 				screen._number_left = maxf(screen._number_left, seconds + UnitToken.MEGA_EXTRA)
-				token.pop_mega(text, seconds + UnitToken.MEGA_EXTRA)
+				token.pop_mega(text, seconds + UnitToken.MEGA_EXTRA, burn)
 			else:
-				token.pop_number(text, color, font_size, seconds, screen._ultimate.number_shift())
+				token.pop_number(text, color, font_size, seconds, screen._ultimate.number_shift(), burn)
 
 
 ## Block that took (part of) a hit floats as its own number with a shield.
@@ -601,10 +616,11 @@ func _show_world_end(event: Dictionary, rest: Array[Dictionary]) -> void:
 
 
 ## HaloWisp says PERFECT!; a new one replaces the old one and nothing waits for it.
-func _show_perfect() -> void:
+func show_perfect(target: String) -> void:
+	var unit := screen.sim.find_unit(target)
 	for old in screen.find_children("PerfectFx*", "", false, false):
 		old.free()
-	screen.add_child(PerfectFx.new())
+	screen.add_child(PerfectFx.new(-1, "", unit != null and not unit.is_alive()))
 	_sound("recipe_perfect")
 
 

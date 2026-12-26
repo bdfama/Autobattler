@@ -33,11 +33,16 @@ const NUMBER_TIME := 1.2
 const MEGA_FONT := 60
 const MEGA_Z := 45
 const MEGA_EXTRA := 0.5
+## Burn numbers start this low on the unit and lie under every hit number, so they never hide one.
+const BURN_DROP := 0.7
+const BURN_Z := 19
 const MEGA_SHADER := "shader_type canvas_item;
 uniform float height = 60.0;
+uniform vec3 above : source_color = vec3(1.0, 0.91, 0.36);
+uniform vec3 below : source_color = vec3(1.0, 0.45, 0.08);
 varying float down;
 void vertex() { down = VERTEX.y / height; }
-void fragment() { COLOR.rgb = mix(vec3(1.0, 0.91, 0.36), vec3(1.0, 0.45, 0.08), smoothstep(0.3, 0.8, down)); }"
+void fragment() { COLOR.rgb = mix(above, below, smoothstep(0.3, 0.8, down)); }"
 
 static var _mega_shader: Shader
 ## Body movement of units without an animation sheet, in pixels.
@@ -1033,32 +1038,36 @@ func set_aimed(on: bool, color: Color = Color.WHITE) -> void:
 	queue_redraw()
 
 
-## `shift` keeps numbers that come in quick succession apart.
-func pop_number(text: String, color: Color, font_size: int = 18, seconds: float = NUMBER_TIME, shift: Vector2 = Vector2.ZERO) -> void:
+## `shift` keeps numbers that come in quick succession apart; `burn` puts it low, under the hits.
+func pop_number(text: String, color: Color, font_size: int = 18, seconds: float = NUMBER_TIME, shift: Vector2 = Vector2.ZERO,
+		burn: bool = false) -> void:
 	var number := _outlined(text, font_size, color)
 	number.add_theme_constant_override("outline_size", 5)
-	number.z_index = 20
+	number.z_index = BURN_Z if burn else 20
+	if burn:
+		number.name = "Burn"
 	# Not faded or moved with the token: the number of the last hit stays readable.
 	number.top_level = true
 	add_child(number)
-	var from := get_global_transform() * Vector2(size.x / 2.0 - 16 + randf_range(-8.0, 8.0), _pop_top() + 4.0) + shift
+	var from := get_global_transform() * Vector2(size.x / 2.0 - 16 + randf_range(-8.0, 8.0), size.y * BURN_DROP if burn else _pop_top() + 4.0) + shift
 	number.position = from
 	var tween := number.create_tween()
-	tween.tween_property(number, "position:y", from.y - 36.0, seconds * 0.35).set_ease(Tween.EASE_OUT)
+	tween.tween_property(number, "position:y", from.y - (8.0 if burn else 36.0), seconds * 0.35).set_ease(Tween.EASE_OUT)
 	tween.tween_interval(seconds * 0.4)
 	tween.tween_property(number, "modulate:a", 0.0, seconds * 0.25)
 	tween.tween_callback(number.queue_free)
 
 
 ## A mega hit: large pixel digits from gold to orange that punch in, above every other
-## number, kept under the header and inside the screen.
-func pop_mega(text: String, seconds: float) -> void:
+## number, kept under the header and inside the screen. A mega Burn (`burn`) is a fire ramp,
+## low on the unit and under the hit numbers.
+func pop_mega(text: String, seconds: float, burn: bool = false) -> void:
 	var number := Control.new()
-	number.name = "Mega"
+	number.name = "BurnMega" if burn else "Mega"
 	number.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	number.top_level = true
-	number.z_as_relative = false
-	number.z_index = MEGA_Z
+	number.z_as_relative = burn
+	number.z_index = BURN_Z if burn else MEGA_Z
 	var font := UiKit.title_font()
 	var area := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, MEGA_FONT)
 	number.size = area
@@ -1081,17 +1090,21 @@ func pop_mega(text: String, seconds: float) -> void:
 			var shaded := ShaderMaterial.new()
 			shaded.shader = _mega_shader
 			shaded.set_shader_parameter("height", area.y)
+			if burn:
+				var fire := UiKit.element_color(CardData.Element.FIRE)
+				shaded.set_shader_parameter("above", fire.lightened(0.45))
+				shaded.set_shader_parameter("below", fire.darkened(0.1))
 			label.material = shaded
 		number.add_child(label)
 	add_child(number)
-	var from := get_global_transform() * Vector2(size.x / 2.0, _pop_top())
-	from = mega_place(from - Vector2(area.x / 2.0, area.y * 0.6), area)
+	var from := get_global_transform() * Vector2(size.x / 2.0, size.y * BURN_DROP if burn else _pop_top())
+	from = mega_place(from - Vector2(area.x / 2.0, 0.0 if burn else area.y * 0.6), area)
 	number.position = from
 	number.scale = Vector2.ONE * 2.0
 	var tween := number.create_tween()
 	tween.tween_property(number, "scale", Vector2.ONE * 0.9, 0.12).set_ease(Tween.EASE_IN)
 	tween.tween_property(number, "scale", Vector2.ONE, 0.1)
-	tween.tween_property(number, "position:y", mega_place(from - Vector2(0, 24), area).y, seconds * 0.35).set_ease(Tween.EASE_OUT)
+	tween.tween_property(number, "position:y", mega_place(from - Vector2(0, 8 if burn else 24), area).y, seconds * 0.35).set_ease(Tween.EASE_OUT)
 	tween.tween_interval(seconds * 0.4)
 	tween.tween_property(number, "modulate:a", 0.0, seconds * 0.25)
 	tween.tween_callback(number.queue_free)
