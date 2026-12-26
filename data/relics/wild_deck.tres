@@ -20,5 +20,4 @@ id = &"wild_deck"
 display_name = "Wild Deck"
 art = ExtResource("art")
 rarity = 3
-start_choice = true
 effects = Array[ExtResource("1")]([SubResource("rule")])

@@ -100,7 +100,7 @@ func _test_run_bar() -> void:
 	bar = screen.get_node("WorldBar")
 	t.check(bar.get_node("World_1/Dots").get_meta("states") == [&"done", &"done", &"done"], "a past world is done")
 	t.check(range(1, 3).all(func(w: int) -> bool: return bar.get_node("World_%d" % w).has_node("Boss")), "beaten bosses show")
-	t.check(_text(bar.get_node("World_2"), "Gives") == "Room for 4 heroes", "the last slot")
+	t.check(_text(bar.get_node("World_2"), "Gives") == "A chest", "the finale gives no slot")
 	await _close(screen)
 	state.act = 3
 	state._generate_map()

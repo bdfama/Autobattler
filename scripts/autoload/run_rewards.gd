@@ -71,6 +71,7 @@ static func open_chest(run: Node) -> void:
 
 
 ## Called after a battle. Returns the next screen.
+## A win in Eternal gives only gold: no rewards screen, the map after a fight and the shop after a boss.
 ## `player_hp`: the Player's HP at the end of the fight, in fight points (PlayerHp).
 ## `wounds`: CardInstance -> fraction of HP missing for heroes that survived.
 ## `seconds`: length of the fight, -1 if unknown.
@@ -121,6 +122,7 @@ static func finish_battle(run: Node, winner: String, player_hp: int, downed: Arr
 		run.fight_rating = {}
 		run._pace_turns = 0
 	run._pace_noted = false
+	var eternal: bool = run.is_eternal()
 	bury(run, dead)
 	var encounter: EncounterData = run.current_encounter()
 	run.last_gold_reward = roll_battle_gold(run)
@@ -133,14 +135,15 @@ static func finish_battle(run: Node, winner: String, player_hp: int, downed: Arr
 	grow_relics(run, not downed.is_empty(), team_changed, seconds)
 	add_scars(run, wounds)
 	if run.map[run.current_node].type == MapNode.Type.BOSS:
-		# Every boss gives a relic. The last boss of an act opens the next act.
-		run.pending_relic_choice = true
+		# Every boss of the run gives a relic. The last boss of an act opens the next act.
 		run.has_ban_breaker = false
 		run.bosses_beaten += 1
-		open_chest(run)
-		# The first three also give a totem to classes that place no heroes.
-		if not run.places_heroes():
-			run._offer_totems()
+		if not eternal:
+			run.pending_relic_choice = true
+			open_chest(run)
+			# The first three also give a totem to classes that place no heroes.
+			if not run.places_heroes():
+				run._offer_totems()
 		# Everyone is whole again the moment the boss falls.
 		run.hp = run.max_hp
 		for card in run.deck:
@@ -148,7 +151,7 @@ static func finish_battle(run: Node, winner: String, player_hp: int, downed: Arr
 		if run.map[run.current_node].floor_index == run.act_floors() - 1:
 			var spells := RunMap.spells_ahead(run)
 			run.pending_next_act = true
-			run.card_raise = not CardRaise.raisable(run).is_empty()
+			run.card_raise = not eternal and not CardRaise.raisable(run).is_empty()
 			if spells:
 				for i in run.rules.boss_spells:
 					run._queue_pick(&"deck_spell", &"boss")["world"] = run.act
@@ -157,15 +160,28 @@ static func finish_battle(run: Node, winner: String, player_hp: int, downed: Arr
 				run._goal_event(&"boss_world_2")
 			if run.act == run.rules.worlds_per_run and not run.cleared_all_acts:
 				clear_all_acts(run)
-		run.changed.emit()
-		return "rewards"
-	run.pending_relic_choice = false
+	else:
+		run.pending_relic_choice = false
+	if eternal:
+		_skip_rewards(run)
 	run.changed.emit()
-	return "rewards"
+	if not eternal:
+		return "rewards"
+	return "shop" if run.pending_next_act else "map"
+
+
+## Nothing is handed out, and nothing from before is left waiting.
+static func _skip_rewards(run: Node) -> void:
+	run._drop_free_offers()
+	run.card_raise = false
+	run.chest_turns = 0
+	run.chest_seconds = 0.0
+	run.chest_par_turns = 0
+	run.rewards_done = true
 
 
 ## Fallen heroes are gone for good, a merged one with both halves; their gear goes to the bag,
-## unlocked. Together they queue one pick of a new hero.
+## unlocked. Together they queue one pick of a new hero, not in Eternal (the shop buys them back).
 static func bury(run: Node, dead: Array[CardInstance]) -> void:
 	if dead.is_empty():
 		return
@@ -178,6 +194,8 @@ static func bury(run: Node, dead: Array[CardInstance]) -> void:
 		run.remove_card(hero)
 		hero.wound = 0.0
 		run.fallen.append(hero)
+	if run.is_eternal():
+		return
 	var lowest := 0
 	for hero in run.heroes():
 		lowest = hero.level if lowest == 0 else mini(lowest, hero.level)

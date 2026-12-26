@@ -698,6 +698,16 @@ func offer_start_relics(options: Array[RelicData]) -> bool:
 	return RunPicks.offer_start_relics(self, options)
 
 
+## Free rerolls left for the waiting start relic pick; 0 without one.
+func start_relic_rerolls_left() -> int:
+	return RunPicks.start_relic_rerolls_left(self)
+
+
+## Three other relics for the waiting start relic pick. False without a reroll or another relic.
+func reroll_start_relics() -> bool:
+	return RunPicks.reroll_start_relics(self)
+
+
 ## The cards that come with `relic` in the waiting start relic pick; none without an element.
 func start_relic_cards(relic: RelicData) -> Array[CardData]:
 	return RunPicks.start_relic_cards(self, relic)

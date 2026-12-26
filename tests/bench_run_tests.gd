@@ -33,7 +33,7 @@ func run() -> void:
 	run_state.deck.append(CardInstance.new(extra))
 	t.check(run_state.heroes().size() == 4 and run_state.roster_limit() == 3, "an old save keeps what it has")
 	run_state.act = 20
-	t.check(run_state.roster_limit() == rules.roster_size, "never above roster_size")
+	t.check(run_state.roster_limit() == 5, "Eternal gives no more room")
 
 	var items: Array = ["flame_edge", "concussion"]
 	for id: String in items:

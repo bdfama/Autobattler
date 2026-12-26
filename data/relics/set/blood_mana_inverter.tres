@@ -23,6 +23,5 @@ id = &"blood_mana_inverter"
 display_name = "Blood-Charge Inverter"
 art = ExtResource("art")
 rarity = 3
-start_choice = true
 needs_heroes = true
 effects = Array[ExtResource("1")]([SubResource("rule")])
