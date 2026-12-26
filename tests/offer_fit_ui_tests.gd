@@ -33,8 +33,6 @@ func run() -> void:
 			infos.append(found)
 	for relic: RelicData in db.library.relics.values():
 		infos.append(popup_script.relic_info(relic))
-	for charm: CharmData in db.library.charms.values():
-		infos.append(popup_script.charm_info(charm))
 	var bad: PackedStringArray = []
 	var voltstrider := 0
 	for info in infos:

@@ -2,8 +2,7 @@ class_name MultView
 extends Control
 ## The Mult of a fight, left of the field: a big "x1.4", beside it the element played last (the
 ## next card must fit it) and the length of the combo, and under the number the trail of what was
-## played, chain jumps of charms with a small diamond. It pops when it rises; a charm's gain floats
-## at its seat (CharmBar), not here. Hover: what built it and what each element does next.
+## played. It pops when it rises. Hover: what built it and what each element does next.
 
 const SIZE := Vector2(150, 94)
 const RULE := "Chain: same element +%s, opposite +%s, after a Bridge +%s.\nBridge: fits everything, +%s.\nDetonate: double Mult, then start over.\nA wrong element breaks the combo."
@@ -18,8 +17,6 @@ const ELEMENTS: Array[int] = [CardData.Element.FIRE, CardData.Element.WATER, Car
 const FLOAT_SECONDS := 1.1
 const BREAK_COLOR := Color("ff5340")
 const TRAIL_LENGTH := 6
-## Trail type of a jump a charm made (no card).
-const JUMP := -1
 const LAST_SIDE := 64.0
 
 var value: float = 1.0
@@ -27,7 +24,7 @@ var value: float = 1.0
 var sealed: int = CardData.Element.NEUTRAL
 var _seal: Control
 
-## Played since the combo started, oldest first: [element, CardData.ComboType or JUMP].
+## Played since the combo started, oldest first: [element, CardData.ComboType].
 var trail: Array = []
 
 var _number := Label.new()
@@ -86,14 +83,6 @@ func push_trail(element: int, type: int, breaks: bool) -> void:
 	_show_trail()
 
 
-## A `charm` event of the fight: a jump of the chain joins the trail.
-func on_charm(event: Dictionary) -> void:
-	if not event["worked"] or event["element"] == CardData.Element.NEUTRAL:
-		return
-	trail.append([event["element"], JUMP])
-	_show_trail()
-
-
 func _show_trail() -> void:
 	if trail.size() > TRAIL_LENGTH:
 		trail.pop_front()
@@ -107,24 +96,7 @@ func _show_trail() -> void:
 			icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		else:
 			icon = element_icon(entry[0], 22)
-		if entry[1] == JUMP:
-			icon.add_child(_jump_mark())
 		_trail_row.add_child(icon)
-
-
-## A small gold diamond in the corner of a trail icon.
-static func _jump_mark() -> Control:
-	var mark := Control.new()
-	mark.name = "Jump"
-	mark.position = Vector2(12, 12)
-	mark.size = Vector2(12, 12)
-	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	mark.draw.connect(func() -> void:
-		for part: Array in [[6.0, UiKit.OUTLINE], [4.0, UiKit.GOLD]]:
-			var r: float = part[0]
-			mark.draw_colored_polygon(PackedVector2Array([Vector2(6, 6 - r), Vector2(6 + r, 6),
-				Vector2(6, 6 + r), Vector2(6 - r, 6)]), part[1]))
-	return mark
 
 
 ## The round socket beside the number. It stays empty until an element is played.
@@ -209,7 +181,7 @@ func on_event(event: Dictionary, mult: TeamMult) -> void:
 	_number.scale = Vector2.ONE * 1.45
 	_tween = create_tween()
 	_tween.tween_property(_number, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	if int(event["index"]) < 0: # A charm's gain floats at its seat.
+	if int(event["index"]) < 0: # No card played it, so the gain is named here.
 		_float_text(gain_text(event["gain"]), Color("ffe38a"), event["id"], mult.last_element)
 	Sfx.play_chain(1 + mini(mult.streak, 5))
 
@@ -228,7 +200,7 @@ static func next_lines(mult: TeamMult) -> PackedStringArray:
 	for element: int in ELEMENTS:
 		var fits := mult.fits(element)
 		var gain := mult.preview(element, 1, CardData.ComboType.CHAIN) - mult.value()
-		# A wrong element that costs nothing: at x1, or a guard of a charm stops the break.
+		# A wrong element that costs nothing: at x1, or a guard stops the break.
 		var saved := not fits and absf(gain) <= 0.0001 and mult.value() > 1.0
 		var text := gain_text(gain) if absf(gain) > 0.0001 else "+0" if fits or saved else "x1.0"
 		var note := "" if fits or saved else " (breaks)"
@@ -308,13 +280,12 @@ static func font_size_for(amount: float) -> int:
 	return roundi(remap(clampf(amount, 1.0, FULL_SIZE_AT), 1.0, FULL_SIZE_AT, FONT_MIN, FONT_MAX))
 
 
-## The rows of TeamMult as lines: "Combo +0.4", "Alloy Charm x1.5".
+## The rows of TeamMult as lines: "Combo +0.4".
 static func breakdown(total: float, rows: Array) -> String:
 	var lines: PackedStringArray = ["Mult %s" % text_of(total)]
 	for row: Dictionary in rows:
 		var id: StringName = row["id"]
-		var charm: CharmData = CardDB.library.charms.get(id)
-		var title: String = "Combo" if id == &"cards" else (charm.display_name if charm != null else String(id).capitalize())
+		var title: String = "Combo" if id == &"cards" else String(id).capitalize()
 		var count: int = row["count"]
 		var amount: String = text_of(row["amount"]) if row["op"] == &"times" else gain_text(row["amount"])
 		lines.append("%s %s%s" % [title, amount, " (%d times)" % count if count > 1 and id != &"cards" else ""])
@@ -349,22 +320,13 @@ func _show_break(gain: float, word: String = "Broken") -> void:
 	_float_text("%s %s" % [word, gain_text(gain)], BREAK_COLOR)
 
 
-## A text with the charm or the element of the card that did it, rising beside the number.
+## A text with the element of the card that did it, rising beside the number.
 func _float_text(text: String, color: Color, id: StringName = &"", element: int = CardData.Element.NEUTRAL) -> void:
 	var row := HBoxContainer.new()
 	row.name = "Gain"
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", 3)
-	var charm: CharmData = CardDB.library.charms.get(id)
-	if charm != null:
-		var icon := TextureRect.new()
-		icon.texture = charm.art
-		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		icon.custom_minimum_size = Vector2(24, 24)
-		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(icon)
-	elif element != CardData.Element.NEUTRAL:
+	if element != CardData.Element.NEUTRAL:
 		row.add_child(element_icon(element, 22))
 	var label := UiKit.heading(text, 22, color)
 	label.add_theme_color_override("font_outline_color", UiKit.OUTLINE)
@@ -373,7 +335,7 @@ func _float_text(text: String, color: Color, id: StringName = &"", element: int 
 	row.add_child(label)
 	var width := _number.get_theme_font("font").get_string_size(_number.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
 		font_size_for(value)).x
-	# Several at once (card and charms): each in its own line, one after the other.
+	# Several at once: each in its own line, one after the other.
 	var waiting := 0
 	for child in get_children():
 		if child is HBoxContainer and not child.is_queued_for_deletion():

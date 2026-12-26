@@ -50,7 +50,7 @@ func _how_to_edit() -> Dictionary:
 	return {
 		"change": "Change the value of a field in wisphalo_content.json. Keep the ids: they tell which entry it is. The fields and their allowed values are under \"fields\" below.",
 		"free_to_edit": "Names, texts, all numbers, rarity, element, cost, effects, statuses, buffs, decks, encounters and everything under rules.",
-		"needs_code": "What a hero skill slot does, a new \"rule\" name, a new kind of effect, a merge_skill or bond_skill for a hero without one, and what an existing rule does. Write it as a \"note\".",
+		"needs_code": "What a hero skill slot does, a new \"rule\" name, a new kind of effect, a merge_skill for a hero without one, and what an existing rule does. Write it as a \"note\".",
 		"note": "Add \"note\": \"what you want\" to any entry (or at the top of the file) for wishes in your own words. Notes are read by Claude and are not put in the game.",
 		"read_only": "Fields that start with _ are written by the game, for example _text. Changing them does nothing by itself: change the numbers they come from, or write a note.",
 		"left_out_fields": "A field that is not shown has its default value. Add it to use it. Taking an optional field out puts the default back.",
@@ -82,13 +82,13 @@ func _sections() -> Dictionary:
 	var result := {}
 	for section in ContentJson.SECTIONS:
 		result[section["name"]] = "List of %s, see fields" % section["type"]
-	result["heroes"] = "List of CardData, each with a unit (UnitData, plus its 16 skills), merge_skill (FusionSkillData) and bond_skill (BondData)"
+	result["heroes"] = "List of CardData, each with a unit (UnitData, plus its 16 skills), and merge_skill (FusionSkillData)"
 	result[ContentJson.RULES] = "One object with all general numbers of the game (GameRules)"
 	return result
 
 
 func _all_fields() -> Dictionary:
-	var types: Array[String] = ["CardData", "UnitData", "FusionSkillData", "BondData"]
+	var types: Array[String] = ["CardData", "UnitData", "FusionSkillData"]
 	for section in ContentJson.SECTIONS:
 		if not types.has(section["type"]):
 			types.append(section["type"])

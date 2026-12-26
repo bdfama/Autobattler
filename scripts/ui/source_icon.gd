@@ -17,8 +17,6 @@ static func find(kind: StringName, id: StringName, library: ContentLibrary, elem
 	match kind:
 		&"attack":
 			return _picture(UiKit.icon_texture("sword"), icon_side)
-		&"bond":
-			return BondHearts.create(2, 2, 1)
 		&"fusion": # Both elements it hits with.
 			var pair := _pair()
 			for each: int in [element, part_element]:

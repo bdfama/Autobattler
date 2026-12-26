@@ -93,8 +93,8 @@ func _test_treasure() -> void:
 	await _close(screen)
 
 
-## Wins a fight of `type` and opens the rewards screen. `extra` also gives a charm.
-func _win(type: MapNode.Type, class_id: StringName = &"warrior", downed_hero: bool = false, extra: bool = false) -> Control:
+## Wins a fight of `type` and opens the rewards screen.
+func _win(type: MapNode.Type, class_id: StringName = &"warrior", downed_hero: bool = false) -> Control:
 	state.start_run(db.library.classes[class_id], 31)
 	while not state.next_pick().is_empty():
 		state.take_pick(0)
@@ -111,8 +111,6 @@ func _win(type: MapNode.Type, class_id: StringName = &"warrior", downed_hero: bo
 		downed.append(state.heroes()[0])
 	state.finish_battle("player", PlayerHp.to_points(state.hp), downed)
 	state.pending_level_ups.clear()
-	if extra:
-		state.charm_offer.assign(db.library.charms.values().slice(0, 3))
 	var screen := await _open(REWARDS)
 	await _frames()
 	return screen
@@ -148,8 +146,6 @@ func _name_of(reward: Node) -> String:
 		return "none"
 	if reward is FreeChoice:
 		return String(reward.offer["kind"])
-	if reward is CharmPicker:
-		return "charm"
 	if reward is DeckPicker:
 		return "raise"
 	if reward is PickScreen:
@@ -167,12 +163,6 @@ func _settle(screen: Control, take: bool) -> void:
 			(reward.find_child("OfferPopup", true, false).find_child("Take", true, false) as Button).pressed.emit()
 		else:
 			(reward.find_child("CloseChoice", true, false) as Button).pressed.emit()
-	elif reward is CharmPicker:
-		if take:
-			state.charms.clear()
-			reward._pick(0)
-		else:
-			(reward.find_child("Skip", true, false) as Button).pressed.emit()
 	elif reward is PickScreen:
 		var level := reward.get_children().filter(
 				func(c: Node) -> bool: return c is LevelUpPicker and not c.is_queued_for_deletion())
@@ -265,7 +255,7 @@ func _test_order() -> void:
 
 func _test_take_nothing() -> void:
 	for class_id: StringName in [&"warrior", &"mage"]:
-		var screen := await _win(MapNode.Type.BOSS, class_id, false, true)
+		var screen := await _win(MapNode.Type.BOSS, class_id)
 		var relics: int = state.relics.size()
 		var deck: int = state.deck.size()
 		await _settle(screen, false)
@@ -274,18 +264,17 @@ func _test_take_nothing() -> void:
 		t.check(_up(screen) is FreeChoice and (_up(screen).find_child("CloseChoice", true, false) as Button).text == "Take nothing",
 				"shop ui: a free offer can be passed")
 		var before: int = state.pending_picks.filter(func(p: Dictionary) -> bool: return p["kind"] == &"deck_hero").size()
-		var seen := await _settle_all(screen, false)
-		t.check(seen.has("charm"), "shop ui: the charm comes by itself (%s)" % [seen])
+		await _settle_all(screen, false)
 		t.check(state.relics.size() == relics and screen._free.is_empty()
 				and (state.deck.size() == deck or before > 0), "shop ui: taking nothing gains nothing")
 		t.check(state.totem_offer.is_empty() and not state.pending_relic_choice
-				and state.charm_offer.is_empty() and state.pending_picks.is_empty(),
+				and state.pending_picks.is_empty(),
 				"shop ui: passed offers are gone for good")
 		await _close(screen)
 
 
 func _test_take_each() -> void:
-	var screen := await _win(MapNode.Type.BOSS, &"mage", false, true) # David's boss gives no cards.
+	var screen := await _win(MapNode.Type.BOSS, &"mage") # David's boss gives no cards.
 	await _settle(screen, true) # The chest.
 	if _up(screen) is DeckPicker: # The raise; its perk pick follows.
 		await _settle(screen, true)
@@ -308,11 +297,6 @@ func _test_take_each() -> void:
 	await _settle(screen, true)
 	while _up(screen) is LevelUpPicker:
 		await _settle(screen, true)
-	var charms: bool = state.rules.charms_enabled
-	state.rules.charms_enabled = true # Off in the data for now.
-	await _settle(screen, true)
-	t.check(state.charms.size() == 1 and state.charm_offer.is_empty(), "shop ui: a free charm")
-	state.rules.charms_enabled = charms
 	await _settle_all(screen, true)
 	t.check(_up(screen) == null and state.pending_picks.is_empty(), "shop ui: all settled")
 	await _close(screen)
@@ -339,7 +323,6 @@ func _test_nothing_and_freed() -> void:
 	_start()
 	state.current_node = _node_of(MapNode.Type.ELITE)
 	state.pending_level_ups.clear()
-	state.last_bond_gains.clear()
 	state.new_unlocks.clear()
 	_went.clear()
 	var screen := await _open(REWARDS)

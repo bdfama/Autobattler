@@ -93,10 +93,6 @@ func _identity(hero: CardInstance) -> Control:
 	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	name_label.custom_minimum_size = Vector2(120, 0) # Else it wraps per letter before layout.
 	column.add_child(name_label)
-	if hero.bond > 0 and RunState.rules.hearts_enabled:
-		var hearts := BondHearts.create(hero.bond, 2)
-		hearts.name = "Hearts"
-		column.add_child(hearts)
 	column.add_child(_centered("Level %d %s" % [hero.level, UnitData.class_name_of(hero.data.unit.unit_class)], 13, UiKit.INK))
 	column.add_child(_centered("Best in: %s" % UnitData.zone_name(hero.data.unit.preferred_zone), 13, UiKit.MUTED))
 	if hero.origin != CardInstance.Origin.NONE:

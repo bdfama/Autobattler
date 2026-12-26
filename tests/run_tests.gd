@@ -131,7 +131,6 @@ func _initialize() -> void:
 	if _mine(): await _test_battle_speed()
 	if _mine(): await _test_hero_row()
 	if _mine(): await _with_templates(func() -> void: _test_skill_popups())
-	if _mine(): await _test_health_at_places()
 	if _mine(): await _with_templates(func() -> void: _test_class_heroes())
 	if _mine(): await _with_templates(func() -> void: _test_aimed_skills())
 	if _mine(): _test_light_root_shock()
@@ -220,7 +219,6 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/terms_tests.gd").new(self).run() # terms
 	if _mine(): preload("res://tests/gold_tests.gd").new(self).run() # gold
 	if _mine(): preload("res://tests/unlock_facts_tests.gd").new(self).run() # unlockfacts
-	if _mine(): await preload("res://tests/bond_ui_tests.gd").new(self).run()
 	if _mine(): preload("res://tests/boss_sprite_tests.gd").new(self).run()
 	if _mine(): await preload("res://tests/boss_fx_tests.gd").new(self).run() # boss fx
 	if _mine(): await load("res://tests/run_end_tests.gd").new(self).run()
@@ -238,8 +236,6 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/guide_size_tests.gd").new().run(self) # guides
 	if _mine(): await _test_mult_view()
 	if _mine(): await _with_templates(func() -> void: await _test_skill_aiming())
-	if _mine(): await _test_charm_ui()
-	if _mine(): await preload("res://tests/charm_ui_tests.gd").new(self).run()
 	if _mine(): await load("res://tests/notes25dec_ui_tests.gd").new(self).run() # notes25dec_ui
 	if _mine(): load("res://tests/strong_weak_ui_tests.gd").new(self).run() # strong_weak_ui
 	if _mine(): await preload("res://tests/recipe_ui_tests.gd").new(self).run()
@@ -1055,26 +1051,6 @@ func _test_team_screen() -> void:
 	screen.show_tab(2)
 	await process_frame
 	check(screen.find_children("Tile_*", "Button", true, false).is_empty(), "no relics, no tiles")
-	var had_charms_enabled: bool = lib.rules.charms_enabled
-	lib.rules.charms_enabled = true
-	run.charms.assign(lib.charms.values().slice(0, 3))
-	screen.show_tab(2)
-	await process_frame
-	var seats: Control = screen.find_child("Charms", true, false)
-	check(seats.find_children("Charm_*", "Button", true, false).size() == lib.rules.charm_seats, "a seat per charm on the Relics tab")
-	var first: CharmData = run.charms[0]
-	seats._drop_on(Vector2.ZERO, {"charm_seat": 0}, 2)
-	check(run.charms[2] == first, "dragging a charm moves it")
-	await process_frame
-	for i in lib.charms.size():
-		run.charms.assign([lib.charms.values()[i]])
-		seats.refresh()
-		_press(seats, "Charm_0")
-		var charm_card := screen.find_child("OfferPopup", false, false)
-		check(charm_card != null and charm_card.fits(), "charm %s opens and fits" % run.charms[0].id)
-		charm_card.free()
-	run.charms.clear()
-	lib.rules.charms_enabled = had_charms_enabled
 	_check_reachable(screen, "0 relics")
 	for i in 40:
 		run.add_relic(_test_relic("many_%d" % i, CardData.Rarity.COMMON))
@@ -4277,29 +4253,6 @@ func _test_skill_popups() -> void:
 	chip.free()
 
 
-func _test_health_at_places() -> void:
-	var run := _fresh_run()
-	run.start_run(lib.classes[&"warrior"], 5)
-	_starters(run)
-	run.gold = 999
-	var hero := CardInstance.new(card("mosswarden"))
-	hero.wound = 0.5
-	run.deck.assign([hero])
-	run.board.clear()
-	var unit: BattleUnit = run.preview_unit(hero)
-	for place: String in ["well", "rest"]:
-		var screen: Control = load("res://scenes/screens/%s.tscn" % place).instantiate()
-		root.add_child(screen)
-		await process_frame
-		var row := screen.find_child("Portraits", true, false)
-		check(row.find_child("HpBar", true, false) != null
-			and row.find_child("Value", true, false).text == "%d/%d" % [unit.hp, unit.max_hp], "%s shows the HP of each hero" % place)
-		check(screen.find_child("Heal_%d" % hero.uid, true, false) != null and hero.wound == 0.5, "%s says who gets healed" % place)
-		_check_on_screen(screen, place + " with a wounded hero")
-		screen.free()
-	run.deck.clear()
-
-
 func _center(screen: Control, cell: Vector2i) -> Vector2:
 	return screen.get("_board").call("cell_center", cell)
 
@@ -4733,7 +4686,7 @@ func _test_spell_effects() -> void:
 	check(fight.call(false) == fight.call(true), "no working mods, same fight")
 
 
-## Shop, campfire and well: everything shows and stays on the 1280x720 screen.
+## The shop: everything shows and stays on the 1280x720 screen.
 func _test_place_screens() -> void:
 	await process_frame
 	var run := _fresh_run()
@@ -4793,17 +4746,6 @@ func _test_place_screens() -> void:
 			and shop.find_child("Offer_cards_0", true, false).find_child("Sold", true, false) != null, "sold places")
 	_check_on_screen(shop, "shop after buying")
 	shop.free()
-	for place: String in ["rest", "well"]:
-		var screen: Control = load("res://scenes/screens/%s.tscn" % place).instantiate()
-		root.add_child(screen)
-		await process_frame
-		await process_frame
-		var tiles := screen.find_children("*", "Button", true, false).filter(func(b: Node) -> bool: return (b as Control).size == Vector2(232, 236))
-		check(tiles.size() == (run.rest_options().size() if place == "rest" else 3), "%s tiles %d" % [place, tiles.size()])
-		_check_on_screen(screen, place)
-		if place == "well":
-			check(screen.find_child("Portraits", true, false).get_child_count() == mini(run.heroes().size(), 7), "a portrait per hero at the well")
-		screen.free()
 	run.afflictions.clear()
 	run.deck.clear()
 
@@ -5001,7 +4943,7 @@ func _test_menu_songs(player: Node) -> void:
 	var on: AudioStreamPlayer = player._players[player._active]
 	check(on.playing and on.stream.resource_path.ends_with("menu_1.ogg") and not on.stream.loop, "the first menu song plays once")
 	player._track = "menu"
-	for screen: String in ["map", "rewards", "shop", "rest", "well", "reward", "main_menu"]:
+	for screen: String in ["map", "rewards", "shop", "reward", "main_menu"]:
 		player._on_screen_changed(screen)
 		check(player._players[player._active] == on and on.playing, "the menu song goes on in %s" % screen)
 	on.volume_linear = 0.25
@@ -5474,7 +5416,7 @@ func _test_mult_view() -> void:
 			and view.tooltip_text.contains("Next Water: +") and view.tooltip_text.contains("Next Earth: -"),
 			"the tooltip shows what each element does")
 	check(view.find_children("Gain*", "HBoxContainer", true, false).size() == 1 and view.tooltip_text.contains("Combo +0.2")
-			and view.tooltip_text.contains("Scroll Charm +0.05"), "a card's gain floats here, a charm's at its seat; the tooltip breaks it down")
+			and view.tooltip_text.contains("Scroll +0.05"), "a card's gain floats here; the tooltip breaks it down")
 	sim.mult.count_card(CardData.Element.EARTH, 1)
 	for event in _events_of(sim.take_events(), "mult"):
 		view.on_event(event, sim.mult)
@@ -5593,84 +5535,6 @@ func _right_click(screen: Control) -> void:
 	var event := _button(Vector2.ZERO, true)
 	event.button_index = MOUSE_BUTTON_RIGHT
 	screen._input(event)
-
-
-func _test_charm_ui() -> void:
-	var had_charms_enabled: bool = lib.rules.charms_enabled
-	lib.rules.charms_enabled = true
-	var had_recipes_enabled: bool = lib.rules.recipes_enabled
-	lib.rules.recipes_enabled = false
-	var run := _fresh_run()
-	run.start_run(lib.classes[&"warrior"], 5)
-	_starters(run)
-	var seats := int(lib.rules.charm_seats)
-	var offered: int = run.charm_offer.size()
-	var map: Control = load("res://scenes/screens/map.tscn").instantiate()
-	root.add_child(map)
-	await process_frame
-	var picker: Control = map.get_node_or_null("CharmPicker")
-	check(offered == 3 and picker != null and picker.find_children("Choice_*", "Control", true, false).size() == 3,
-			"a new run offers 3 charms on the map")
-	check(_press(picker, "ViewDeck") and picker.get_node("TeamScreen").tab == 1, "your deck opens over the charm choice")
-	_check_on_screen(picker, "deck over the charm choice")
-	picker.get_node("TeamScreen").free()
-	check(run.charm_offer.size() == 3 and _take_offer(picker, "Choice_0") and run.charms.size() == 1 and run.charm_offer.is_empty(), "taking one seats it")
-	await process_frame
-	check(map.get_node_or_null("CharmPicker") == null, "the picker closes")
-	run.add_charm(lib.charms[&"alloy"])
-	var bar: Control = map.find_child("Charms", true, false)
-	check(bar.get_child_count() == seats and bar.find_child("Charm_1", true, false).tooltip_text.contains("Alloy Charm")
-			and not bar.find_child("Charm_1", true, false).get_meta(&"lit"), "five seats, unmet charms are dim")
-	var first: CharmData = run.charms[0]
-	check(_press(bar, "Charm_0") and _press(bar, "Charm_1") and run.charms[1] == first, "click two seats to reorder")
-	bar._drop_on(Vector2.ZERO, {"charm_seat": 1}, 0)
-	check(run.charms[0] == first, "or drag")
-	bar.set_fight(_spell_sim().charm_rules)
-	check(not _press(bar, "Charm_0") or bar.picked < 0, "no reordering in a fight")
-	map.free()
-
-	for id: StringName in lib.charms:
-		if run.charms.size() < seats:
-			run.add_charm(lib.charms[id])
-	var spare: Array[CharmData] = run.random_charms(3)
-	run.charm_offer = spare.duplicate()
-	var host := Control.new()
-	root.add_child(host)
-	picker = load("res://scripts/ui/charm_picker.gd").open_offer(host)
-	check(_take_offer(picker, "Choice_1") and run.charm_offer.size() == 3 and picker.find_child("Replace_0", true, false) != null,
-			"with full seats it asks which to replace")
-	check(_press(picker.find_child("Replace_2", true, false), "Tile") and run.charms[2] == spare[1] and run.charms.size() == seats, "and replaces that one")
-	await process_frame
-	run.charm_offer = run.random_charms(3)
-	var before: Array = run.charms.duplicate()
-	picker = load("res://scripts/ui/charm_picker.gd").open_offer(host)
-	var skip_text := picker.find_child("Skip", true, false).find_child("Value", true, false) as Label
-	check(skip_text != null and skip_text.text == "+%d" % lib.rules.charm_skip_gold, "the Skip button names the gold")
-	var purse: int = run.gold
-	_press(picker, "Skip")
-	_press(picker, "Skip")
-	check(run.gold == purse + lib.rules.charm_skip_gold, "it pays once")
-	check(run.charm_offer.is_empty() and run.charms == before, "the offer can be skipped")
-	host.free()
-
-	run.charms.clear()
-	run.gold = 999
-	var shop: Control = load("res://scenes/screens/shop.tscn").instantiate()
-	root.add_child(shop)
-	await process_frame
-	var packs: Array[StringName] = [&"charms"]
-	shop.set("_packs", packs)
-	shop._build()
-	check(_press(_open_offer(shop, "Pack_0"), "Buy"), "the charm pack is for sale")
-	picker = shop.get_node_or_null("CharmPicker")
-	check(picker != null and run.gold == 999 - lib.rules.pack_price and _take_offer(picker, "Choice_0") and run.charms.size() == 1,
-			"a charm pack gives one of three")
-	await process_frame
-	shop.free()
-	run.charms.clear()
-	run.deck.clear()
-	lib.rules.charms_enabled = had_charms_enabled
-	lib.rules.recipes_enabled = had_recipes_enabled
 
 
 func _test_victory_count() -> void:

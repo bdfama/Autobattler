@@ -1,6 +1,6 @@
 extends RefCounted
 ## The screens where you choose: the free cards grouped by kind, why a pick comes, buying fallen heroes
-## back, and nothing about hearts while they are off. Part of tests/run_tests.gd.
+## back. Part of tests/run_tests.gd.
 
 var t ## The test run: check() and root.
 var state: Node
@@ -17,13 +17,9 @@ func run() -> void:
 	var save: Node = t.root.get_node("SaveManager")
 	var decks: Dictionary = save.saved_decks.duplicate()
 	save.saved_decks.clear()
-	var hearts: bool = state.rules.hearts_enabled
-	state.rules.hearts_enabled = false
 	await _test_groups()
 	await _test_reasons()
 	await _test_buy_back()
-	await _test_no_hearts()
-	state.rules.hearts_enabled = hearts
 	save.saved_decks = decks
 
 
@@ -99,7 +95,6 @@ func _test_reasons() -> void:
 			[&"deck_spell", &"boss", "Select spell", "World 1 cleared: an extra spell, and room to merge one more"],
 			[&"deck_hero", &"fallen", "Select hero", "Bo fell: choose who takes the place"],
 			[&"recruit", &"elite", "Recruit hero", "Epic defeated: a hero wants to join you"],
-			[&"recruit", &"campfire", "Recruit hero", "Around the campfire: a hero wants to join you"],
 			[&"recruit", &"", "Recruit hero", ""]]:
 		state.pending_picks.clear()
 		state._queue_pick(case[0], case[1])
@@ -117,7 +112,7 @@ func _test_reasons() -> void:
 	t.check(_text(first, "Why") == "Pick your first hero", "of two hero picks the first says so")
 	first.free()
 	state.pending_picks.clear()
-	state._queue_pick(&"recruit", &"campfire")
+	state._queue_pick(&"recruit", &"elite")
 	state._queue_pick(&"deck_skill", &"start")
 	var two: Control = picks.open_pick(host)
 	t.check(_text(two, "Count") == "Choice 1 of 2", "two wait")
@@ -152,21 +147,3 @@ func _test_buy_back() -> void:
 	shop._build()
 	t.check(shop.find_child("Offer_fallen_0", true, false).find_child("Sold", true, false) != null, "stays sold")
 	shop.free()
-
-
-func _test_no_hearts() -> void:
-	_start(MapNode.Type.REST)
-	var hero: CardInstance = state.heroes()[0]
-	hero.bond = 3
-	var rest := await _open("rest")
-	t.check(rest.find_child("CampTalk", true, false) == null and rest.find_children("Talk_*", "", true, false).is_empty(), "no talk at the fire")
-	var team: Control = load("res://scripts/ui/team_screen.gd").open(rest)
-	await t.process_frame
-	t.check(team != null and team.find_child("Hearts", true, false) == null, "no hearts in the team")
-	rest.free()
-	state.map[0].type = MapNode.Type.ELITE
-	state.last_bond_gains.assign([hero])
-	var reward := await _open("reward")
-	t.check(reward.find_child("BondGains", true, false) == null, "no hearts after a fight")
-	state.last_bond_gains.clear()
-	reward.free()

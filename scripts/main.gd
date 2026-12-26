@@ -13,8 +13,6 @@ const SCREENS := {
 	"reward": "res://scenes/screens/reward.tscn",
 	"rewards": "res://scenes/screens/rewards.tscn",
 	"shop": "res://scenes/screens/shop.tscn",
-	"rest": "res://scenes/screens/rest.tscn",
-	"well": "res://scenes/screens/well.tscn",
 	"result": "res://scenes/screens/result.tscn",
 }
 

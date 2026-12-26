@@ -2,7 +2,7 @@
 
 Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it here.
 
-328 effects: 45 final, 283 dummy (about 2096 PixelLab generations).
+307 effects: 45 final, 262 dummy (about 1928 PixelLab generations).
 
 | Group | Final | Dummy | Shows nothing | Ugly | Cost |
 |---|---|---|---|---|---|
@@ -12,7 +12,6 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | Secret recipes | 0 | 24 | 0 | 16 | 288 |
 | Element surges | 0 | 6 | 0 | 6 | 36 |
 | Skills of merged heroes | 0 | 30 | 9 | 12 | 300 |
-| Bond skills | 0 | 21 | 0 | 12 | 168 |
 | CARDs, SKILLs and ULTIMATEs of heroes | 0 | 85 | 0 | 85 | 586 |
 | Enemy skills | 0 | 20 | 20 | 0 | 121 |
 | Totems | 0 | 11 | 11 | 0 | 33 |
@@ -202,7 +201,7 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `zone/poison` | Poisoned cells | plain | code | 6 | green gas with bubbles over a floor cell |
 | `zone/storm` | Stormy cells | plain | code | 6 | small lightning strikes on a floor cell |
 
-## Priority 3: now and then (105, about 664 generations)
+## Priority 3: now and then (84, about 496 generations)
 
 | Effect | Name | Now | Made with | Cost | To draw |
 |---|---|---|---|---|---|
@@ -212,18 +211,6 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `ban/no_bridge` | Broken Bridges | ugly | code | 6 | wooden bridge that snaps in two |
 | `ban/one_bang` | One Bang | ugly | code | 6 | fuse that is snuffed out |
 | `ban/small_hand` | Small Hand | ugly | code | 6 | claw that pulls a card away |
-| `bond/briarwyn` | Two Arrows, One Heart | ugly | code | 8 | two crossing arrows |
-| `bond/emberroot` | Shared Flame | ugly | code | 8 | shared fireball |
-| `bond/hellcoil` | Full Throttle | ugly | code | 8 | flames out of the exhausts |
-| `bond/lumenleaf` | Standing Ovation | ugly | code | 8 | music notes and spotlights |
-| `bond/mosswarden` | Shoulder to Shoulder | ugly | code | 8 | shared leaf shield |
-| `bond/pyroclast` | Climb On | ugly | code | 8 | You on its shoulders |
-| `bond/raincaller` | Dance in the Rain | ugly | code | 8 | whirlwind |
-| `bond/stormpiercer` | Cover My Blind Side | ugly | code | 8 | crosshair and shot trail |
-| `bond/tidebloom` | High Tide | ugly | code | 8 | tide that rolls back |
-| `bond/titan_relay` | Stand Tall | ugly | code | 8 | giant with a ground shock |
-| `bond/voltstrider` | Catch! | ugly | code | 8 | lightning dash |
-| `bond/wildspark` | Lead the Charge | ugly | code | 8 | burning charge |
 | `move/ashblossom` | Ash Rebirth | ugly | code | 6 | short effect: Turn to ash, then come back behind the weakest enemy and explode for some damage. |
 | `move/backstab` | Backstab | ugly | code | 6 | short effect: Jump behind an enemy for some damage. Double at full HP. |
 | `move/bark_up` | Bark Up | ugly | code | 6 | short effect: Mosswarden gets some Thorns. Enemies nearby attack Mosswarden this turn. |
@@ -295,15 +282,6 @@ Written by `scripts/dev/fx_list_cli.gd` from `data/effects.json`; don't edit it 
 | `trick/hexer` | Hexer | ugly | code | 6 | purple hex scroll that flies into the draw pile |
 | `trick/taxer` | Taxer | ugly | code | 6 | tax stamp on the first card |
 | `trick/trapper` | Trapper | ugly | code | 6 | bear trap that slides into the draw pile |
-| `bond/aegis_01` | Priority: You | plain | code | 8 | energy beam with an impact |
-| `bond/bloom_engine` | Spare Parts | plain | code | 8 | flying gears that become a shield |
-| `bond/cryo_frame` | Cold Front | plain | code | 8 | frost ring and ice block |
-| `bond/gloomorchid` | Last Waltz | plain | code | 8 | dance of petals |
-| `bond/gravemind_unit` | Two Minds | plain | code | 8 | mind threads between two enemies |
-| `bond/nightivy` | One Breath | plain | code | 8 | dark arrows |
-| `bond/nullwing` | Out of the Dark | plain | code | 8 | smoke and a double slash |
-| `bond/solpetal` | Sunrise Vow | plain | code | 8 | pillar of sunrise |
-| `bond/sporeveil` | Fox Fire | plain | code | 8 | fox fires |
 | `boss/choke` | Choke | plain | code | 5 | cough of grey smoke |
 | `boss/dizzy` | Dizzy | plain | code | 5 | ring of dizzy stars and butterflies |
 | `boss/first_champion_attack` | First Champion attack | plain | code | 5 | white and red sword crescent |

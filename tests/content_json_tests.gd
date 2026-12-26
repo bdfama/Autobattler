@@ -42,7 +42,7 @@ func _test_complete(lib: ContentLibrary) -> void:
 	for section: String in ["heroes", "totems", "spells", "player_cards", "skill_cards", "curses"]:
 		cards += tree[section].size()
 	t.check(cards == lib.cards.size(), "export holds every card")
-	for pair: Array in [["charms", lib.charms], ["relics", lib.relics], ["perks", lib.perks],
+	for pair: Array in [["relics", lib.relics], ["perks", lib.perks],
 			["skill_combos", lib.combos], ["encounters", lib.encounters], ["hero_classes", lib.hero_classes]]:
 		t.check(tree[pair[0]].size() == pair[1].size(), "export holds every entry of %s" % pair[0])
 
@@ -76,18 +76,18 @@ func _test_plan() -> void:
 	var edited := _copy(tree)
 	_find(edited, "spells", "fireball")["cost"] = 3
 	_find(edited, "spells", "fireball")["_text_per_level"] = ["Burns the moon"]
-	_find(edited, "charms", "echo")["window_amount"] = 2.5
-	_find(edited, "charms", "echo")["note"] = "Make it glow"
+	_find(edited, "enemies", "slime")["max_hp"] = 25.0
+	_find(edited, "enemies", "slime")["note"] = "Make it glow"
 	_find(edited, "heroes", "briarwyn")["unit"]["skills"][1]["status"] = "Burn"
 	_find(edited, "heroes", "briarwyn")["merge_skill"]["values"]["seconds"] = 8
 	edited["rules"]["mult_same"] = 0.3
-	edited["charms"].append({"id": "test_charm", "display_name": "Test", "charge_turns": 0.6, "add": 0.1, "text": "+{add}"})
-	edited["relics"] = edited["relics"].slice(1)
+	edited["relics"].append({"id": "test_relic", "display_name": "Test", "rarity": "Common"})
+	edited["perks"] = edited["perks"].slice(1)
 	var steps := content.plan(tree, edited)
 	var names: Array = steps.map(func(s: Dictionary) -> String: return "%s %s %s" % [s["action"], s["id"], s["field"]])
 	names.sort()
 	t.check(content.errors.is_empty(), "a good edit has no errors: %s" % ", ".join(content.errors))
-	t.check(names == ["add test_charm ", "set  mult_same", "set briarwyn merge_skill.values", "set briarwyn unit.skills", "set echo window_amount", "set fireball cost"],
+	t.check(names == ["add test_relic ", "set  mult_same", "set briarwyn merge_skill.values", "set briarwyn unit.skills", "set fireball cost", "set slime max_hp"],
 		"the plan has exactly the edits: %s" % ", ".join(names))
 	var remarks := "\n".join(content.remarks)
 	t.check(remarks.contains("Make it glow") and remarks.contains("Burns the moon") and remarks.contains("left as it is"),
@@ -104,7 +104,7 @@ func _test_mistakes() -> void:
 		func(e: Dictionary) -> void: _find(e, "spells", "fireball")["delete"] = true,
 		func(e: Dictionary) -> void: _find(e, "heroes", "briarwyn")["unit"]["hero_class"] = "wizard",
 		func(e: Dictionary) -> void: _find(e, "heroes", "briarwyn")["unit"]["skills"].pop_back(),
-		func(e: Dictionary) -> void: e["charms"].append(e["charms"][0]),
+		func(e: Dictionary) -> void: e["relics"].append(e["relics"][0]),
 		func(e: Dictionary) -> void: _find(e, "enemies", "slime")["delete"] = true,
 	]
 	for i in edits.size():
@@ -117,15 +117,15 @@ func _test_mistakes() -> void:
 ## The game moved on after the export: other changes stay, the same field is a conflict.
 func _test_newer_game() -> void:
 	var old := _copy(tree)
-	_find(old, "charms", "echo")["window_amount"] = 1.5
+	_find(old, "enemies", "slime")["max_hp"] = 15.0
 	var edited := _copy(old)
-	_find(edited, "charms", "spark")["add"] = 0.5
+	_find(edited, "enemies", "goblin")["max_hp"] = 50.0
 	var steps := content.plan(old, edited)
-	t.check(steps.size() == 1 and steps[0]["id"] == "spark" and content.errors.is_empty(), "a newer change in the game stays")
+	t.check(steps.size() == 1 and steps[0]["id"] == "goblin" and content.errors.is_empty(), "a newer change in the game stays")
 	var old_names := old.duplicate(true)
 	_find(old_names, "spells", "vine_snare")["element"] = "Nature"
 	t.check(content.plan(old_names, old_names.duplicate(true)).is_empty() and content.errors.is_empty(), "a file with the old element names imports")
-	_find(edited, "charms", "echo")["window_amount"] = 2.5
+	_find(edited, "enemies", "slime")["max_hp"] = 25.0
 	content.plan(old, edited)
 	t.check(content.errors.size() == 1, "a field that both sides changed is a conflict")
 

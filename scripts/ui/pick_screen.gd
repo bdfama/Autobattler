@@ -155,8 +155,6 @@ static func why_text(pick: Dictionary) -> String:
 			return "%s fell: choose who takes the place" % pick.get("fallen", "A hero")
 		&"elite":
 			return "Epic defeated: a hero wants to join you"
-		&"campfire":
-			return "Around the campfire: a hero wants to join you"
 	return ""
 
 

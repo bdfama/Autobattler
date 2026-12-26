@@ -656,9 +656,6 @@ func _buy_pack(index: int) -> void:
 	if index >= _packs.size() or _sold.has("pack%d" % index):
 		return
 	var kind := _packs[index]
-	if kind == &"charms":
-		_buy_charm_pack(index)
-		return
 	if kind == &"recipes":
 		_buy_recipe_pack(index)
 		return
@@ -674,24 +671,6 @@ func _buy_pack(index: int) -> void:
 		_message = message
 		_build()
 		LevelUpPicker.open_if_pending(self, _build))
-	add_child(picker)
-
-
-func _buy_charm_pack(index: int) -> void:
-	var charms := RunState.open_charm_pack()
-	if charms.is_empty():
-		return
-	_sold["pack%d" % index] = true
-	Sfx.play("coin")
-	Sfx.play("relic")
-	_build()
-	var free_charms := RunState.charm_offer.duplicate() # Skipping the pack would drop them too.
-	var picker := CharmPicker.new().setup(_pack_title(&"charms"), charms,
-		func(index: int, replace: int) -> bool: return RunState.add_charm(charms[index], replace))
-	picker.finished.connect(func(message: String) -> void:
-		_message = message
-		RunState.charm_offer.assign(free_charms)
-		_build())
 	add_child(picker)
 
 

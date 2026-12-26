@@ -22,7 +22,6 @@ func _ready() -> void:
 		_relics = RunState.random_relics(3)
 		_relic_done = _relics.is_empty()
 	_build()
-	CharmPicker.open_offer(self)
 
 
 func _build() -> void:

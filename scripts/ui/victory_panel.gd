@@ -1017,7 +1017,7 @@ func _source_row(data: Dictionary, most: int, index: int, library: ContentLibrar
 		parts.append({"type": &"heal", "value": data["healing"]})
 	if data["shield"] > 0:
 		parts.append({"type": &"block", "value": data["shield"]})
-	var owned: bool = data["kind"] in [&"skill", &"hero_skill", &"fusion", &"perk", &"bond", &"other"]
+	var owned: bool = data["kind"] in [&"skill", &"hero_skill", &"fusion", &"perk", &"other"]
 	var tip := "%s (%s%s)\nDamage %d (strong %d, weak %d)\nHealing %d, block %d\nUsed %d times" % [data["name"],
 		String(data["kind"]).capitalize().to_lower(), ", " + unit.display_name if owned else "", data["damage"],
 		data["strong"], data["weak"], data["healing"], data["shield"], data["uses"]]

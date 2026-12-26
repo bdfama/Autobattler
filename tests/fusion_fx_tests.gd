@@ -4,7 +4,7 @@ extends RefCounted
 ## at run time and left untyped, they need the autoloads.
 
 const STEPS := {
-	"tidebloom": ["revive", "wave"], "nightivy": ["arrow"], "gloomorchid": ["bloom"], "lumenleaf": ["split"],
+	"gloomorchid": ["bloom"], "lumenleaf": ["split"],
 	"cryo_frame": ["thaw"], "stormpiercer": ["pull"], "bloom_engine": ["overheal"], "titan_relay": ["launch", "land"],
 	"sporeveil": ["sprout"], "hellcoil": ["refuel", "cooldown"], "gravemind_unit": ["takeover", "release", "stun"], "voltstrider": ["blink", "home"],
 }
@@ -116,7 +116,7 @@ func _test_tokens() -> void:
 	fx.free()
 
 
-## A hero brought back by Tide of Life has its token again.
+## A hero that is brought back has its token again.
 func _test_revived_token() -> void:
 	var run = t._fresh_run()
 	run.start_run(t.lib.classes[&"warrior"], 5)
@@ -124,7 +124,7 @@ func _test_revived_token() -> void:
 		if run.map[id].type == MapNode.Type.FIGHT:
 			run.current_node = id
 			break
-	var hero := CardInstance.new(t.card("tidebloom"), 1)
+	var hero := CardInstance.new(t.card("aegis_01"), 1)
 	run.deck.append(hero)
 	run.board.clear()
 	run.board[Vector2i(3, 7)] = hero
@@ -137,9 +137,7 @@ func _test_revived_token() -> void:
 	screen._apply_events([{"type": "died", "unit": unit.id}] as Array[Dictionary])
 	await t.create_timer(0.5).timeout
 	t.check(token.modulate.a < 0.1, "a fallen hero fades")
-	screen._apply_events([{"type": "revived", "unit": unit.id, "cell": unit.cell, "hp": 30},
-		{"type": "fusion_step", "unit": unit.id, "id": "tidebloom", "step": "revive", "targets": [unit.id],
-			"cells": [unit.cell]}] as Array[Dictionary])
+	screen._apply_events([{"type": "revived", "unit": unit.id, "cell": unit.cell, "hp": 30}] as Array[Dictionary])
 	await t.create_timer(0.5).timeout
 	t.check(token.visible and token.modulate.a > 0.9, "and its token comes back")
 	screen.free()
