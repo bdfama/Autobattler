@@ -213,6 +213,8 @@ static func turn_lines(plan: Dictionary) -> PackedStringArray:
 			var words := _called(entry["unit"])
 			if entry["damage"] > 0:
 				words += " %s" % UiKit.number(PlayerHp.shown_damage(entry["unit"], entry["damage"]))
+			if entry.get("burn", 0) > 0:
+				words += " Burn %d" % entry["burn"]
 			seen.append(words + (" (stopped by Block)" if entry["stopped"] else ""))
 		lines.append("%s: %s" % [skill["name"], ", ".join(seen)] if not seen.is_empty() else "Casts %s" % skill["name"])
 	if lines.is_empty():

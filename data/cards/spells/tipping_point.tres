@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/steam_jet.png" id="a"]
+[ext_resource type="Script" path="res://scripts/data/effects/double_highest_effect.gd" id="d"]
+
+[sub_resource type="Resource" id="Double"]
+script = ExtResource("d")
+
+[resource]
+script = ExtResource("c")
+id = &"tipping_point"
+display_name = "Tipping Point"
+element = 3
+combo_type = 1
+rarity = 3
+cost = 1
+art = ExtResource("a")
+flavor_text = "Every scale has a last grain."
+effects = Array[ExtResource("e")]([SubResource("Double")])
+fixed_level = true
+for_class = &"warrior"
