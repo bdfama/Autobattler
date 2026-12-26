@@ -1,33 +1,29 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
-[ext_resource type="Script" path="res://scripts/data/effects/block_effect.gd" id="terms_block_effect"]
 
-[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
-[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
-[ext_resource type="Texture2D" path="res://art/cards/spells/eclipse_cloak.png" id="a"]
-[ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="stat_mod_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e_base"]
+[ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="x0"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="card"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/eclipse_cloak.png" id="art"]
 
-[sub_resource type="Resource" id="Spec_1"]
-script = ExtResource("stat_mod_effect")
-stats = {"crit_damage": 70.0}
-turns = 2.0
-target = 4
-
-[sub_resource type="Resource" id="Spec_2"]
-script = ExtResource("terms_block_effect")
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("x0")
+stats = {"crit": 100.0}
+turns = 1.0
+growth = 0.34
+turns_per_level = 0.34
 target = 4
 
 [resource]
-script = ExtResource("c")
+script = ExtResource("card")
 id = &"eclipse_cloak"
 display_name = "Eclipse Cloak"
-element = 4
-combo_type = 1
-rarity = 4
 unlocked_by_default = false
 unlock_cost_gems = 50
-cost = 2
-art = ExtResource("a")
 flavor_text = "Boosts Crit damage and grants Block."
+element = 4
+combo_type = 1
+rarity = 2
+cost = 1
+art = ExtResource("art")
 spell_group = 3
-effects = Array[ExtResource("e")]([SubResource("Spec_1"), SubResource("Spec_2")])
-aim_radius = 3.7
+effects = Array[ExtResource("e_base")]([SubResource("E0")])

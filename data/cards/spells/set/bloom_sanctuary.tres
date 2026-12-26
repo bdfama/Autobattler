@@ -1,42 +1,38 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
-[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
-[ext_resource type="Texture2D" path="res://art/cards/spells/bloom_sanctuary.png" id="a"]
-[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="apply_status_effect"]
-[ext_resource type="Script" path="res://scripts/data/effects/heal_effect.gd" id="heal_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e_base"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="x0"]
+[ext_resource type="Script" path="res://scripts/data/effects/heal_effect.gd" id="x1"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="card"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/bloom_sanctuary.png" id="art"]
 
-[sub_resource type="Resource" id="E0"]
-script = ExtResource("heal_effect")
-amount = 8
-per_level = 2.2
-target = 4
-
-[sub_resource type="Resource" id="Terms_1"]
-script = ExtResource("apply_status_effect")
+[sub_resource type="Resource" id="Y0"]
+script = ExtResource("x0")
 status = 2
 stacks = 3
 per_level = 1
-target = 4
+target = 3
 
-[sub_resource type="Resource" id="Linger"]
-script = ExtResource("heal_effect")
-amount = 10
-per_level = 3
+[sub_resource type="Resource" id="L1"]
+script = ExtResource("x1")
+amount = 5.0
+per_level = 2.0
 target = 4
 
 [resource]
-script = ExtResource("c")
+script = ExtResource("card")
 id = &"bloom_sanctuary"
 display_name = "Bloom Sanctuary"
+flavor_text = "Heals the entire squad with regenerating pollen."
 element = 2
+combo_type = 0
 rarity = 2
 cost = 1
-art = ExtResource("a")
-flavor_text = "Heals the entire squad with regenerating pollen."
+art = ExtResource("art")
 spell_group = 2
-effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("Terms_1")])
-aim_radius = 3.7
-linger_turns = 1
-linger_effects = Array[ExtResource("e")]([SubResource("Linger")])
-linger_kind = &"light"
+effects = Array[ExtResource("e_base")]([])
+you_effects = Array[ExtResource("e_base")]([SubResource("Y0")])
+aim_shape = 0
+aim_radius = 1.5
+linger_turns = 2
+linger_effects = Array[ExtResource("e_base")]([SubResource("L1")])

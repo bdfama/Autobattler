@@ -1,28 +1,31 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
-[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
-[ext_resource type="Texture2D" path="res://art/cards/spells/tidal_clarity.png" id="a"]
-[ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="stat_mod_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e_base"]
+[ext_resource type="Script" path="res://scripts/data/effects/mana_effect.gd" id="x0"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="card"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/tidal_clarity.png" id="art"]
 
-[sub_resource type="Resource" id="Terms_1"]
-script = ExtResource("stat_mod_effect")
-stats = {"mana": 50.0}
-turns = 1.0
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("x0")
+amount = 20
+per_level = 0
+empty = false
+turns_sooner = 1
+turns_sooner_per_level = 0.0
+ready = false
 target = 4
 
 [resource]
-script = ExtResource("c")
+script = ExtResource("card")
 id = &"tidal_clarity"
 display_name = "Tidal Clarity"
-element = 1
-combo_type = 1
-rarity = 4
 unlocked_by_default = false
 unlock_cost_gems = 50
-cost = 2
-art = ExtResource("a")
 flavor_text = "Skills get ready much faster."
+element = 1
+combo_type = 1
+rarity = 2
+cost = 1
+art = ExtResource("art")
 spell_group = 3
-effects = Array[ExtResource("e")]([SubResource("Terms_1")])
-aim_radius = 3.7
+effects = Array[ExtResource("e_base")]([SubResource("E0")])

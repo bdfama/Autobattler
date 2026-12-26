@@ -1,43 +1,38 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
-[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
-[ext_resource type="Texture2D" path="res://art/cards/spells/overgrowth_crush.png" id="a"]
-[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="apply_status_effect"]
-[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="damage_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e_base"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="x0"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="x1"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="card"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/overgrowth_crush.png" id="art"]
 
 [sub_resource type="Resource" id="E0"]
-script = ExtResource("damage_effect")
-amount = 74
-per_level = 74
-target = 0
+script = ExtResource("x0")
+amount = 30
+hits = 1
+per_level = 14
+target = 2
 
-[sub_resource type="Resource" id="Terms_1"]
-script = ExtResource("apply_status_effect")
+[sub_resource type="Resource" id="E1"]
+script = ExtResource("x1")
 status = 8
 turns = 0.5
-turns_per_level = 0.2
-target = 0
-
-[sub_resource type="Resource" id="Terms_2"]
-script = ExtResource("apply_status_effect")
-status = 4
-turns = 1.0
-turns_per_level = 0.2
-target = 0
+turns_per_level = 0.25
+target = 2
 
 [resource]
-script = ExtResource("c")
+script = ExtResource("card")
 id = &"overgrowth_crush"
 display_name = "Overgrowth Crush"
+unlocked_by_default = false
+unlock_cost_gems = 50
+flavor_text = "Crushes the target inside rapidly expanding iron vines."
 element = 2
 combo_type = 2
 rarity = 4
-unlocked_by_default = false
-unlock_cost_gems = 50
 cost = 2
-art = ExtResource("a")
-flavor_text = "Crushes the target inside rapidly expanding iron vines."
+art = ExtResource("art")
 spell_group = 1
-effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("Terms_1"), SubResource("Terms_2")])
-aim_radius = 0.8
+effects = Array[ExtResource("e_base")]([SubResource("E0"), SubResource("E1")])
+aim_shape = 0
+aim_radius = 2.3

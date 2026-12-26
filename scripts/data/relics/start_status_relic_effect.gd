@@ -4,7 +4,7 @@ extends RelicEffect
 
 @export var status: BattleUnit.Status = BattleUnit.Status.THORNS
 @export var stacks: int = 3
-## Duration of Weak, Shock, Silence and Stun; `stacks` is not used then.
+## Duration of Weak, Shock, Silence and Stun; `stacks` is not used then. Poison: `stacks` are its turns.
 @export var turns: float = 1.0
 ## Off: the player gets it. On: every hero gets it.
 @export var to_heroes: bool = false
@@ -31,6 +31,9 @@ func on_battle_start(sim: BattleSim) -> void:
 
 
 func describe() -> String:
+	if status == BattleUnit.Status.POISON:
+		return "%s Poisoned for the first %s of each fight" % ["Every hero is" if to_heroes else PlayerClassData.card_name() + " is",
+			GameRules.turns_text(stacks)]
 	if _timed():
 		return "%s each fight %s for %s" % ["Every hero starts" if to_heroes else "Start",
 			BattleUnit.STATUS_NAMES[status], GameRules.duration_text(turns)]

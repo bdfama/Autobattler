@@ -11,7 +11,7 @@ extends RefCounted
 ## stat: str crit (points) | block (Block, whole part, given once when it starts to count) |
 ##       hp (max HP points) | hurt hurt:N (points on every hit taken) | hit:N hit_basic (points on
 ##       every hit) | reaction_hit (points) | leech (HP per hit) | extra_heal heal_out (HP on every heal
-##       received / given) | mend (HP per turn) | status:N (more Burn or Poison) |
+##       received / given) | mend (HP per turn) | status:N (more Burn from element N) |
 ##       heal speed regenp mregen maxmana (%) | smana (points).
 ## `values` named in RuleRelicEffect.per_world count times the world.
 
@@ -815,7 +815,8 @@ func after_hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, removed: 
 func _hero_hit(sim: BattleSim, source: BattleUnit, target: BattleUnit, removed: int, blocked: int, basic: bool, element: int) -> void:
 	if not sim.is_reacting():
 		var dark := has(&"umbral_mercy") and element == CardData.Element.DARK
-		var steal := source.bonus_of("leech") + (val(&"umbral_mercy", "heal") if dark else 0.0)
+		var mercy := val(&"umbral_mercy", "heal") * (2.0 if StatusRules.is_poisoned(target) else 1.0) if dark else 0.0
+		var steal := source.bonus_of("leech") + mercy
 		if source.is_commander or source.companion:
 			steal *= YOU_STEAL
 		var leech_from := _as(sim, &"umbral_mercy")
@@ -920,15 +921,6 @@ func _nearest(sim: BattleSim, unit: BattleUnit, team: BattleSim.Team) -> BattleU
 	return best
 
 
-## Damage over time by a hero (Umbral Mercy heals from Dark units' damage).
-func after_dot(sim: BattleSim, source: BattleUnit, removed: int) -> void:
-	if has(&"umbral_mercy") and source != null and source.team == BattleSim.Team.PLAYER and source.defense_element() == CardData.Element.DARK:
-		var as_umbral := _as(sim, &"umbral_mercy")
-		if removed > 0:
-			_leech(sim, source, val(&"umbral_mercy", "dot"))
-		sim.restore_source(as_umbral)
-
-
 # ---------------------------------------------------------------- deaths
 
 func on_died(sim: BattleSim, unit: BattleUnit, killer: BattleUnit) -> void:
@@ -965,8 +957,8 @@ func _enemy_died(sim: BattleSim, unit: BattleUnit, killer: BattleUnit) -> void:
 		var weakest := sim.get_targets(sim.commander, Effect.Target.WEAKEST_ALLY)
 		if not weakest.is_empty():
 			sim.heal(weakest[0], roundi(val(&"compost", "heal")), weakest[0])
-		if next != null and poison > 1:
-			sim.add_status(next, BattleUnit.Status.POISON, poison / 2)
+		if next != null:
+			sim.add_status(next, BattleUnit.Status.POISON, poison)
 		sim.restore_source(as_compost)
 		_flash(sim, &"compost")
 	if has(&"plague_bearer") and next != null:
@@ -1038,7 +1030,7 @@ func heal_amount(sim: BattleSim, source: BattleUnit, target: BattleUnit, amount:
 
 func _cleanse(sim: BattleSim, unit: BattleUnit) -> void:
 	for status in DEBUFFS:
-		if unit.get_status(status) > 0:
+		if status != BattleUnit.Status.POISON and unit.get_status(status) > 0:
 			sim.cleanse(unit, 0, [status] as Array[int])
 			return
 
@@ -1064,8 +1056,10 @@ func status_stacks(sim: BattleSim, source: BattleUnit, target: BattleUnit, statu
 		if source != null and source.team == BattleSim.Team.PLAYER:
 			if status == BattleUnit.Status.BURN:
 				elements.on_burn(sim, self, source, target)
-			if status in [BattleUnit.Status.BURN, BattleUnit.Status.POISON]:
+			if status == BattleUnit.Status.BURN:
 				stacks += roundi(source.bonus_of("status:%d" % (element if element >= 0 else int(source.element))))
+			if has(&"plague_bearer") and status in [BattleUnit.Status.BURN, BattleUnit.Status.POISON]:
+				stacks += roundi(val(&"plague_bearer", "burn" if status == BattleUnit.Status.BURN else "poison_turns"))
 			return maxi(stacks, 1)
 		return stacks
 	if target.is_commander:

@@ -1,32 +1,25 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
-[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
-[ext_resource type="Texture2D" path="res://art/cards/spells/aegis_reboot.png" id="a"]
-[ext_resource type="Script" path="res://scripts/data/effects/block_effect.gd" id="block_effect"]
-[ext_resource type="Script" path="res://scripts/data/effects/heal_effect.gd" id="heal_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e_base"]
+[ext_resource type="Script" path="res://scripts/data/effects/block_effect.gd" id="x0"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="card"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/aegis_reboot.png" id="art"]
 
-[sub_resource type="Resource" id="Spec_1"]
-script = ExtResource("heal_effect")
-amount = 28
-per_level = 8
-target = 4
-
-[sub_resource type="Resource" id="Spec_2"]
-script = ExtResource("block_effect")
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("x0")
 target = 4
 
 [resource]
-script = ExtResource("c")
+script = ExtResource("card")
 id = &"aegis_reboot"
 display_name = "Aegis Reboot"
-element = 5
-rarity = 4
 unlocked_by_default = false
 unlock_cost_gems = 50
-cost = 2
-art = ExtResource("a")
 flavor_text = "Restores HP and grants Block."
-spell_group = 2
-effects = Array[ExtResource("e")]([SubResource("Spec_1"), SubResource("Spec_2")])
-aim_radius = 3.7
+element = 5
+combo_type = 0
+rarity = 2
+cost = 1
+art = ExtResource("art")
+spell_group = 3
+effects = Array[ExtResource("e_base")]([SubResource("E0")])

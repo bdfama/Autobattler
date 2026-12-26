@@ -1,32 +1,33 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
-[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
-[ext_resource type="Texture2D" path="res://art/cards/spells/abyssal_pact.png" id="a"]
-[ext_resource type="Script" path="res://scripts/data/effects/hp_cost_effect.gd" id="hp_cost_effect"]
-[ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="stat_mod_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e_base"]
+[ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="x0"]
+[ext_resource type="Script" path="res://scripts/data/effects/hp_cost_effect.gd" id="x1"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="card"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/abyssal_pact.png" id="art"]
+
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("x0")
+stats = {"strength": 6.0, "leech_both": 7.0}
+turns = 0.0
+growth = 0.34
+turns_per_level = 0.2
+target = 10
 
 [sub_resource type="Resource" id="E1"]
-script = ExtResource("hp_cost_effect")
-amount = 15
-target = 9
-
-[sub_resource type="Resource" id="Terms_1"]
-script = ExtResource("stat_mod_effect")
-stats = {"leech": 7.0, "strength": 6.0}
-turns = 1.0
-target = 9
+script = ExtResource("x1")
+amount = 7
+target = 11
 
 [resource]
-script = ExtResource("c")
+script = ExtResource("card")
 id = &"abyssal_pact"
 display_name = "Abyssal Pact"
+flavor_text = "Grants Lifesteal and +damage at small HP cost."
 element = 4
 combo_type = 1
 rarity = 2
 cost = 1
-art = ExtResource("a")
-flavor_text = "Grants Lifesteal and +damage at small HP cost."
+art = ExtResource("art")
 spell_group = 3
-effects = Array[ExtResource("e")]([SubResource("Terms_1"), SubResource("E1")])
-aim_radius = 2.6
+effects = Array[ExtResource("e_base")]([SubResource("E0"), SubResource("E1")])

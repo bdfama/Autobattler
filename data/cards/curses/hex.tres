@@ -8,9 +8,16 @@
 [sub_resource type="Resource" id="Terms_1"]
 script = ExtResource("2_q4dqq")
 status = 1
-stacks = 3
+stacks = 1
 per_level = 0
 target = 4
+
+[sub_resource type="Resource" id="Terms_2"]
+script = ExtResource("2_q4dqq")
+status = 1
+stacks = 1
+per_level = 0
+target = 11
 
 [resource]
 script = ExtResource("3_2y7fn")
@@ -19,6 +26,6 @@ display_name = "Hex"
 kind = 4
 element = 4
 cost = 0
-effects = Array[ExtResource("1_n6vgx")]([SubResource("Terms_1")])
+effects = Array[ExtResource("1_n6vgx")]([SubResource("Terms_1"), SubResource("Terms_2")])
 in_reward_pool = false
 art = ExtResource("art")

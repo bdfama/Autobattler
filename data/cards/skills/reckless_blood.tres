@@ -10,7 +10,7 @@ display_name = "Reckless Blood"
 kind = 5
 element = 3
 rarity = 2
-bonus_attack_per_level = 14
+bonus_attack_per_level = 8
 gear_values = {
 "hurt": 3.0
 }

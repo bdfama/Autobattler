@@ -157,7 +157,7 @@ static func _effects(sim: BattleSim, source: BattleUnit, effects: Array, level: 
 	return true
 
 
-## Shock, Poison and Burn raise the hits that follow them, so the dry run lays them too; so does lost Block.
+## Shock, Poison (double_if) and Burn raise the hits that follow them, so the dry run lays them too; so does lost Block.
 static func _statuses(sim: BattleSim, source: BattleUnit, effect: Effect, level: int, focus: BattleUnit) -> void:
 	if effect is RemoveBlockEffect and effect.target != Effect.Target.RANDOM_ENEMY:
 		for target in sim.get_targets(source, effect.target, focus, effect.target_count, sim._chosen):
@@ -176,7 +176,8 @@ static func _statuses(sim: BattleSim, source: BattleUnit, effect: Effect, level:
 		var stacks := sim._scaled(status.get_stacks(level))
 		if sim.relic_rules != null:
 			stacks = sim.relic_rules.status_stacks(sim, source, target, status.status, stacks, sim._current_element)
-		target.statuses[status.status] = target.get_status(status.status) + stacks
+		var total := target.get_status(status.status) + stacks
+		target.statuses[status.status] = mini(total, sim.rules.max_poison) if status.status == BattleUnit.Status.POISON else total
 
 
 ## False when the targets are random.

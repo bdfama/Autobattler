@@ -1,34 +1,35 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
-[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
-[ext_resource type="Texture2D" path="res://art/cards/spells/blinding_flash.png" id="a"]
-[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="apply_status_effect"]
-[ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="stat_mod_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e_base"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="x0"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="card"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/blinding_flash.png" id="art"]
 
-[sub_resource type="Resource" id="Terms_1"]
-script = ExtResource("apply_status_effect")
-status = 4
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("x0")
+status = 13
 turns = 1.0
-turns_per_level = 0.2
+turns_per_level = 0.34
 target = 2
 
-[sub_resource type="Resource" id="Terms_2"]
-script = ExtResource("stat_mod_effect")
-stats = {"miss": 20.0}
+[sub_resource type="Resource" id="E1"]
+script = ExtResource("x0")
+status = 4
 turns = 1.0
+turns_per_level = 0.34
 target = 2
 
 [resource]
-script = ExtResource("c")
+script = ExtResource("card")
 id = &"blinding_flash"
 display_name = "Blinding Flash"
+flavor_text = "Applies Weak or accuracy reduction."
 element = 5
+combo_type = 0
 rarity = 0
 cost = 1
-art = ExtResource("a")
-flavor_text = "Applies Weak or accuracy reduction."
+art = ExtResource("art")
 spell_group = 4
-effects = Array[ExtResource("e")]([SubResource("Terms_1"), SubResource("Terms_2")])
-aim_radius = 0.9
+effects = Array[ExtResource("e_base")]([SubResource("E0"), SubResource("E1")])
 aim_shape = 1
+aim_radius = 0.9

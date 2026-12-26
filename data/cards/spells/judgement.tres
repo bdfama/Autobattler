@@ -1,30 +1,35 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1"]
-[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="d"]
-[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="s"]
-[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="4"]
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e_base"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="x0"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="x1"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="card"]
 [ext_resource type="Texture2D" path="res://art/cards/spells/blinding_flash.png" id="art"]
 
 [sub_resource type="Resource" id="E0"]
-script = ExtResource("d")
-amount = 14
-per_level = 14
+script = ExtResource("x0")
+amount = 15
+hits = 1
+per_level = 7
 target = 2
 
-[sub_resource type="Resource" id="Terms_1"]
-script = ExtResource("s")
-target = 2
-status = 10
+[sub_resource type="Resource" id="E1"]
+script = ExtResource("x1")
+status = 13
 turns = 1.0
-turns_per_level = 0.2
+turns_per_level = 0.34
+target = 2
 
 [resource]
-script = ExtResource("4")
+script = ExtResource("card")
 id = &"judgement"
 display_name = "Judgement"
 element = 5
-rarity = 1
-aim_radius = 2.0
-effects = Array[ExtResource("1")]([SubResource("E0"), SubResource("Terms_1")])
+combo_type = 0
+rarity = 0
+cost = 1
 art = ExtResource("art")
+spell_group = 1
+effects = Array[ExtResource("e_base")]([SubResource("E0"), SubResource("E1")])
+aim_shape = 0
+aim_radius = 2.3

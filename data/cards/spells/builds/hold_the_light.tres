@@ -1,23 +1,36 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
-[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
-[ext_resource type="Texture2D" path="res://art/cards/spells/sunlight_bath.png" id="a"]
-[ext_resource type="Script" path="res://scripts/data/effects/mult_effect.gd" id="mult_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e_base"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="x0"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="x1"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="card"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/sunlight_bath.png" id="art"]
 
 [sub_resource type="Resource" id="E0"]
-script = ExtResource("mult_effect")
-amount = 1.0
-per_level = 0.5
+script = ExtResource("x0")
+amount = 10
+hits = 1
+per_level = 5
+target = 2
+
+[sub_resource type="Resource" id="E1"]
+script = ExtResource("x1")
+status = 13
+turns = 1.0
+turns_per_level = 0.34
+target = 2
 
 [resource]
-script = ExtResource("c")
+script = ExtResource("card")
 id = &"hold_the_light"
 display_name = "Hold the Light"
-element = 5
-combo_type = 1
-rarity = 2
-art = ExtResource("a")
 flavor_text = "Not yet. Not yet. Not yet."
-spell_group = 3
-effects = Array[ExtResource("e")]([SubResource("E0")])
+element = 5
+combo_type = 0
+rarity = 0
+cost = 1
+art = ExtResource("art")
+spell_group = 1
+effects = Array[ExtResource("e_base")]([SubResource("E0"), SubResource("E1")])
+aim_shape = 1
+aim_radius = 0.4

@@ -9,7 +9,7 @@
 script = ExtResource("2")
 rule = &"hellmouth"
 values = {}
-text = "Burning ground gives double Burn."
+text = "Burning ground gives double Burn (at most 50)."
 needs = "element:3|cards:3"
 
 [resource]

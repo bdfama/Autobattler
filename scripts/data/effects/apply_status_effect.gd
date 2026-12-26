@@ -1,7 +1,7 @@
 class_name ApplyStatusEffect
 extends Effect
-## Adds stacks of a status (Burn, Poison, Regen, Strength, Thorns), or a duration (Weak,
-## Shock, Silence, Stun).
+## Adds stacks of a status (Burn, Regen, Strength, Thorns), or a duration (Weak,
+## Shock, Silence, Stun). For Poison `stacks` + `per_level` are its turns.
 ## Set target to SELF for buffs like Strength or Regen.
 
 ## Statuses that never add up: a second one keeps the longest.
@@ -84,7 +84,17 @@ func _verb() -> bool:
 		BattleUnit.Status.BLIND]
 
 
+func _poison_text(level: int, circle: bool) -> String:
+	var length := GameRules.duration_text(float(get_stacks(level)))
+	if target == Target.SELF:
+		return "Gain Poison for " + length
+	var one := target == Target.ENEMY and target_count <= 1 and not circle
+	return "Poison %s for %s" % ["an enemy" if one else noun(circle), length]
+
+
 func describe_in(level: int, circle: bool) -> String:
+	if status == BattleUnit.Status.POISON:
+		return _poison_text(level, circle)
 	if _verb() and (circle or target != Target.ENEMY or target_count > 1) and target != Target.SELF:
 		return "%s %s for %s" % [BattleUnit.STATUS_NAMES[status], noun(circle), GameRules.duration_text(get_turns(level))] + _tail(level)
 	if status == BattleUnit.Status.WEAK and (circle or target != Target.ENEMY or target_count > 1) and target != Target.SELF:
@@ -96,6 +106,8 @@ func describe_in(level: int, circle: bool) -> String:
 
 
 func describe(level: int) -> String:
+	if status == BattleUnit.Status.POISON:
+		return _poison_text(level, false)
 	var status_name: String = BattleUnit.STATUS_NAMES.get(status, "")
 	if is_timed():
 		if _verb() and target != Target.SELF and (target != Target.ENEMY or target_count > 1):

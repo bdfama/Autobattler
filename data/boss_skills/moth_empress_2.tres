@@ -7,7 +7,7 @@ script = ExtResource("1_skill")
 id = &"toxic_bloom"
 boss = &"moth_empress"
 display_name = "Toxic Bloom"
-text = "All Poison on your side bursts and is gone: {power}% of her attack per stack, up to {stacks} stacks."
+text = "All Poison on your side bursts and is gone: {power}% of her attack per turn of Poison left, up to {stacks} turns."
 values = {
 "power": 30,
 "stacks": 5

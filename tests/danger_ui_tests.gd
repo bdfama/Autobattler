@@ -101,7 +101,7 @@ func _test_heal_on_you() -> void:
 	var aim = screen._aim
 	var bar: Control = screen.find_child("You", true, false)
 	var figure: Control = screen._you_figure
-	for id: String in ["mending_light", "moss_wrap"]:
+	for id: String in ["nano_repair", "moss_wrap"]:
 		for part: Control in [figure, bar]:
 			for drag: bool in [true, false]:
 				var label := "%s %s on %s" % [id, "dragged" if drag else "clicked", part.name]

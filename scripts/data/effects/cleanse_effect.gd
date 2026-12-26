@@ -1,6 +1,6 @@
 class_name CleanseEffect
 extends Effect
-## Removes debuffs: statuses and negative stat changes.
+## Removes debuffs: statuses and negative stat changes. Never Poison, it only runs out.
 
 ## Debuffs removed per target; 0 = all.
 @export var count: int = 0
@@ -28,7 +28,8 @@ func describe_in(level: int, circle: bool) -> String:
 	if not only.is_empty():
 		var names: PackedStringArray = []
 		for status in only:
-			names.append(BattleUnit.STATUS_NAMES[status])
+			if status != BattleUnit.Status.POISON:
+				names.append(BattleUnit.STATUS_NAMES[status])
 		what = " and ".join(names)
 		if n > 0:
 			what = "%d of %s" % [n, what]

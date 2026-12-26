@@ -8,6 +8,8 @@ extends RefCounted
 static func effect_targets(sim: BattleSim, source: BattleUnit, effect: Effect, focus: BattleUnit = null) -> Array[BattleUnit]:
 	var result := sim.living(BattleSim.Team.ENEMY) if hits_all(sim, source, effect) \
 		else get_targets(sim, source, effect.target, focus, effect.target_count, sim._chosen)
+	if effect is HealEffect and source.team == BattleSim.Team.ENEMY:
+		result = _healable(sim, source, effect, result)
 	# A card held on David: what is for one hero goes to him, what only a hero can use is skipped.
 	if DavidTarget.chosen_for(sim, source, effect):
 		result.clear()
@@ -25,6 +27,19 @@ static func effect_targets(sim: BattleSim, source: BattleUnit, effect: Effect, f
 			if not sim._spell["touched"].has(unit):
 				sim._spell["touched"].append(unit)
 	return result
+
+
+## An enemy healer does nothing on a Poisoned ally: a heal for one picks another.
+static func _healable(sim: BattleSim, source: BattleUnit, effect: Effect, picked: Array[BattleUnit]) -> Array[BattleUnit]:
+	var healthy := func(u: BattleUnit) -> bool: return not StatusRules.is_poisoned(u)
+	if picked.all(healthy):
+		return picked
+	var others: Array[BattleUnit] = []
+	if effect.target in [Effect.Target.WEAKEST_ALLY, Effect.Target.STRONGEST_ALLY, Effect.Target.ALLY]:
+		others.assign(sim.living(source.team).filter(healthy))
+		return pick(others, effect.target, picked.size())
+	others.assign(picked.filter(healthy))
+	return others
 
 
 ## Totality: the damage of a card from the hand reaches everybody, also of one that hits a single enemy.

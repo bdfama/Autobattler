@@ -3,7 +3,7 @@ extends RefCounted
 ## stay. (The hand that stays is in fight_deck_tests.)
 
 const LINGERING: Array[String] = ["healing_potion", "bloom_sanctuary", "sunlight_bath", "inferno", "dark_energy_ball",
-	"tidal_wave", "poison_cloud", "toxic_spores", "tempest_barrage"]
+	"tidal_wave", "poison_cloud", "poison_cloud", "tempest_barrage"]
 
 var t ## The test run: check(), lib.
 

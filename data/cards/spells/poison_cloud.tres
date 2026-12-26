@@ -1,31 +1,28 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="1_yoflc"]
-[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="2_rh7xt"]
-[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="3_bh3nj"]
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e_base"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="x0"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="card"]
 [ext_resource type="Texture2D" path="res://art/cards/spells/weakening_mist.png" id="art"]
-[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="linger_damage"]
 
-[sub_resource type="Resource" id="Terms_1"]
-script = ExtResource("2_rh7xt")
+[sub_resource type="Resource" id="E0"]
+script = ExtResource("x0")
 status = 1
-stacks = 3
-target = 2
-
-[sub_resource type="Resource" id="Linger"]
-script = ExtResource("linger_damage")
-amount = 7
-per_level = 2
+stacks = 2
+per_level = 0
+turns = 1.0
 target = 2
 
 [resource]
-script = ExtResource("3_bh3nj")
+script = ExtResource("card")
 id = &"poison_cloud"
 display_name = "Poison Cloud"
 element = 4
-aim_radius = 2.0
-effects = Array[ExtResource("1_yoflc")]([SubResource("Terms_1")])
+combo_type = 0
+rarity = 0
+cost = 1
 art = ExtResource("art")
-linger_turns = 2
-linger_effects = Array[ExtResource("1_yoflc")]([SubResource("Linger")])
-linger_kind = &"poison"
+spell_group = 4
+effects = Array[ExtResource("e_base")]([SubResource("E0")])
+aim_shape = 0
+aim_radius = 1.5

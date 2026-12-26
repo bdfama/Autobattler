@@ -26,7 +26,7 @@ turns_per_level = 0.2
 [resource]
 script = ExtResource("4_1hiky")
 id = &"frost_shard"
-display_name = "Frost Shard"
+display_name = "Frost Shard Rune"
 kind = 5
 element = 1
 rarity = 2

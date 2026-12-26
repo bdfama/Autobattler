@@ -1,29 +1,35 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
-[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
-[ext_resource type="Texture2D" path="res://art/cards/spells/umbral_siphon.png" id="a"]
-[ext_resource type="Script" path="res://scripts/data/effects/heal_effect.gd" id="heal_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e_base"]
+[ext_resource type="Script" path="res://scripts/data/effects/damage_effect.gd" id="x0"]
+[ext_resource type="Script" path="res://scripts/data/effects/heal_effect.gd" id="x1"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="card"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/umbral_siphon.png" id="art"]
 
 [sub_resource type="Resource" id="E0"]
-script = ExtResource("heal_effect")
-amount = 20
-per_level = 6
+script = ExtResource("x0")
+amount = 10
+hits = 1
+per_level = 5
+target = 2
+
+[sub_resource type="Resource" id="E1"]
+script = ExtResource("x1")
+amount = 10.0
+per_level = 5.0
 target = 4
-low_bonus = 50
-low_bonus_per_level = 10
 
 [resource]
-script = ExtResource("c")
+script = ExtResource("card")
 id = &"umbral_siphon"
 display_name = "Umbral Siphon"
-element = 4
-rarity = 4
 unlocked_by_default = false
 unlock_cost_gems = 50
-cost = 2
-art = ExtResource("a")
 flavor_text = "Heals allies for a percentage of missing HP."
-spell_group = 2
-effects = Array[ExtResource("e")]([SubResource("E0")])
-aim_radius = 3.7
+element = 4
+combo_type = 0
+rarity = 0
+cost = 2
+art = ExtResource("art")
+spell_group = 1
+effects = Array[ExtResource("e_base")]([SubResource("E0"), SubResource("E1")])

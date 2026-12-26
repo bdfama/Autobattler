@@ -12,5 +12,5 @@ own_element = 4
 stat = &"magic"
 pick = 1
 charge = 2
-description = "Deal {damage} damage {damage_sum} to one enemy and give it {poison} Poison."
-values = {"damage_power": 2.5, "poison": 5.0}
+description = "Deal {damage} damage {damage_sum} to one enemy and Poison it for {poison} turns."
+values = {"damage_power": 2.5, "poison": 2.0}

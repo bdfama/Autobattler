@@ -1,7 +1,7 @@
 # Battle: Mult, ultimates and recipes
 
 ## Mult (`TeamMult` = `sim.mult`; numbers `rules` group "Mult")
-- All damage of your side to enemies is multiplied once, in `deal_damage` / `lose_hp` (also uncredited Burn/Poison/Thorns). Not: healing, block, `NO_MULT_CAUSES` (Execute, Ember, Giant Slayer), damage by the target's max HP (`lose_hp(..., false)`).
+- All damage of your side to enemies is multiplied once, in `deal_damage` / `lose_hp` (also uncredited Burn/Thorns). Not: healing, block, `NO_MULT_CAUSES` (Execute, Ember, Giant Slayer), damage by the target's max HP (`lose_hp(..., false)`).
 - Everything derived from a hit (lifesteal, reflect, relic `after_hit`/`after_dot`) gets the amounts before the Mult, so it is never multiplied twice. New damage hooks must keep that.
 - One running value from x1: cards add their gain. A break or a Detonate sets it back to 1 and raises `mult.combo`. `rows()` = {id, op "add"/"times", amount, count} since then. Reactions, crits and kills add nothing.
 - Card types (`CardData.combo_type`; hero skills by slot: `HeroSkill.combo_type`; fusion skills and abilities are Chain). **Chain**: `fits()` = first card, same element, `OPPOSITES` pair, an open Bridge; gains `mult_same` (first card too), `mult_opposite`, `mult_bridge` (over a Bridge). **Bridge**: never breaks, gains `mult_bridge_card` (0 when muted; the most with Halo Bridge), sets `bridged` until the next Chain card. **Detonate**: never breaks, `hit_value()` = Mult x `detonate_factor()` while it resolves, then `end_detonate()` sets the Mult back to 1. In content: buffs and shields are Bridges, the heaviest hits are Detonates.

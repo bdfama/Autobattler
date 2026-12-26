@@ -10,7 +10,7 @@ const RULES: Array[StringName] = [&"spreading_fire", &"fire_splash", &"battle_fl
 	&"ancestral_strength"]
 const SPLASH_SHARE := 0.5
 const FLAME_STRENGTH := 2 ## Per level of the owner, like the three below.
-const TOUCH_POISON := 3
+const TOUCH_POISON := 1
 const TIDE_POINTS := 6 ## Per hero level, for each Water card played before.
 const PRISM_SHARE := 0.5
 const GENERATOR_STRENGTH := 3

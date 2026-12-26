@@ -1,32 +1,28 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e"]
-[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="c"]
-[ext_resource type="Texture2D" path="res://art/cards/spells/mana_leak.png" id="a"]
-[ext_resource type="Script" path="res://scripts/data/effects/mana_effect.gd" id="mana_effect"]
-[ext_resource type="Script" path="res://scripts/data/effects/stat_mod_effect.gd" id="stat_mod_effect"]
+[ext_resource type="Script" path="res://scripts/data/effects/effect.gd" id="e_base"]
+[ext_resource type="Script" path="res://scripts/data/effects/apply_status_effect.gd" id="x0"]
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="card"]
+[ext_resource type="Texture2D" path="res://art/cards/spells/mana_leak.png" id="art"]
 
 [sub_resource type="Resource" id="E0"]
-script = ExtResource("mana_effect")
-amount = -40
-per_level = 5
-target = 8
-
-[sub_resource type="Resource" id="Terms_1"]
-script = ExtResource("stat_mod_effect")
-stats = {"mana": -30.0}
+script = ExtResource("x0")
+status = 6
 turns = 1.0
-target = 8
+turns_per_level = 0.34
+dark_adds = 1
+max_turns = 3
+target = 0
 
 [resource]
-script = ExtResource("c")
+script = ExtResource("card")
 id = &"mana_leak"
 display_name = "Charge Leak"
+flavor_text = "Drains a skill bar and slows it down."
 element = 4
+combo_type = 0
 rarity = 2
 cost = 1
-art = ExtResource("a")
-flavor_text = "Drains a skill bar and slows it down."
+art = ExtResource("art")
 spell_group = 4
-effects = Array[ExtResource("e")]([SubResource("E0"), SubResource("Terms_1")])
-aim_radius = 2.6
+effects = Array[ExtResource("e_base")]([SubResource("E0")])

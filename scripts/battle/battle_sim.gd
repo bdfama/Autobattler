@@ -43,7 +43,7 @@ const OPENING_TURNS := 2
 const COOLDOWN_EPSILON := 0.001
 
 ## Damage types of the damage monitor, in the order it draws them.
-const DAMAGE_TYPES: Array[StringName] = [&"physical", &"magic", &"fire", &"water", &"earth", &"dark", &"light", &"lightning", &"poison", &"other"]
+const DAMAGE_TYPES: Array[StringName] = [&"physical", &"magic", &"fire", &"water", &"earth", &"dark", &"light", &"lightning", &"other"]
 const ELEMENT_TYPES := {
 	CardData.Element.WATER: &"water",
 	CardData.Element.EARTH: &"earth",
@@ -53,7 +53,7 @@ const ELEMENT_TYPES := {
 	CardData.Element.LIGHTNING: &"lightning",
 }
 ## HP loss that ignores block, by its cause; everything else is "other".
-const CAUSE_TYPES := {"Burn": &"fire", "Poison": &"poison", "Thorns": &"physical", "Thorn Armor": &"physical", "Ember": &"fire",
+const CAUSE_TYPES := {"Burn": &"fire", "Thorns": &"physical", "Thorn Armor": &"physical", "Ember": &"fire",
 	"Reflect": &"physical"}
 ## HP loss that the Mult never raises: executes and damage by the target's max HP.
 const NO_MULT_CAUSES: Array[String] = ["Frost", "Execute", "Ember", "Giant Slayer"]

@@ -73,7 +73,7 @@ func _slots() -> Dictionary:
 		buffs[String(HeroSkill.Buff.find_key(buff)).capitalize()] = "+%d%s %s %s, %d turns" % [HeroSkill.BUFF_AMOUNTS[buff], "%" if buff == HeroSkill.Buff.CRIT else "", HeroSkill.BUFF_NAMES[buff], "per level" if buff == HeroSkill.Buff.STRENGTH else "at level 1", HeroSkill.BUFF_TURNS]
 	return {
 		"what": "The 16 skill slots that all heroes share. The numbers are fixed in the code, so write a note to change them. " + STATUS_AND_BUFF,
-		"power": "damage and heal are times the skill power of the hero, shield is Block (skills stopped). status is turns, dot the strength of Burn and Poison. mana goes to the others. sap = turns of Weak. trigger = always sets off the mark, amplify = at full strength. area = uses area_reach of the class.",
+		"power": "damage and heal are times the skill power of the hero, shield is Block (skills stopped). status is turns, dot the strength of Burn. mana goes to the others. sap = turns of Weak. trigger = always sets off the mark, amplify = at full strength. area = uses area_reach of the class.",
 		"slots": slots, "buffs": buffs,
 	}
 

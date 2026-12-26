@@ -183,6 +183,7 @@ func _initialize() -> void:
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/formula_tests.gd").new(self).run())
 	if _mine(): await _with_templates(func() -> void: preload("res://tests/lasting_tests.gd").new(self).run()) # lasting
 	if _mine(): preload("res://tests/block_turns_tests.gd").new(self).run() # block_turns
+	if _mine(): preload("res://tests/poison_tests.gd").new(self).run() # poison
 	if _mine(): load("res://tests/blow_limit_tests.gd").new(self).run() # blow_limit
 	if _mine(): await preload("res://tests/enemy_plan_tests.gd").new(self).run() # enemy_plans
 	if _mine(): preload("res://tests/back_row_tests.gd").new(self).run() # back_row
@@ -408,7 +409,7 @@ func _test_curses() -> void:
 	var wound: Array[RelicData] = [lib.afflictions[&"open_wound"]]
 	var hurt := _sim([], "slimes", 1, wound)
 	hurt.start()
-	check(hurt.commander.get_status(BattleUnit.Status.POISON) == 4, "open wound poisons the player at fight start")
+	check(hurt.commander.get_status(BattleUnit.Status.POISON) == 3, "open wound poisons the player at fight start")
 
 
 func _test_mana_and_abilities() -> void:
@@ -1467,7 +1468,7 @@ func _test_source_stats() -> void:
 	check(nova.size() == 1 and nova[0]["uses"] == 0 and nova[0]["damage"] == 0, "uncast skill has a zero row")
 
 	# Damage over time goes to the source that applied the status.
-	for status: BattleUnit.Status in [BattleUnit.Status.POISON, BattleUnit.Status.BURN]:
+	for status: BattleUnit.Status in [BattleUnit.Status.BURN]:
 		var sim := _sim([], "slimes")
 		sim.start()
 		for unit in sim.units:
@@ -1812,8 +1813,8 @@ func _test_aim_geometry() -> void:
 
 func _test_damage_bar() -> void:
 	var panel: GDScript = load("res://scripts/ui/fight_stats_panel.gd")
-	var parts: Array = panel.segments({&"poison": 3, &"fire": 5, &"physical": 7, &"water": 0})
-	check(parts == [{"type": &"physical", "value": 7}, {"type": &"fire", "value": 5}, {"type": &"poison", "value": 3}],
+	var parts: Array = panel.segments({&"dark": 3, &"fire": 5, &"physical": 7, &"water": 0})
+	check(parts == [{"type": &"physical", "value": 7}, {"type": &"fire", "value": 5}, {"type": &"dark", "value": 3}],
 		"stacked bar segments follow the damage type order: %s" % [parts])
 	var colors := {}
 	for type: StringName in BattleSim.DAMAGE_TYPES:
@@ -2400,7 +2401,7 @@ func _test_mult_damage() -> void:
 	check(foe.hp == 1000 and foe.block == 0 and foe.stats["blocked"] == 20, "Block stops the whole multiplied hit")
 	sim.deal_damage(sim.commander, foe, 10)
 	check(foe.hp == 1000 - 20, "a hit is multiplied once")
-	for cause: String in ["Burn", "Poison", "Thorns", "Overcharge"]:
+	for cause: String in ["Burn", "Thorns", "Overcharge"]:
 		foe.hp = 1000
 		sim.lose_hp(foe, 10, cause)
 		check(foe.hp == 980, cause + " on enemies is multiplied")
@@ -2409,7 +2410,7 @@ func _test_mult_damage() -> void:
 		sim.lose_hp(foe, 10, cause)
 		check(foe.hp == 990, cause + " is not multiplied")
 	foe.hp = 1000
-	sim.lose_hp(foe, 10, "Poison", null, false)
+	sim.lose_hp(foe, 10, "Burn", null, false)
 	check(foe.hp == 990, "percent of max HP is not multiplied")
 	var hero := sim.units[0]
 	sim.lose_hp(hero, 10, "Burn")
@@ -2915,11 +2916,13 @@ func _test_rule_relics() -> void:
 			plain[setup] = logs[0]
 			changed = changed or logs[0] != logs[1]
 		# The anvil only boosts other relics; Steam Blast needs cards (granted_card_tests); Second Spin waits for your choice (recipe_ui_tests).
+		# Necrotic Compost needs enemies that die Poisoned (relic_flat_tests).
 		# The merged SKILL relics have their own test (_test_merged_skill_relics); the relics per element need cards or SKILLs too (gear_relic_tests), Falling Halo needs a Detonate (turns_tests).
 		check(changed or relic.id in [&"relic_forgers_anvil", &"second_spin", &"steam_engine_core",
 			&"halo_bridge", &"hellmouth", &"path_of_light", &"restless_dead", &"storm_engine", &"verdant_crown", &"eclipse_battery",
 			&"endless_fuse", &"falling_halo", &"phoenix_feather", &"storm_conductor", &"tidal_pearl", &"weightless_deck",
-			&"cross_wire_module", &"two_hearts"], "%s changes a fight" % relic.id)
+			&"cross_wire_module", &"two_hearts",
+			&"necrotic_compost"], "%s changes a fight" % relic.id)
 	check(count == 111, "the set has 111 relics")
 
 
@@ -2984,14 +2987,14 @@ func _test_trigger_relics() -> void:
 	foe.hp = 9999
 	sim._attack(sim.units[0], foe)
 	sim._attack(sim.units[0], foe)
-	check(foe.get_status(BattleUnit.Status.POISON) == 6, "first attack poisons once: %d" % foe.get_status(BattleUnit.Status.POISON))
+	check(foe.get_status(BattleUnit.Status.POISON) == 2, "first attack poisons once: %d" % foe.get_status(BattleUnit.Status.POISON))
 	sim._attack(sim.units[1], foe)
-	check(foe.get_status(BattleUnit.Status.POISON) == 12, "every hero has a first attack")
+	check(foe.get_status(BattleUnit.Status.POISON) == 4, "every hero has a first attack")
 	sim = _relic_sim("venom_fang", 2)
 	foe = sim.units[2]
 	foe.hp = 9999
 	sim._attack(sim.units[0], foe)
-	check(foe.get_status(BattleUnit.Status.POISON) == 11, "relic effects grow per world")
+	check(foe.get_status(BattleUnit.Status.POISON) == 2, "Poison turns do not grow per world")
 	sim = _relic_sim("assassins_eye")
 	foe = sim.units[2]
 	foe.hp = 9999
@@ -4298,7 +4301,7 @@ func _test_aimed_spells() -> void:
 	check(near.hp > 10 and far.hp == 1, "a heal only reaches its circle")
 	var before := near.hp
 	heal.mult.last_element = CardData.Element.NEUTRAL # Water after Earth would set off a combo that heals.
-	heal.play_spell(CardInstance.new(card("mending_light")), null, Vector2(3, 0))
+	heal.play_spell(CardInstance.new(card("nano_repair")), null, Vector2(3, 0))
 	check(near.hp == before and far.hp == 1 and heal.commander.hp == heal.commander.max_hp, "an empty heal circle does nothing")
 
 	var solo := _solo(_you([]))
@@ -4319,9 +4322,9 @@ func _test_aimed_spells() -> void:
 		return str([run.tick, run.commander.hp, run.units.map(func(u: BattleUnit) -> int: return u.hp), run.command_log])
 	check(fight.call() == fight.call(), "same seed and aims give the same fight")
 
-	check(card("mending_light").build_description(1).contains("to the chosen or weakest hero in the circle"), "weakest text")
+	check(card("nano_repair").build_description(1).contains("Heal 10"), "heal text")
 	var drain := card("life_drain").build_description(1)
-	check(drain.contains("damage to the enemy nearest the center") and drain.contains("to DAVID"), "drain text: " + drain)
+	check(drain.contains("Deal 15 damage") and drain.contains("DAVID heals 15"), "drain text: " + drain)
 
 
 func _test_light_root_shock() -> void:
@@ -4551,7 +4554,7 @@ func _test_spell_effects() -> void:
 	check(hero.stun_ticks == 0 and hero.get_status(BattleUnit.Status.POISON) == 3, "cleanse counts")
 	sim.take_events()
 	sim.play_spell(_spell_of([_make(CleanseEffect.new(), {"target": t.ALL_ALLIES})]))
-	check(hero.get_status(BattleUnit.Status.POISON) == 0 and hero.mod_of("strength") == 0.0 and hero.mod_of("crit") == 3.0, "cleanse all")
+	check(hero.get_status(BattleUnit.Status.POISON) == 3 and hero.mod_of("strength") == 0.0 and hero.mod_of("crit") == 3.0, "cleanse all, Poison stays")
 	check(not _events_of(sim.take_events(), "cleanse").is_empty(), "cleanse event")
 	foe.block = 10
 	sim.add_status(foe, BattleUnit.Status.STRENGTH, 2)
@@ -4601,9 +4604,9 @@ func _test_spell_effects() -> void:
 	sim = _spell_sim()
 	hero = sim.units[0]
 	hero.hp = 400
-	sim.add_status(hero, BattleUnit.Status.POISON, 3)
+	sim.add_status(hero, BattleUnit.Status.BURN, 3)
 	sim.play_spell(_spell_of([_make(HealEffect.new(), {"amount": 100, "per_level": 0, "target": t.WEAKEST_ALLY})], CardData.SpellGroup.HEALING, 4))
-	check(hero.hp == 508 and hero.get_status(BattleUnit.Status.POISON) == 0 and hero.mod_of("mend") == 8.0, "healing bonuses: %d %s" % [hero.hp, hero.mod_of("mend")])
+	check(hero.hp == 508 and hero.get_status(BattleUnit.Status.BURN) == 0 and hero.mod_of("mend") == 8.0, "healing bonuses: %d %s" % [hero.hp, hero.mod_of("mend")])
 	sim.play_spell(_spell_of([_make(HealEffect.new(), {"amount": 2000, "target": t.ALL_ALLIES})], CardData.SpellGroup.HEALING, 4))
 	check(hero.hp == hero.max_hp and hero.block == 1, "overheal becomes 1 Block")
 

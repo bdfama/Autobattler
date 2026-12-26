@@ -1,7 +1,7 @@
 class_name HitRules
 extends RefCounted
 ## Damage on hits and HP loss: basic attacks, hits of effects, relics and fusion skills,
-## and HP lost past Block (Burn, Poison, Thorns).
+## and HP lost past Block (Burn, Thorns).
 ## Static functions on the state of BattleSim; other scripts call them through it.
 
 
@@ -201,9 +201,6 @@ static func target_side(sim: BattleSim, damage: float, source: BattleUnit, targe
 		wheel: float) -> float:
 	if target.get_status(BattleUnit.Status.SHOCK) > 0:
 		damage *= sim.rules.shock_factor
-	var poison := target.get_status(BattleUnit.Status.POISON)
-	if poison > 0:
-		damage *= 1.0 + minf(poison * sim.rules.poison_damage_taken, sim.rules.poison_damage_cap)
 	damage *= wheel
 	damage *= 1.0 + target.mod_of("taken") / 100.0
 	if source.team == BattleSim.Team.PLAYER:
@@ -232,7 +229,7 @@ static func scaled_hit(sim: BattleSim, amount: float) -> float:
 	return maxf(amount * (1.0 if sim._full_reaction else sim.rules.reaction_power), 1.0)
 
 
-## HP loss that ignores Block and Strength (Burn, Poison, Thorns). `amount` is before the Mult; pass
+## HP loss that ignores Block and Strength (Burn, Thorns). `amount` is before the Mult; pass
 ## `multiplied` false for damage by the target's max HP.
 static func lose_hp(sim: BattleSim, target: BattleUnit, amount: int, cause: String, source: BattleUnit = null, multiplied: bool = true) -> void:
 	if not target.is_alive() or target.companion or target.flags.has("wake") or sim.skill_rules.mirrors(sim, target):
@@ -264,9 +261,7 @@ static func lose_hp(sim: BattleSim, target: BattleUnit, amount: int, cause: Stri
 	sim._cheat_death(target)
 	sim._record_damage(source, target, removed, BattleSim.CAUSE_TYPES.get(cause, &"other"), 1.0, base_removed)
 	sim.counts.on_loss(source, target, removed, cause)
-	sim.counts.last_element[target.id] = CardData.Element.DARK if cause == "Poison" else CardData.Element.NEUTRAL
-	if sim.relic_rules != null and (cause == "Burn" or cause == "Poison"):
-		sim.relic_rules.after_dot(sim, source, base_removed)
+	sim.counts.last_element[target.id] = CardData.Element.NEUTRAL
 	sim._emit("lose_hp", {"target": target.id, "amount": amount, "cause": cause, "hp": target.hp})
 	sim._check_half_hp(target)
 	if not target.is_alive():

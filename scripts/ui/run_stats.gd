@@ -5,7 +5,7 @@ extends RefCounted
 ## The damage type filter changes damage only.
 
 const TYPES: Array[StringName] = [&"physical", &"magic", &"fire", &"water", &"earth", &"light",
-	&"dark", &"lightning", &"poison", &"other"]
+	&"dark", &"lightning", &"other"]
 ## Source groups in chip order; "" is everything. A kind that is not listed counts as Other.
 const GROUPS: Array[StringName] = [&"", &"spell", &"hero_skill", &"recipe", &"attack", &"reaction", &"skill", &"relic", &"other"]
 const GROUP_NAMES := {&"": "All", &"spell": "Cards", &"hero_skill": "Hero skills", &"recipe": "Recipes",
@@ -106,15 +106,21 @@ func has_group(which: StringName) -> bool:
 func _damage(by_type: Dictionary) -> int:
 	var sum := 0
 	for type: String in by_type:
-		if types.has(StringName(type)):
+		if types.has(_type_of(type)):
 			sum += int(by_type[type])
 	return sum
 
 
+## A type of an old log that is gone counts as "other".
+func _type_of(type: String) -> StringName:
+	return StringName(type) if TYPES.has(StringName(type)) else &"other"
+
+
 func _add_types(into: Dictionary, by_type: Dictionary) -> void:
 	for type: String in by_type:
-		if types.has(StringName(type)):
-			into[StringName(type)] = int(into.get(StringName(type), 0)) + int(by_type[type])
+		var key := _type_of(type)
+		if types.has(key):
+			into[key] = int(into.get(key, 0)) + int(by_type[type])
 
 
 ## One row per hero that fought in a shown fight, the highest `sort` first. "best" holds the

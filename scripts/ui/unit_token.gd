@@ -76,7 +76,7 @@ const STATUS_COLORS := {
 
 ## Statuses that count time: their number is the turns left.
 const TIMED: Array[int] = [BattleUnit.Status.WEAK, BattleUnit.Status.SHOCK, BattleUnit.Status.SILENCE, BattleUnit.Status.STUN,
-	BattleUnit.Status.RAGE, BattleUnit.Status.SLOW, BattleUnit.Status.BLIND]
+	BattleUnit.Status.RAGE, BattleUnit.Status.SLOW, BattleUnit.Status.BLIND, BattleUnit.Status.POISON]
 
 static var _used_rects: Dictionary = {} ## Texture2D -> Rect2
 

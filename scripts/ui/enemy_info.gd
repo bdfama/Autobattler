@@ -248,8 +248,7 @@ static func status_text(rules: GameRules, status: BattleUnit.Status, stacks: int
 		BattleUnit.Status.BURN:
 			return "loses %d HP when the turn ends, then it is gone." % (grown.call(stacks * BattleUnit.BURN_POWER))
 		BattleUnit.Status.POISON:
-			return "loses %d HP when the turn ends, then one point less. Takes %d%% more damage." % [grown.call(stacks * BattleUnit.POISON_POWER),
-				roundi(minf(stacks * rules.poison_damage_taken, rules.poison_damage_cap) * 100.0)]
+			return "can't be healed."
 		BattleUnit.Status.REGEN:
 			return "heals %d HP when the turn ends, then one point less." % (stacks * BattleUnit.REGEN_POWER)
 		BattleUnit.Status.STRENGTH:
