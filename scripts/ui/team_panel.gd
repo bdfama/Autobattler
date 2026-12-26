@@ -464,7 +464,7 @@ func equip(gear: CardInstance, hero: CardInstance, slot: int = -1) -> bool:
 	if not RunState.equip(gear, hero, slot):
 		var stuck := gear.locked or hero.items.any(func(i: CardInstance) -> bool: return i.locked)
 		if not hero.items.has(gear):
-			var why := RunState.gear_refusal(gear, hero, slot)
+			var why := RunState.gear_refusal(gear, hero)
 			notice.emit(why if why != "" else UiKit.LOCK_REASON if stuck else "There is no free skill slot.")
 		return false
 	selected = hero

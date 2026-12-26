@@ -34,8 +34,8 @@ func _token(id: String, size: float = 1.5) -> Control:
 func _test_boss(id: String) -> void:
 	var token := _token(id)
 	var sprite: UnitSprite = token.get_child(0)
-	t.check(sprite.factor == 2.0, "%s is drawn at exactly 2x" % id)
-	t.check(token.size.y >= 260.0 and token.size.y <= 300.0, "%s towers: %s px" % [id, token.size.y])
+	t.check(is_equal_approx(sprite.factor, load("res://scripts/ui/board_view.gd").ART_SCALE), "%s is drawn like the other art" % id)
+	t.check(token.size.y >= 260.0 * load("res://scripts/ui/board_view.gd").CAMERA and token.size.y <= 300.0 * load("res://scripts/ui/board_view.gd").CAMERA, "%s towers: %s px" % [id, token.size.y])
 	var small := _token(id, 1.0)
 	t.check(token.size.is_equal_approx(small.size * 1.5), "%s grows with its board scale" % id)
 	for way in UnitSprite.DIRECTIONS:
@@ -116,6 +116,6 @@ func _test_small_units() -> void:
 	var token: Control = load("res://scripts/ui/unit_token.gd").new()
 	token.setup("Slime", CardData.Element.WATER, load("res://art/units/slime/south.png"), 1, true)
 	var sprite: UnitSprite = token.get_child(0)
-	t.check(sprite.factor == 2.0 and sprite.animation == &"" and not sprite.is_mirrored(), "other units as before")
+	t.check(sprite.factor == load("res://scripts/ui/board_view.gd").ART_SCALE and sprite.animation == &"" and not sprite.is_mirrored(), "other units as before")
 	t.check(token._has_point(Vector2.ONE), "their whole rectangle takes clicks")
 	token.free()

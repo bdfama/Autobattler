@@ -204,7 +204,7 @@ func draw_lasting(fx: FusionFx, effect: Dictionary, age: float) -> void:
 				var foot := fx._cell(token.cell)
 				_picture(fx, _body_of(fx, unit), _foot(fx, unit),
 					Color(color, 0.3 + 0.2 * sin(age * 14.0)))
-				fx._ellipse(foot, Vector2(46, 23), Color(color, 0.9), 4.0)
+				fx._ellipse(foot, Vector2(46, 23) * BoardView.CAMERA, Color(color, 0.9), 4.0)
 				for i in 8: # Heat rushing off it.
 					var rise := fposmod(age * 2.4 + i * 0.137, 1.0)
 					var at := foot + Vector2(sin(i * 2.7) * 40.0, 6.0 - 80.0 * rise)
