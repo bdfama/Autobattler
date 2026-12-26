@@ -515,8 +515,8 @@ func awakening_text(stage: int) -> String:
 		return ""
 	for effect in effects:
 		if effect is PlayerSkillEffect:
-			return awakenings[stage - 1].format((effect as PlayerSkillEffect).filled(stage))
-	return awakenings[stage - 1]
+			return PlayerClassData.fill_you(awakenings[stage - 1]).format((effect as PlayerSkillEffect).filled(stage))
+	return PlayerClassData.fill_you(awakenings[stage - 1])
 
 
 static func combo_type_name(value: ComboType) -> String:
