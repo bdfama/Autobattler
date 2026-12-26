@@ -1,7 +1,7 @@
 class_name DangerView
 extends Control
 ## The Player in danger (MarkRules), drawn over the board: a badge and a calm arrow for every marked enemy
-## whose plan hits You this turn, the line over your plate with what You are about to lose (and its part of
+## whose plan hits You this turn or that is still running to You, the line over your plate with what You are about to lose (and its part of
 ## the HP drop, YouBar), and a slow red pulse along the screen edges while You are low. Does nothing in a
 ## fight without marks. All dummies, drawn in code.
 
@@ -18,6 +18,7 @@ var _bar: YouBar
 var _tokens: Dictionary
 var _hint: Label
 var _hint_home: float
+var _hint_height: float
 var _point: Callable ## unit id -> screen point
 var _arrows: IntentLines
 var _marked: Array[String] = []
@@ -37,6 +38,7 @@ func setup(bar: YouBar, tokens: Dictionary, hint: Label, point: Callable) -> Dan
 	_tokens = tokens
 	_hint = hint
 	_hint_home = hint.position.y
+	_hint_height = hint.size.y
 	_point = point
 	_arrows = IntentLines.new()
 	_arrows.name = "MarkArrows"
@@ -54,6 +56,12 @@ static func hits_you(sim: BattleSim, unit: BattleUnit, plan: Dictionary) -> bool
 		return skill["targets"].any(func(entry: Dictionary) -> bool: return entry["unit"] == sim.commander))
 
 
+## A marked walker still on its way: it comes for You but does not get there this turn.
+static func runs_to_you(sim: BattleSim, unit: BattleUnit, plan: Dictionary) -> bool:
+	return sim.marks != null and not plan.is_empty() and plan["target"] == sim.commander \
+		and unit.stun_ticks < sim.turn_ticks() and sim.marks.is_running(unit) and not hits_you(sim, unit, plan)
+
+
 ## `plans` as EnemyPlans.all(), empty while the turn runs.
 func update(sim: BattleSim, plans: Dictionary) -> void:
 	if sim.marks == null or sim.finished or not sim.commander.is_alive():
@@ -66,20 +74,26 @@ func update(sim: BattleSim, plans: Dictionary) -> void:
 	_line = ""
 	_deadly = false
 	var losing := 0
+	var running := 0
 	if not plans.is_empty():
 		for unit in sim.living(BattleSim.Team.ENEMY):
-			if hits_you(sim, unit, plans.get(unit.id, {})):
+			var plan: Dictionary = plans.get(unit.id, {})
+			var runs := runs_to_you(sim, unit, plan)
+			running += int(runs)
+			if runs or hits_you(sim, unit, plan):
 				_marked.append(unit.id)
 		var coming := EnemyPlans.on_you(plans, sim)
 		var count: int = coming["attackers"]
 		if count > 0:
 			_deadly = coming["deadly"]
 			losing = PlayerHp.to_hp(you.hp) - PlayerHp.to_hp(maxi(you.hp - coming["loss"], 0))
-			_line = "%s dies this turn!" % _player if _deadly else "%d %s %s %s: %s" % [count,
-				"enemy" if count == 1 else "enemies", "attacks" if count == 1 else "attack", _player,
-				"-%s" % UiKit.number(losing) if losing > 0 else "blocked"]
+			_line = "%s dies this turn!" % _player if _deadly else "%s %s %s: %s%s" % [_enemies(count),
+				"attacks" if count == 1 else "attack", _player,
+				"-%s" % UiKit.number(losing) if losing > 0 else "blocked",
+				", %d on the way" % running if running > 0 else ""]
+		elif running > 0:
+			_line = "%s %s to %s" % [_enemies(running), "runs" if running == 1 else "run", _player]
 	_bar.show_danger(losing)
-	_hint.position.y = _hint_home - (LINE_HEIGHT if _line != "" else 0.0)
 	_place()
 
 
@@ -90,7 +104,6 @@ func clear() -> void:
 	_low = false
 	if _bar != null:
 		_bar.show_danger(0)
-		_hint.position.y = _hint_home
 		_place()
 
 
@@ -121,7 +134,19 @@ func _place() -> void:
 	for id in _marked:
 		list.append({"from": _point.call(id), "to": _point.call("player"), "skill": false, "calm": true})
 	_arrows.show_arrows(list)
+	_place_hint()
 	queue_redraw()
+
+
+## Out of the way of the line, however many lines the hint takes (it is aligned to its bottom).
+func _place_hint() -> void:
+	var height := _hint_height
+	var home := _hint_home
+	if _line != "":
+		height = maxf(height, _hint.get_line_count() * (_hint.get_line_height() + 3.0))
+		home = LINE_AT.y - height - 2.0
+	_hint.size.y = height
+	_hint.position.y = home
 
 
 func _draw() -> void:
@@ -138,6 +163,10 @@ func _draw() -> void:
 		_text(LINE_AT + Vector2(8, 16), _line, Color.WHITE)
 
 
+static func _enemies(count: int) -> String:
+	return "%d %s" % [count, "enemy" if count == 1 else "enemies"]
+
+
 ## Above what the enemy announces.
 func _draw_badge(id: String) -> void:
 	var token: UnitToken = _tokens.get(id)
@@ -145,7 +174,7 @@ func _draw_badge(id: String) -> void:
 		return
 	var tag := token.find_child("Intent", true, false) as Control
 	var top: Vector2 = tag.global_position + Vector2(tag.size.x / 2.0, 0) if tag != null and tag.visible \
-		else (_point.call(id) as Vector2) + Vector2(0, -40)
+		else token.over_bars()
 	var width := _width(_player) + 12.0
 	var box := Rect2(Vector2(roundf(top.x - width / 2.0), maxf(top.y - BADGE_HEIGHT - 1.0, UiKit.HEADER_HEIGHT)),
 		Vector2(width, BADGE_HEIGHT))

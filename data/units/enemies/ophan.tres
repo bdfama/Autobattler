@@ -33,6 +33,7 @@ element = 5
 art = ExtResource("9_art")
 board_scale = 1.5
 unit_class = 6
+flies = true
 max_hp = 708
 attack = 20
 attack_interval = 1.3

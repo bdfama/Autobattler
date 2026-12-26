@@ -74,6 +74,10 @@ func setup(sim: BattleSim, unit: BattleUnit, picture: Texture2D, fighting: bool)
 			var goes := UiKit.label("Goes for %s this turn." % PlayerClassData.you_name(), 15, ThreatPanel.BAN_INK)
 			goes.name = "Marked"
 			column.add_child(goes)
+		elif DangerView.runs_to_you(sim, unit, plan):
+			var runs := UiKit.label("Runs to %s this turn." % PlayerClassData.you_name(), 15, ThreatPanel.BAN_INK)
+			runs.name = "Marked"
+			column.add_child(runs)
 
 	_elements(column, "Strong against", strong_against(sim, unit.element))
 	_elements(column, "Weak to", Matchup.weak_to(sim, unit))
