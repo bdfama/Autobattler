@@ -2502,10 +2502,10 @@ func level_after_acquire(data: CardData) -> int:
 	return existing.level + 1
 
 
-## The highest level: a hero stops at 3 (HeroMoveData.LEVELS); spells, skill cards, totems and player
-## skills at rules.max_level.
+## The highest level: a hero on the board stops at 3 (HeroMoveData.LEVELS); spells, skill cards, totems,
+## companions and player skills at rules.max_level.
 func max_level_of(data: CardData) -> int:
-	var hero := data.kind == CardData.Kind.HERO and not data.is_totem()
+	var hero := places_heroes() and data.kind == CardData.Kind.HERO and not data.is_totem()
 	return mini(rules.max_level, HeroMoveData.LEVELS) if hero else rules.max_level
 
 
