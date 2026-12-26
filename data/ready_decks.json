@@ -5,5 +5,6 @@
 	{"class": "warrior", "name": "The Colossus", "text": "Everything on one giant hero.", "cards": ["overclock", "overclock", "spark_arc", "spark_arc", "auto_doc_drone", "tidal_guard", "last_one_standing", "titan_relay", "killer_instinct"]},
 	{"class": "warrior", "name": "Dawn Choir", "text": "Heal a lot, then ring the bell.", "cards": ["sunlight_bath", "sunlight_bath", "solar_beam", "solar_beam", "blinding_flash", "battle_hymn", "morning_bell", "solpetal", "holy_ray"]},
 	{"class": "warrior", "name": "Night Hunt", "text": "Kill the weakest, draw, repeat.", "cards": ["shadow_fang", "shadow_fang", "fresh_blood", "fresh_blood", "shadow_mend", "tidal_guard", "night_harvest", "nullwing", "killer_instinct"]},
-	{"class": "warrior", "name": "Full Circuit", "text": "Many cards in one turn, then close the circuit.", "cards": ["quick_spark", "quick_spark", "focus", "focus", "open_vein", "spark_arc", "full_circuit", "voltstrider", "swift_strikes"]}
+	{"class": "warrior", "name": "Full Circuit", "text": "Many cards in one turn, then close the circuit.", "cards": ["quick_spark", "quick_spark", "focus", "focus", "open_vein", "spark_arc", "full_circuit", "voltstrider", "swift_strikes"]},
+	{"class": "warrior", "name": "HaloWisp Party", "text": "Three moods of HaloWisp. No spell twice, he checks.", "cards": ["drunk_halowisp", "adhd_halowisp", "saint_halowisp", "focus", "quick_spark", "solar_beam", "full_circuit", "voltstrider", "swift_strikes"]}
 ]

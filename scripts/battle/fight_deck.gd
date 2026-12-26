@@ -15,6 +15,8 @@ var discard: Array[CardInstance] = []
 ## Cards that belong to the fight, not to the deck (the bond card): they stay in the hand, take no
 ## place and are never thrown away.
 var kept: Array[CardInstance] = []
+## Bridges of Saint HaloWisp: gone when played or at the end of the turn, never in discard or pile.
+var loose: Array[CardInstance] = []
 ## Extra cards of worn skills, see set_granted().
 var granted: Array[CardInstance] = []
 var energy: int = 0
@@ -59,6 +61,7 @@ func bind(sim: BattleSim) -> void:
 	if _sim() == sim:
 		return
 	_sim_ref = weakref(sim)
+	sim.wisp_cards.hand_limit = hand_limit
 	if hands != 1 or sim.turn != 1:
 		return
 	var change := _draw_less() - _first_less
@@ -141,6 +144,8 @@ func give_back(card: CardInstance) -> void:
 func put_away(card: CardInstance) -> void:
 	if card.data.moves.any(func(m: HeroMoveData) -> bool: return m.is_ultimate()):
 		return # Once per fight.
+	if loose.has(card) or (card.data.once_per_run and (_sim() == null or _sim().wisp_cards.is_gone(card))):
+		return
 	if card.data.once_per_battle:
 		return # Gone until the next fight.
 	discard.append(card)
@@ -296,7 +301,59 @@ func _sim() -> BattleSim:
 	return _sim_ref.get_ref() if _sim_ref != null else null
 
 
+## A deck event of a HaloWisp card ("hand_costs", "fill_bridges"); false for any other. Acts once per
+## event, so BattleBot and an event loop may both pass it on.
+func wisp_event(event: Dictionary) -> bool:
+	if not event["type"] in ["hand_costs", "fill_bridges"]:
+		return false
+	if not event.has("done"):
+		event["done"] = true
+		if event["type"] == "hand_costs":
+			shuffle_costs()
+		else:
+			add_bridges(event)
+	return true
+
+
+## ADHD HaloWisp: the cards in hand get new costs for this turn: three 0, two 1, one 2, more 0 to 2.
+func shuffle_costs() -> void:
+	var sim := _sim()
+	if sim == null:
+		return
+	var cards: Array[CardInstance] = []
+	cards.assign(hand.filter(func(c: CardInstance) -> bool: return not kept.has(c) and c.data.is_castable()))
+	_shuffle(cards)
+	sim.wisp_cards.costs.clear()
+	var spread: Array[int] = [0, 0, 0, 1, 1, 2]
+	for i in cards.size():
+		sim.wisp_cards.costs[cards[i]] = spread[i] if i < spread.size() else rng.randi_range(0, 2)
+
+
+## Saint HaloWisp: loose Bridge copies of the spells in `event`, up to the hand limit.
+func add_bridges(event: Dictionary) -> void:
+	var sim := _sim()
+	if sim == null:
+		return
+	for id: String in event["cards"]:
+		if held() >= hand_limit:
+			return
+		var found := sim.wisp_cards.pool_card(StringName(id))
+		if found == null:
+			continue
+		var data: CardData = found.duplicate()
+		data.combo_type = CardData.ComboType.BRIDGE
+		data.cost = 0
+		var card := CardInstance.new(data)
+		loose.append(card)
+		hand.append(card)
+
+
+## The turn is over for what only lasted it: curses, loose Bridges and the costs of ADHD HaloWisp.
 func _discard_curses() -> void:
+	for card in loose:
+		hand.erase(card)
+	if _sim() != null:
+		_sim().wisp_cards.costs.clear()
 	for card in hand.duplicate():
 		if not kept.has(card) and not card.data.is_castable():
 			hand.erase(card)

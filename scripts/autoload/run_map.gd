@@ -315,8 +315,22 @@ static func prepare_sim(run: Node, sim: BattleSim) -> void:
 		sim.use_bans(run.bans.duplicate(true), run.rules.ban_breaker_turns if run.has_ban_breaker else 0)
 	sim.use_purse(run.gold)
 	sim.surges.active = run.places_heroes()
+	sim.wisp_cards.pool.assign(CardDB.library.active_cards().filter(func(c: CardData) -> bool:
+		return c.is_castable() and c.in_reward_pool and c.fits_class(run.player_class.id)))
+	sim.wisp_cards.has_doubles = has_double_spells(run.deck)
 	var kind: int = run.first_encounter().kind
 	sim.use_marks(run.player_class.marks_in(kind), run.rules.mark_boss_share if kind == EncounterData.Kind.BOSS else 1.0)
+
+
+## Whether a spell is in the deck twice (Saint HaloWisp); the class's own cards don't count.
+static func has_double_spells(deck: Array) -> bool:
+	var seen := {}
+	for card: CardInstance in deck:
+		if card.data.is_castable() and not card.own_card:
+			if seen.has(card.data.id):
+				return true
+			seen[card.data.id] = true
+	return false
 
 
 static func available_nodes(run: Node) -> Array[int]:

@@ -218,7 +218,7 @@ static func _act(sim: BattleSim, unit: BattleUnit) -> void:
 static func _strike(sim: BattleSim, unit: BattleUnit, foe: BattleUnit) -> void:
 	_restart_cooldown(sim, unit, _attack_interval(sim, unit))
 	if unit.summoned:
-		sim.fusion_rules.summon_attack(sim, unit, foe)
+		sim.wisp_cards.summons(sim).summon_attack(sim, unit, foe)
 		return
 	if sim.relic_rules != null:
 		if sim.relic_rules.intercept(sim, unit, foe):

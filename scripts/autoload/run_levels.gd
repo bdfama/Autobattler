@@ -8,7 +8,7 @@ extends RefCounted
 static func upgradable_spells(run: Node) -> Array[CardInstance]:
 	var list: Array[CardInstance] = []
 	for card in run.deck:
-		if card.data.is_castable() and card.level < run.rules.max_level and run.find_instance(card.data) == card:
+		if card.data.is_castable() and card.level < run.max_level_of(card.data) and run.find_instance(card.data) == card:
 			list.append(card)
 	return list
 
@@ -16,7 +16,7 @@ static func upgradable_spells(run: Node) -> Array[CardInstance]:
 ## Levels up every copy of a spell and lets the player pick a perk.
 ## Copies of a merged spell can differ in level; those at the maximum are left alone.
 static func upgrade_spell(run: Node, data: CardData) -> String:
-	var copies: Array[CardInstance] = run.copies_of(data).filter(func(c: CardInstance) -> bool: return c.level < run.rules.max_level)
+	var copies: Array[CardInstance] = run.copies_of(data).filter(func(c: CardInstance) -> bool: return c.level < run.max_level_of(c.data))
 	if copies.is_empty():
 		return "%s is already max level." % data.display_name
 	for card in copies:

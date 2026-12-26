@@ -25,5 +25,8 @@ Real time, holds nothing, none in skipped fights; after an ultimate it waits for
 `fx/detonate_say_fx.gd` (dummy): HaloWisp says what a Detonate did (in full until shown 3 times in a run, then a shout for the first of a fight or a new best), texts in `ui/detonate_lines.gd`, facts in `ui/detonate_facts.gd`; shares flight and line with the cheer (`fx/wisp_line.gd`).
 Heard from the sim events (`hear`), with Endless Fuse from its relic flash; silent in ultimates, recipes and skipped fights; tests `tests/detonate_say_tests.gd`.
 
+## HaloWisp Legendary cards
+`fx/wisp_card_fx.gd` (dummy, event `halowisp`): the four shows; `screens/battle_wisp.gd` (`BattleWisp`) queues them until the stage is clear (`WispStage` when it exists), drops one that waited 6 s, keeps the small drunk one beside David while turns are left and puts the heart (`UnitToken.set_charmed`) on the charmed mob. Big shows are in group `wisp_show`; `wisp_speaks` waits for them. Nothing in the fight waits, none in skipped fights. Deck events `hand_costs` / `fill_bridges` go through `FightDeck.wisp_event`. Tests `tests/wisp_card_fx_tests.gd`.
+
 ## Element surges
 `fx/surge_fx.gd` (dummy): banner and one drawing per element on every target of the `surge` event; nothing waits for it. `ElementGlow` turns `sim.surges.closeness()` into the glow of live numbers and the pulse of Burn, Thorns and Block on the field. The threshold is never shown; a deck with Lightning cards shows only the count, "Cards this turn: n" (`TurnControl.show_cards`).
