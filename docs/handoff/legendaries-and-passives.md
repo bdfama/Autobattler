@@ -20,4 +20,4 @@ All cards: Legendary, David only, once per deck (rarity), `fixed_level`, dummy e
 - Railgun Pierce: Rare, 1 energy, Chain. "Deal 20 damage in a column. Ignores Block." (was 10, 25% ignores Block).
 
 ## Status
-- [x] A battle  - [x] C battle  - [ ] A+C ui  - [ ] A+C content  - [x] B battle  - [ ] B run  - [ ] B ui  - [ ] B content
+- [x] A battle  - [x] C battle  - [x] A+C ui  - [x] A+C content  - [x] B battle  - [x] B run  - [x] B ui  - [x] B content

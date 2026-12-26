@@ -228,7 +228,9 @@ func _initialize() -> void:
 	if _mine(): preload("res://tests/tipping_point_tests.gd").new(self).run() # tipping_point: Tipping Point, the growing Moth Empress
 	if _mine(): preload("res://tests/legend_tests.gd").new(self).run() # legends: Stolen Hour, Déjà Vu, Prism Night, Army of the Fallen, Reckoning, Shared Fate
 	if _mine(): preload("res://tests/passive_tests.gd").new(self).run() # passives: passives of enemies
+	if _mine(): load("res://tests/passive_run_tests.gd").new(self).run() # passive_run: boss and Elite passives on the map
 	if _mine(): await load("res://tests/tipping_ui_tests.gd").new(self).run() # tipping_point_ui: the preview, her gains
+	if _mine(): await load("res://tests/legend_ui_tests.gd").new(self).run_all() # legend_ui: the Legendary cards and passives on screen
 	if _mine(): preload("res://tests/round_tests.gd").new(self).run() # rounds
 	if _mine(): preload("res://tests/round_run_tests.gd").new(self).run() # round_run
 	if _mine(): load("res://tests/eternal_run_tests.gd").new(self).run() # eternal_run

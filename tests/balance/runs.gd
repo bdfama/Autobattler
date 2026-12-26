@@ -31,7 +31,10 @@ class MeterLog extends UltimateRules:
 func _initialize(): go.call_deferred()
 func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	var kept: EncounterData = run.current_encounter()
-	if swap != null: run.map[run.current_node].encounter = swap # prepare_sim brings it as the last round.
+	var kept_passives: Dictionary = run.map[run.current_node].passives
+	if swap != null:
+		run.map[run.current_node].encounter = swap # prepare_sim brings it as the last round.
+		load("res://scripts/autoload/run_passives.gd").draw(run, run.map[run.current_node])
 	var enc: EncounterData = run.current_encounter()
 	if swap == null and OS.has_environment("SNAP") and run.is_final_boss():
 		saves.file_path = "%s/%s_%d.json" % [OS.get_environment("SNAP"), OS.get_environment("CLS"), run_seed]
@@ -200,7 +203,9 @@ func fight(stat: Dictionary, swap: EncounterData = null) -> String:
 	if final: plan.final_left = PlayerHp.to_hp(sim.commander.hp) if sim.winner == "player" else 0
 	if final: print("FB %d %d %d %d %d %d %.3f" % [run_seed, plan.payoff_level(), sim.turn, int(sim.winner == "player"), plan.final_hp, plan.final_left, boss_share])
 	if plan != null and sim.winner != "player": plan.lost = "w%dk%dt%d" % [run.act, enc.kind, sim.turn]
-	if swap != null: run.map[run.current_node].encounter = kept
+	if swap != null:
+		run.map[run.current_node].encounter = kept
+		run.map[run.current_node].passives = kept_passives
 	if swap != null: return "%d %.1f" % [int(sim.winner == "player"), sim.tick / 10.0]
 	if OS.get_environment("PARTS") == "1":
 		var added := 0.0

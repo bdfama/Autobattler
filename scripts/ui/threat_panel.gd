@@ -28,6 +28,13 @@ static func trick(data: TrickData, act: int, width: float) -> PanelContainer:
 	return panel
 
 
+## An Elite's passives: its name, theirs on a wrapped line, their texts in the tooltip.
+static func passives(who: String, names: String, texts: String, width: float) -> PanelContainer:
+	var panel := _panel(who, names, width, TRICK_FILL, TRICK_TRIM, TRICK_INK, null)
+	panel.tooltip_text = "%s\n%s" % [who, texts]
+	return panel
+
+
 ## A circle with a bar through it, drawn in code.
 static func forbidden_sign(side: int) -> Control:
 	var mark := Control.new()

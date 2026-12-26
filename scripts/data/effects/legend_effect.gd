@@ -17,7 +17,7 @@ const TEXTS := {
 		+ " The enemies miss their turn.",
 	Kind.DEJA_VU: "Your hand becomes the cards you played last turn. Not this card.",
 	Kind.PRISM_NIGHT: "For 2 turns every card is every element. Nothing breaks the Mult, and every breakout can go off.",
-	Kind.ARMY: "Everything that died this fight, yours and theirs, rises as a Spirit on your side for 2 turns. At most 8.",
+	Kind.ARMY: "Everything that died this fight, yours and theirs, rises as your Spirit for 2 turns. At most 8.",
 	Kind.RECKONING: "Deal 20 damage to every enemy for each different status on it: Burn, Poison, Weak, Shock, Stun,"
 		+ " Silence, Slow, Blind. Then remove them.",
 	Kind.SHARED_FATE: "Pick a hero. For the rest of the fight, every Block, Shield, Thorns, Regen and heal that %s"

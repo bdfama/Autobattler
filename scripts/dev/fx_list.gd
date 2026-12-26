@@ -72,6 +72,10 @@ func expected() -> Dictionary:
 	ids["other/cheer"] = "Cheer" # One blow killed two or more enemies.
 	ids["other/perfect"] = "PERFECT" # One card at the maximum on an Elite or boss.
 	ids["other/detonate_say"] = "Detonate line" # HaloWisp says what a Detonate did.
+	# The Legendary cards of LegendEffect, and the word a passive puts over its unit.
+	for id: String in ["stolen_hour", "deja_vu", "prism_night", "army_of_the_fallen", "reckoning", "shared_fate"]:
+		ids["other/" + id] = id.capitalize()
+	ids["other/passive"] = "Enemy passive"
 	for rule: Dictionary in ElementSurges.RULES.values():
 		ids["surge/%s" % rule["id"]] = rule["name"]
 	var bosses: GDScript = load("res://scripts/ui/fx/boss_fx.gd")
