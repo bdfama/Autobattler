@@ -12,6 +12,7 @@ func _init(p_tests) -> void:
 func run() -> void:
 	_test_counts()
 	await _test_glow()
+	_test_cards_played()
 	await _test_show()
 
 
@@ -42,6 +43,25 @@ func _test_glow() -> void:
 	t.check(lit.is_empty() or lit[0].modulate == Color.WHITE, "and calms down again")
 	token.queue_free()
 	await t.process_frame
+
+
+func _test_cards_played() -> void:
+	var sim := BattleSim.new(t.lib.rules, 1000, 1000, [], t.lib.encounters[&"imp_legion"], 3, [] as Array[RelicData], 5)
+	sim.start()
+	sim.counts.cards_this_turn = 4
+	var deck_of := func(id: String) -> FightDeck:
+		return FightDeck.new(t.lib.rules, [CardInstance.new(t.card(id))] as Array[CardInstance], 5, 3, RandomNumberGenerator.new())
+	t.check(ElementGlow.cards_played(sim, deck_of.call("spark_arc")) == -1, "no count where nothing surges")
+	sim.surges.active = true
+	t.check(ElementGlow.cards_played(sim, deck_of.call("spark_arc")) == 4
+		and ElementGlow.cards_played(sim, deck_of.call("fire_strike")) == -1, "only a Lightning deck counts its cards")
+	var turn := TurnControl.new()
+	turn.show_cards(4, 0.5)
+	var label := turn.find_child("CardsPlayed", true, false) as Label
+	t.check(label.visible and label.text == "Cards this turn: 4" and label.modulate.r > 1.2, "the count shows and lights up")
+	turn.show_cards(-1, 0.0)
+	t.check(not label.visible, "and hides")
+	turn.free()
 
 
 func _test_show() -> void:

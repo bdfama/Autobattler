@@ -51,4 +51,4 @@ New details go in the matching file; only rules that prevent mistakes go here. K
 
 ## Effect scripts (`tests/fx_list_tests.gd` needs every `*_fx.gd` named here)
 - `scripts/ui/`: `fusion_fx.gd` `recipe_fx.gd`
-- `scripts/ui/fx/`: `battle_fx.gd` `boss_fx.gd` `cheer_fx.gd` `perfect_fx.gd` `shot_fx.gd` `surge_fx.gd` `world_end_fx.gd`
+- `scripts/ui/fx/`: `battle_fx.gd` `boss_fx.gd` `cheer_fx.gd` `detonate_say_fx.gd` `perfect_fx.gd` `shot_fx.gd` `surge_fx.gd` `world_end_fx.gd`

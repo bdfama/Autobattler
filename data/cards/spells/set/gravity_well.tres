@@ -14,7 +14,7 @@ target = 2
 script = ExtResource("x1")
 status = 8
 turns = 0.5
-turns_per_level = 0.25
+turns_per_level = 0.15
 target = 2
 
 [resource]
@@ -31,5 +31,3 @@ cost = 2
 art = ExtResource("art")
 spell_group = 4
 effects = Array[ExtResource("e_base")]([SubResource("E0"), SubResource("E1")])
-aim_shape = 0
-aim_radius = 1.5

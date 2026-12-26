@@ -343,7 +343,7 @@ func _cast_overdrive(core: FusionRules, sim: BattleSim, made: Dictionary) -> Arr
 	if foe == null:
 		return []
 	_show(core, sim, made, [foe])
-	_pay_hp(sim, unit, made["data"].value("cost"), "Overdrive")
+	_pay_hp(sim, unit, made["data"].value("cost"), "Redline")
 	_attack_now(sim, unit, maxi(int(unit.hits_per_turn()), 1), foe)
 	return [foe]
 

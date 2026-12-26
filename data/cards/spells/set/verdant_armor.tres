@@ -9,7 +9,7 @@
 [sub_resource type="Resource" id="E0"]
 script = ExtResource("x0")
 stats = {"mend": 9.0}
-turns = 0.0
+turns = 1.0
 growth = 0.34
 turns_per_level = 0.2
 target = 4
@@ -31,4 +31,4 @@ art = ExtResource("art")
 spell_group = 2
 effects = Array[ExtResource("e_base")]([SubResource("E0"), SubResource("E1")])
 aim_shape = 0
-aim_radius = 1.5
+aim_radius = 3.7

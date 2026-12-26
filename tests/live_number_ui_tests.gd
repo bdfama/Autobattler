@@ -40,6 +40,8 @@ func _test_live_number() -> void:
 	t.check(number != null and number.value == base and not number.above_base() and not number.popping(),
 			"the card shows its damage now")
 	t.check(hand.card_of(plain).live_number() == null, "a plain card has no number")
+	for i in 2: # The long frame of the test before this one would end the pop at once.
+		await t.process_frame
 	sim.living(BattleSim.Team.ENEMY)[0].statuses[BattleUnit.Status.BURN] = 6
 	await t.process_frame
 	number = view.live_number()

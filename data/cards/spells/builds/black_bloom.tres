@@ -27,4 +27,4 @@ art = ExtResource("art")
 spell_group = 1
 effects = Array[ExtResource("e_base")]([SubResource("E0")])
 aim_shape = 0
-aim_radius = 1.5
+aim_radius = 2.6
